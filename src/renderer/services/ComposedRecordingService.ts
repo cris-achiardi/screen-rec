@@ -19,6 +19,10 @@ export class ComposedRecordingService {
   private screenVideo: HTMLVideoElement | null = null;
   private webcamVideo: HTMLVideoElement | null = null;
 
+  // Audio mixing components
+  private audioContext: AudioContext | null = null;
+  private audioDestination: MediaStreamAudioDestinationNode | null = null;
+
   public static getInstance(): ComposedRecordingService {
     if (!ComposedRecordingService.instance) {
       ComposedRecordingService.instance = new ComposedRecordingService();
@@ -118,6 +122,94 @@ export class ComposedRecordingService {
     
     options.audioBitsPerSecond = 256000; // 256 kbps for good audio quality
     return options;
+  }
+
+  /**
+   * Create properly mixed audio stream using AudioContext
+   * This solves the issue where browser doesn't mix multiple audio tracks correctly
+   */
+  private async createMixedAudioStream(
+    screenStream: MediaStream,
+    webcamStream: MediaStream | null
+  ): Promise<MediaStream | null> {
+    const screenAudioTracks = screenStream.getAudioTracks();
+    const webcamAudioTracks = webcamStream?.getAudioTracks() || [];
+
+    if (screenAudioTracks.length === 0 && webcamAudioTracks.length === 0) {
+      console.log('🔇 No audio tracks to mix');
+      return null;
+    }
+
+    try {
+      // Create AudioContext with high sample rate for quality
+      this.audioContext = new AudioContext({ 
+        sampleRate: 48000,
+        latencyHint: 'interactive'
+      });
+
+      // Ensure AudioContext is not suspended (important for autoplay policies)
+      if (this.audioContext.state === 'suspended') {
+        await this.audioContext.resume();
+        console.log('🎵 AudioContext resumed');
+      }
+
+      // Create destination for mixed audio
+      this.audioDestination = this.audioContext.createMediaStreamDestination();
+
+      console.log('🎛️ Setting up audio mixing...');
+
+      // Mix system audio (if available)
+      if (screenAudioTracks.length > 0) {
+        const systemAudioStream = new MediaStream(screenAudioTracks);
+        const systemSource = this.audioContext.createMediaStreamSource(systemAudioStream);
+        
+        // Create gain node for system audio (80% volume to leave room for microphone)
+        const systemGain = this.audioContext.createGain();
+        systemGain.gain.value = 0.8;
+        
+        systemSource.connect(systemGain);
+        systemGain.connect(this.audioDestination);
+        
+        console.log('🔊 System audio mixed at 80% volume');
+      }
+
+      // Mix microphone audio (if available)
+      if (webcamAudioTracks.length > 0) {
+        const micAudioStream = new MediaStream(webcamAudioTracks);
+        const micSource = this.audioContext.createMediaStreamSource(micAudioStream);
+        
+        // Create gain node for microphone (100% volume - user's voice should be prominent)
+        const micGain = this.audioContext.createGain();
+        micGain.gain.value = 1.0;
+        
+        micSource.connect(micGain);
+        micGain.connect(this.audioDestination);
+        
+        console.log('🎤 Microphone audio mixed at 100% volume');
+      }
+
+      const mixedStream = this.audioDestination.stream;
+      
+      console.log('✅ Audio mixing completed:', {
+        systemTracks: screenAudioTracks.length,
+        microphoneTracks: webcamAudioTracks.length,
+        outputTracks: mixedStream.getAudioTracks().length,
+        sampleRate: this.audioContext.sampleRate
+      });
+
+      return mixedStream;
+
+    } catch (error) {
+      console.error('❌ Audio mixing failed:', error);
+      
+      // Fallback: return original screen audio
+      if (screenAudioTracks.length > 0) {
+        console.log('🔄 Falling back to screen audio only');
+        return new MediaStream(screenAudioTracks);
+      }
+      
+      return null;
+    }
   }
 
   private startCompositionLoop(config: ComposedRecordingConfig): void {
@@ -251,7 +343,7 @@ export class ComposedRecordingService {
 
     console.log('📺 Video sources loaded and ready');
 
-    // Get canvas stream and add audio from both sources
+    // Get canvas stream (video only initially)
     const canvasStream = this.canvas.captureStream(30);
     
     // Debug: Log all available tracks
@@ -279,29 +371,24 @@ export class ComposedRecordingService {
       });
     }
 
-    // Add audio tracks from screen stream (system audio)
-    const screenAudioTracks = screenStream.getAudioTracks();
-    screenAudioTracks.forEach((track, index) => {
-      console.log(`➕ Adding screen audio track ${index + 1}:`, track.label);
-      canvasStream.addTrack(track.clone());
-    });
-
-    // Add audio tracks from webcam stream (microphone)
-    let webcamAudioTracks: MediaStreamTrack[] = [];
-    if (webcamStream) {
-      webcamAudioTracks = webcamStream.getAudioTracks();
-      webcamAudioTracks.forEach((track, index) => {
-        console.log(`➕ Adding microphone audio track ${index + 1}:`, track.label);
-        canvasStream.addTrack(track.clone());
+    // CREATE PROPERLY MIXED AUDIO using AudioContext
+    console.log('🎛️ Creating mixed audio stream...');
+    const mixedAudioStream = await this.createMixedAudioStream(screenStream, webcamStream);
+    
+    if (mixedAudioStream) {
+      // Add the properly mixed audio tracks to canvas stream
+      mixedAudioStream.getAudioTracks().forEach((track, index) => {
+        console.log(`➕ Adding mixed audio track ${index + 1}:`, track.label);
+        canvasStream.addTrack(track);
       });
-    }
 
-    console.log(`🎙️ Total audio tracks in composed stream: ${canvasStream.getAudioTracks().length}`);
-    console.log('🎙️ Audio track breakdown:', {
-      screen: screenAudioTracks.length,
-      microphone: webcamAudioTracks.length,
-      total: canvasStream.getAudioTracks().length
-    });
+      console.log('✅ Mixed audio added to canvas stream:', {
+        totalAudioTracks: canvasStream.getAudioTracks().length,
+        sampleRate: this.audioContext?.sampleRate
+      });
+    } else {
+      console.log('⚠️ No mixed audio stream created');
+    }
 
     // Create recorder
     const options = this.getRecordingOptions(config);
@@ -380,6 +467,19 @@ export class ComposedRecordingService {
       this.webcamVideo = null;
     }
 
+    // Clean up audio mixing components
+    if (this.audioDestination) {
+      this.audioDestination.disconnect();
+      this.audioDestination = null;
+    }
+
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      this.audioContext.close().catch(error => {
+        console.warn('Error closing AudioContext:', error);
+      });
+      this.audioContext = null;
+    }
+
     // Clean up canvas
     this.canvas = null;
     this.ctx = null;
@@ -389,7 +489,7 @@ export class ComposedRecordingService {
     this.chunks = [];
     this.isRecording = false;
 
-    console.log('🧹 Composed recording cleanup completed');
+    console.log('🧹 Composed recording cleanup completed (including audio mixing)');
   }
 
   pauseRecording(): void {

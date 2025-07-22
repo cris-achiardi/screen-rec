@@ -32,21 +32,9 @@ export class GPUComposer {
     // Create canvas for GPU rendering
     this.canvas = document.createElement('canvas');
     
-    // Try WebGL2 first, then fallback to WebGL1
-    this.gl = this.canvas.getContext('webgl2', {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: false
-    });
-    
-    if (this.gl) {
-      this.isWebGL2 = true;
-      console.log('GPU Composer initialized with WebGL2');
-    } else {
-      this.gl = this.canvas.getContext('webgl', {
+    try {
+      // Try WebGL2 first, then fallback to WebGL1
+      this.gl = this.canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
         depth: false,
@@ -54,41 +42,69 @@ export class GPUComposer {
         powerPreference: 'high-performance',
         preserveDrawingBuffer: false
       });
-      console.log('GPU Composer initialized with WebGL1');
+      
+      if (this.gl) {
+        this.isWebGL2 = true;
+        console.log('GPU Composer initialized with WebGL2');
+      } else {
+        this.gl = this.canvas.getContext('webgl', {
+          alpha: false,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          powerPreference: 'high-performance',
+          preserveDrawingBuffer: false
+        });
+        if (this.gl) {
+          console.log('GPU Composer initialized with WebGL1');
+        }
+      }
+
+      if (!this.gl) {
+        console.warn('WebGL not supported - GPU acceleration unavailable');
+        return;
+      }
+
+      // Create video elements
+      this.screenVideo = document.createElement('video');
+      this.webcamVideo = document.createElement('video');
+      
+      // Configure for GPU processing
+      this.screenVideo.autoplay = true;
+      this.screenVideo.muted = true;
+      this.screenVideo.playsInline = true;
+      this.screenVideo.crossOrigin = 'anonymous';
+      
+      this.webcamVideo.autoplay = true;
+      this.webcamVideo.muted = true;
+      this.webcamVideo.playsInline = true;
+      this.webcamVideo.crossOrigin = 'anonymous';
+
+      this.initShaders();
+      this.setupGeometry();
+    } catch (error) {
+      console.warn('GPU Composer initialization failed:', error);
+      this.gl = null;
     }
-
-    if (!this.gl) {
-      throw new Error('WebGL not supported - GPU acceleration unavailable');
-    }
-
-    // Create video elements
-    this.screenVideo = document.createElement('video');
-    this.webcamVideo = document.createElement('video');
-    
-    // Configure for GPU processing
-    this.screenVideo.autoplay = true;
-    this.screenVideo.muted = true;
-    this.screenVideo.playsInline = true;
-    this.screenVideo.crossOrigin = 'anonymous';
-    
-    this.webcamVideo.autoplay = true;
-    this.webcamVideo.muted = true;
-    this.webcamVideo.playsInline = true;
-    this.webcamVideo.crossOrigin = 'anonymous';
-
-    this.initShaders();
-    this.setupGeometry();
   }
 
   private initShaders(): void {
     if (!this.gl) return;
 
     // Vertex shader - simple quad
-    const vertexShaderSource = `
-      ${this.isWebGL2 ? '#version 300 es' : ''}
-      ${this.isWebGL2 ? 'in' : 'attribute'} vec2 a_position;
-      ${this.isWebGL2 ? 'in' : 'attribute'} vec2 a_texCoord;
-      ${this.isWebGL2 ? 'out' : 'varying'} vec2 v_texCoord;
+    const vertexShaderSource = this.isWebGL2 ? `#version 300 es
+      in vec2 a_position;
+      in vec2 a_texCoord;
+      out vec2 v_texCoord;
+      
+      void main() {
+        gl_Position = vec4(a_position, 0.0, 1.0);
+        v_texCoord = a_texCoord;
+      }
+    ` : `
+      attribute vec2 a_position;
+      attribute vec2 a_texCoord;
+      varying vec2 v_texCoord;
       
       void main() {
         gl_Position = vec4(a_position, 0.0, 1.0);
@@ -97,50 +113,84 @@ export class GPUComposer {
     `;
 
     // Fragment shader - composite screen + webcam
-    const fragmentShaderSource = `
-      ${this.isWebGL2 ? '#version 300 es' : ''}
+    const fragmentShaderSource = this.isWebGL2 ? `#version 300 es
       precision highp float;
       
-      ${this.isWebGL2 ? 'in' : 'varying'} vec2 v_texCoord;
+      in vec2 v_texCoord;
       uniform sampler2D u_screenTexture;
       uniform sampler2D u_webcamTexture;
-      uniform vec4 u_webcamRect; // x, y, width, height (normalized)
+      uniform vec4 u_webcamRect;
       uniform bool u_webcamEnabled;
       uniform bool u_webcamMirror;
       
-      ${this.isWebGL2 ? 'out vec4 outColor;' : ''}
+      out vec4 outColor;
       
       void main() {
-        vec4 screenColor = texture${this.isWebGL2 ? '' : '2D'}(u_screenTexture, v_texCoord);
+        vec4 screenColor = texture(u_screenTexture, v_texCoord);
         
         if (u_webcamEnabled) {
-          // Check if current pixel is in webcam region
           vec2 webcamMin = u_webcamRect.xy;
           vec2 webcamMax = u_webcamRect.xy + u_webcamRect.zw;
           
           if (v_texCoord.x >= webcamMin.x && v_texCoord.x <= webcamMax.x &&
               v_texCoord.y >= webcamMin.y && v_texCoord.y <= webcamMax.y) {
             
-            // Calculate webcam texture coordinates
             vec2 webcamCoord = (v_texCoord - webcamMin) / u_webcamRect.zw;
             
-            // Mirror webcam horizontally if enabled
             if (u_webcamMirror) {
               webcamCoord.x = 1.0 - webcamCoord.x;
             }
             
-            vec4 webcamColor = texture${this.isWebGL2 ? '' : '2D'}(u_webcamTexture, webcamCoord);
+            vec4 webcamColor = texture(u_webcamTexture, webcamCoord);
             
-            // Add subtle border
             vec2 border = step(vec2(0.02), webcamCoord) * (1.0 - step(vec2(0.98), webcamCoord));
             float borderFactor = border.x * border.y;
             
-            ${this.isWebGL2 ? 'outColor' : 'gl_FragColor'} = mix(vec4(0.0, 0.0, 0.0, 1.0), webcamColor, borderFactor);
+            outColor = mix(vec4(0.0, 0.0, 0.0, 1.0), webcamColor, borderFactor);
           } else {
-            ${this.isWebGL2 ? 'outColor' : 'gl_FragColor'} = screenColor;
+            outColor = screenColor;
           }
         } else {
-          ${this.isWebGL2 ? 'outColor' : 'gl_FragColor'} = screenColor;
+          outColor = screenColor;
+        }
+      }
+    ` : `
+      precision highp float;
+      
+      varying vec2 v_texCoord;
+      uniform sampler2D u_screenTexture;
+      uniform sampler2D u_webcamTexture;
+      uniform vec4 u_webcamRect;
+      uniform bool u_webcamEnabled;
+      uniform bool u_webcamMirror;
+      
+      void main() {
+        vec4 screenColor = texture2D(u_screenTexture, v_texCoord);
+        
+        if (u_webcamEnabled) {
+          vec2 webcamMin = u_webcamRect.xy;
+          vec2 webcamMax = u_webcamRect.xy + u_webcamRect.zw;
+          
+          if (v_texCoord.x >= webcamMin.x && v_texCoord.x <= webcamMax.x &&
+              v_texCoord.y >= webcamMin.y && v_texCoord.y <= webcamMax.y) {
+            
+            vec2 webcamCoord = (v_texCoord - webcamMin) / u_webcamRect.zw;
+            
+            if (u_webcamMirror) {
+              webcamCoord.x = 1.0 - webcamCoord.x;
+            }
+            
+            vec4 webcamColor = texture2D(u_webcamTexture, webcamCoord);
+            
+            vec2 border = step(vec2(0.02), webcamCoord) * (1.0 - step(vec2(0.98), webcamCoord));
+            float borderFactor = border.x * border.y;
+            
+            gl_FragColor = mix(vec4(0.0, 0.0, 0.0, 1.0), webcamColor, borderFactor);
+          } else {
+            gl_FragColor = screenColor;
+          }
+        } else {
+          gl_FragColor = screenColor;
         }
       }
     `;
@@ -149,12 +199,16 @@ export class GPUComposer {
     const fragmentShader = this.createShader(this.gl.FRAGMENT_SHADER, fragmentShaderSource);
 
     if (!vertexShader || !fragmentShader) {
-      throw new Error('Failed to create shaders');
+      console.warn('Failed to create shaders - GPU acceleration disabled');
+      this.gl = null;
+      return;
     }
 
     this.program = this.gl.createProgram();
     if (!this.program) {
-      throw new Error('Failed to create shader program');
+      console.warn('Failed to create shader program - GPU acceleration disabled');
+      this.gl = null;
+      return;
     }
 
     this.gl.attachShader(this.program, vertexShader);
@@ -163,7 +217,9 @@ export class GPUComposer {
 
     if (!this.gl.getProgramParameter(this.program, this.gl.LINK_STATUS)) {
       const error = this.gl.getProgramInfoLog(this.program);
-      throw new Error(`Shader program link failed: ${error}`);
+      console.warn(`Shader program link failed: ${error} - GPU acceleration disabled`);
+      this.gl = null;
+      return;
     }
 
     // Get uniform locations

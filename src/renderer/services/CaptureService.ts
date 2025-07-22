@@ -50,28 +50,111 @@ export class CaptureService {
   
   async startScreenCapture(quality: VideoQuality = '1080p'): Promise<MediaStream> {
     try {
-      const constraints = this.getConstraintsForQuality(quality);
+      // Try Electron's native desktopCapturer first
+      if (window.electronAPI) {
+        return await this.startElectronScreenCapture(quality);
+      }
       
-      // Request screen capture using modern API
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          ...constraints.video,
-          cursor: 'always' // Include cursor in recording
-        },
-        audio: true // Include system audio if available
-      });
+      // Fallback to browser API
+      return await this.startBrowserScreenCapture(quality);
       
-      // Add event listener for when user stops sharing
-      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
-        console.log('Screen sharing stopped by user');
-        this.stopScreenCapture(stream);
-      });
-      
-      return stream;
     } catch (error) {
       console.error('Error starting screen capture:', error);
-      throw new Error(`Failed to start screen capture: ${error.message}`);
+      
+      // Provide more specific error messages
+      if (error.name === 'NotAllowedError') {
+        throw new Error('Screen capture permission denied. Please allow screen recording and try again.');
+      } else if (error.name === 'NotSupportedError') {
+        throw new Error('Screen capture is not supported on this system. Try using Chrome or Firefox.');
+      } else if (error.name === 'NotFoundError') {
+        throw new Error('No screen available for capture.');
+      } else if (error.name === 'AbortError') {
+        throw new Error('Screen capture was cancelled by user.');
+      } else {
+        throw new Error(`Screen capture failed: ${error.message || 'Unknown error'}`);
+      }
     }
+  }
+  
+  private async startElectronScreenCapture(quality: VideoQuality): Promise<MediaStream> {
+    console.log('Using Electron native screen capture');
+    
+    // Get available sources
+    const sources = await window.electronAPI.getDesktopSources();
+    console.log('Available sources:', sources.length);
+    
+    // For now, use the first screen source
+    const screenSource = sources.find(source => source.name.includes('Screen') || source.name.includes('Entire'));
+    if (!screenSource) {
+      throw new Error('No screen source available for capture');
+    }
+    
+    console.log('Using source:', screenSource.name);
+    
+    const constraints = this.getConstraintsForQuality(quality);
+    
+    // Use getUserMedia with the screen source
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        mandatory: {
+          chromeMediaSource: 'desktop'
+        }
+      } as any,
+      video: {
+        mandatory: {
+          chromeMediaSource: 'desktop',
+          chromeMediaSourceId: screenSource.id,
+          ...constraints.video
+        }
+      } as any
+    });
+    
+    console.log('Electron screen capture started successfully:', {
+      videoTracks: stream.getVideoTracks().length,
+      audioTracks: stream.getAudioTracks().length
+    });
+    
+    return stream;
+  }
+  
+  private async startBrowserScreenCapture(quality: VideoQuality): Promise<MediaStream> {
+    console.log('Using browser getDisplayMedia API');
+    
+    // Check if getDisplayMedia is supported
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      throw new Error('Screen capture is not supported in this browser. Please use Chrome, Firefox, or Safari.');
+    }
+    
+    const constraints = this.getConstraintsForQuality(quality);
+    
+    console.log('Requesting screen capture with constraints:', constraints);
+    
+    // Request screen capture using modern API
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {
+        ...constraints.video,
+        // @ts-ignore - cursor is valid for getDisplayMedia but not in types
+        cursor: 'always' // Include cursor in recording
+      },
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        sampleRate: 44100
+      }
+    });
+    
+    console.log('Browser screen capture started successfully:', {
+      videoTracks: stream.getVideoTracks().length,
+      audioTracks: stream.getAudioTracks().length
+    });
+    
+    // Add event listener for when user stops sharing
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      console.log('Screen sharing stopped by user');
+      this.stopScreenCapture(stream);
+    });
+    
+    return stream;
   }
   
   async startWebcamCapture(): Promise<MediaStream> {

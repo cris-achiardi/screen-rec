@@ -31,7 +31,13 @@ export class FileService {
       
       // Convert blob to array buffer
       const arrayBuffer = await blob.arrayBuffer();
-      const buffer = new Uint8Array(arrayBuffer);
+      
+      // Try Electron's native file dialog first
+      if (window.electronAPI) {
+        console.log('Using Electron native file save dialog');
+        const filePath = await window.electronAPI.saveFile(arrayBuffer, finalFileName);
+        return filePath;
+      }
       
       // Use File System Access API if available (Chrome-based)
       if ('showSaveFilePicker' in window) {
@@ -47,7 +53,7 @@ export class FileService {
         });
         
         const writable = await fileHandle.createWritable();
-        await writable.write(buffer);
+        await writable.write(new Uint8Array(arrayBuffer));
         await writable.close();
         
         return fileHandle.name;
@@ -77,13 +83,11 @@ export class FileService {
   
   async openFileLocation(filePath: string): Promise<void> {
     try {
-      // This would need to be implemented via IPC to main process
-      // For now, we'll show a notification
-      console.log('Would open file location:', filePath);
-      
-      // TODO: Implement IPC call to main process
-      // await window.electronAPI?.openFileLocation(filePath);
-      
+      if (window.electronAPI) {
+        await window.electronAPI.openFileLocation(filePath);
+      } else {
+        console.log('Would open file location:', filePath);
+      }
     } catch (error) {
       console.error('Error opening file location:', error);
       throw new Error(`Failed to open file location: ${error.message}`);

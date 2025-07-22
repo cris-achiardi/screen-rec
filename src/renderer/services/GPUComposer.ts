@@ -583,6 +583,9 @@ export class GPUComposer {
   }
 
   isGPUSupported(): boolean {
-    return this.gl !== null;
+    // TEMPORARILY FORCE CPU COMPOSITOR FOR TESTING
+    console.log('🚫 GPU Composer DISABLED for CPU testing');
+    return false;
+    // return this.gl !== null;
   }
 }

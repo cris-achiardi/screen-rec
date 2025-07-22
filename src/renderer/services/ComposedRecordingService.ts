@@ -1,0 +1,412 @@
+import { VideoQuality } from '../types';
+
+interface ComposedRecordingConfig {
+  quality: VideoQuality;
+  webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  webcamSize: 'small' | 'medium' | 'large';
+}
+
+export class ComposedRecordingService {
+  private static instance: ComposedRecordingService;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private recorder: MediaRecorder | null = null;
+  private chunks: Blob[] = [];
+  private animationFrame: number | null = null;
+  private isRecording: boolean = false;
+  
+  // Video elements for composition
+  private screenVideo: HTMLVideoElement | null = null;
+  private webcamVideo: HTMLVideoElement | null = null;
+
+  public static getInstance(): ComposedRecordingService {
+    if (!ComposedRecordingService.instance) {
+      ComposedRecordingService.instance = new ComposedRecordingService();
+    }
+    return ComposedRecordingService.instance;
+  }
+
+  private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
+    switch (quality) {
+      case '4k':
+        return { width: 3840, height: 2160 };
+      case '2k':
+        return { width: 2560, height: 1440 };
+      case '1080p':
+      default:
+        return { width: 1920, height: 1080 };
+    }
+  }
+
+  private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number): { width: number; height: number } {
+    const sizeFactors = {
+      small: 0.12,   // 12% of screen width
+      medium: 0.16,  // 16% of screen width  
+      large: 0.20    // 20% of screen width
+    };
+
+    const webcamWidth = canvasWidth * sizeFactors[size];
+    const aspectRatio = 16 / 9; // Modern webcam aspect ratio
+    const webcamHeight = webcamWidth / aspectRatio;
+
+    return {
+      width: Math.round(webcamWidth),
+      height: Math.round(webcamHeight)
+    };
+  }
+
+  private getWebcamPosition(
+    position: ComposedRecordingConfig['webcamPosition'],
+    webcamWidth: number,
+    webcamHeight: number,
+    canvasWidth: number,
+    canvasHeight: number
+  ): { x: number; y: number } {
+    const margin = 20; // 20px margin from edges
+
+    switch (position) {
+      case 'top-right':
+        return { x: canvasWidth - webcamWidth - margin, y: margin };
+      case 'top-left':
+        return { x: margin, y: margin };
+      case 'bottom-right':
+        return { x: canvasWidth - webcamWidth - margin, y: canvasHeight - webcamHeight - margin };
+      case 'bottom-left':
+        return { x: margin, y: canvasHeight - webcamHeight - margin };
+    }
+  }
+
+  private getBestMimeType(): string {
+    // Prioritize hardware-accelerated codecs
+    const types = [
+      'video/webm;codecs=h264,opus',
+      'video/mp4;codecs=h264,aac',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      'video/mp4'
+    ];
+    
+    for (const type of types) {
+      if (MediaRecorder.isTypeSupported(type)) {
+        console.log('Using MIME type for composed recording:', type);
+        return type;
+      }
+    }
+    
+    return 'video/webm'; // fallback
+  }
+
+  private getRecordingOptions(config: ComposedRecordingConfig): MediaRecorderOptions {
+    const options: MediaRecorderOptions = {
+      mimeType: this.getBestMimeType()
+    };
+    
+    // Set bitrates based on quality  
+    switch (config.quality) {
+      case '4k':
+        options.videoBitsPerSecond = 20000000; // 20 Mbps
+        break;
+      case '2k':
+        options.videoBitsPerSecond = 12000000; // 12 Mbps
+        break;
+      case '1080p':
+      default:
+        options.videoBitsPerSecond = 8000000; // 8 Mbps
+        break;
+    }
+    
+    options.audioBitsPerSecond = 256000; // 256 kbps for good audio quality
+    return options;
+  }
+
+  private startCompositionLoop(config: ComposedRecordingConfig): void {
+    if (!this.canvas || !this.ctx || !this.screenVideo) {
+      return;
+    }
+
+    const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(config.quality);
+    const webcamDimensions = this.getWebcamDimensions(config.webcamSize, canvasWidth);
+    const webcamPosition = this.getWebcamPosition(
+      config.webcamPosition,
+      webcamDimensions.width,
+      webcamDimensions.height,
+      canvasWidth,
+      canvasHeight
+    );
+
+    let frameCount = 0;
+    const targetFPS = 30;
+    const frameInterval = 1000 / targetFPS;
+    let lastFrameTime = 0;
+
+    const renderFrame = (currentTime: number) => {
+      if (!this.isRecording || !this.canvas || !this.ctx || !this.screenVideo) {
+        return;
+      }
+
+      // Throttle to target FPS
+      if (currentTime - lastFrameTime >= frameInterval) {
+        try {
+          // Clear canvas with black background
+          this.ctx.fillStyle = '#000000';
+          this.ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+          // Draw screen video (full canvas) if ready
+          if (this.screenVideo.readyState >= 2 && this.screenVideo.videoWidth > 0) {
+            this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
+          }
+
+          // Draw webcam video (overlay) if available and ready
+          if (this.webcamVideo && this.webcamVideo.readyState >= 2 && this.webcamVideo.videoWidth > 0) {
+            this.ctx.save();
+            
+            // Mirror the webcam horizontally (more natural for users)
+            this.ctx.scale(-1, 1);
+            this.ctx.drawImage(
+              this.webcamVideo,
+              -(webcamPosition.x + webcamDimensions.width), // Flip X coordinate
+              webcamPosition.y,
+              webcamDimensions.width,
+              webcamDimensions.height
+            );
+            
+            this.ctx.restore();
+          }
+
+          frameCount++;
+          lastFrameTime = currentTime;
+
+          // Log performance every 5 seconds
+          if (frameCount % (targetFPS * 5) === 0) {
+            console.log(`📹 Composed recording: ${frameCount} frames rendered (${targetFPS}fps)`);
+          }
+
+        } catch (error) {
+          console.error('Error rendering composition frame:', error);
+        }
+      }
+      
+      this.animationFrame = requestAnimationFrame(renderFrame);
+    };
+
+    this.animationFrame = requestAnimationFrame(renderFrame);
+    console.log('✅ Real-time composition loop started');
+  }
+
+  async startComposedRecording(
+    screenStream: MediaStream,
+    webcamStream: MediaStream | null,
+    config: ComposedRecordingConfig
+  ): Promise<void> {
+    if (this.isRecording) {
+      throw new Error('Composed recording already in progress');
+    }
+
+    console.log('🎬 Starting real-time composed recording (Loom-style)...');
+
+    // Create canvas for composition
+    this.canvas = document.createElement('canvas');
+    this.ctx = this.canvas.getContext('2d')!;
+    
+    const { width, height } = this.getCanvasDimensions(config.quality);
+    this.canvas.width = width;
+    this.canvas.height = height;
+
+    console.log(`🎨 Canvas setup: ${width}x${height}`);
+
+    // Create video elements
+    this.screenVideo = document.createElement('video');
+    this.screenVideo.srcObject = screenStream;
+    this.screenVideo.muted = true;
+    this.screenVideo.playsInline = true;
+    this.screenVideo.autoplay = true;
+
+    if (webcamStream) {
+      this.webcamVideo = document.createElement('video');
+      this.webcamVideo.srcObject = webcamStream;
+      this.webcamVideo.muted = false; // Keep audio for microphone recording
+      this.webcamVideo.playsInline = true;
+      this.webcamVideo.autoplay = true;
+      this.webcamVideo.volume = 0; // Prevent audio feedback but keep track for recording
+    }
+
+    // Wait for videos to be ready
+    await Promise.all([
+      new Promise<void>((resolve) => {
+        if (this.screenVideo!.readyState >= 2) {
+          resolve();
+        } else {
+          this.screenVideo!.addEventListener('loadeddata', () => resolve(), { once: true });
+        }
+      }),
+      webcamStream ? new Promise<void>((resolve) => {
+        if (this.webcamVideo!.readyState >= 2) {
+          resolve();
+        } else {
+          this.webcamVideo!.addEventListener('loadeddata', () => resolve(), { once: true });
+        }
+      }) : Promise.resolve()
+    ]);
+
+    console.log('📺 Video sources loaded and ready');
+
+    // Get canvas stream and add audio from both sources
+    const canvasStream = this.canvas.captureStream(30);
+    
+    // Debug: Log all available tracks
+    console.log('📊 Screen stream tracks:', {
+      video: screenStream.getVideoTracks().length,
+      audio: screenStream.getAudioTracks().length,
+      audioDetails: screenStream.getAudioTracks().map(t => ({ 
+        id: t.id, 
+        label: t.label, 
+        enabled: t.enabled, 
+        muted: t.muted 
+      }))
+    });
+
+    if (webcamStream) {
+      console.log('📊 Webcam stream tracks:', {
+        video: webcamStream.getVideoTracks().length,
+        audio: webcamStream.getAudioTracks().length,
+        audioDetails: webcamStream.getAudioTracks().map(t => ({ 
+          id: t.id, 
+          label: t.label, 
+          enabled: t.enabled, 
+          muted: t.muted 
+        }))
+      });
+    }
+
+    // Add audio tracks from screen stream (system audio)
+    const screenAudioTracks = screenStream.getAudioTracks();
+    screenAudioTracks.forEach((track, index) => {
+      console.log(`➕ Adding screen audio track ${index + 1}:`, track.label);
+      canvasStream.addTrack(track.clone());
+    });
+
+    // Add audio tracks from webcam stream (microphone)
+    let webcamAudioTracks: MediaStreamTrack[] = [];
+    if (webcamStream) {
+      webcamAudioTracks = webcamStream.getAudioTracks();
+      webcamAudioTracks.forEach((track, index) => {
+        console.log(`➕ Adding microphone audio track ${index + 1}:`, track.label);
+        canvasStream.addTrack(track.clone());
+      });
+    }
+
+    console.log(`🎙️ Total audio tracks in composed stream: ${canvasStream.getAudioTracks().length}`);
+    console.log('🎙️ Audio track breakdown:', {
+      screen: screenAudioTracks.length,
+      microphone: webcamAudioTracks.length,
+      total: canvasStream.getAudioTracks().length
+    });
+
+    // Create recorder
+    const options = this.getRecordingOptions(config);
+    this.recorder = new MediaRecorder(canvasStream, options);
+    
+    this.chunks = [];
+    this.recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        this.chunks.push(event.data);
+      }
+    };
+
+    // Start recording
+    this.recorder.start(1000); // Collect data every second
+    this.isRecording = true;
+
+    // Start composition loop
+    this.startCompositionLoop(config);
+
+    console.log('✅ Real-time composed recording started - single file output!');
+  }
+
+  async stopComposedRecording(): Promise<Blob> {
+    if (!this.isRecording || !this.recorder) {
+      throw new Error('No composed recording in progress');
+    }
+
+    console.log('🛑 Stopping real-time composed recording...');
+
+    return new Promise((resolve, reject) => {
+      if (!this.recorder) {
+        reject(new Error('No recorder available'));
+        return;
+      }
+
+      this.recorder.onstop = () => {
+        const finalBlob = new Blob(this.chunks, { 
+          type: this.recorder!.mimeType 
+        });
+        
+        console.log('✅ Composed recording completed:', {
+          size: `${(finalBlob.size / 1024 / 1024).toFixed(1)}MB`,
+          duration: `${this.chunks.length}s (estimated)`
+        });
+
+        this.cleanup();
+        resolve(finalBlob);
+      };
+
+      this.recorder.onerror = (error) => {
+        console.error('Recorder error:', error);
+        this.cleanup();
+        reject(error);
+      };
+
+      // Stop recording
+      this.recorder.stop();
+    });
+  }
+
+  private cleanup(): void {
+    // Stop composition loop
+    if (this.animationFrame) {
+      cancelAnimationFrame(this.animationFrame);
+      this.animationFrame = null;
+    }
+
+    // Clean up video elements
+    if (this.screenVideo) {
+      this.screenVideo.srcObject = null;
+      this.screenVideo = null;
+    }
+
+    if (this.webcamVideo) {
+      this.webcamVideo.srcObject = null;
+      this.webcamVideo = null;
+    }
+
+    // Clean up canvas
+    this.canvas = null;
+    this.ctx = null;
+
+    // Reset state
+    this.recorder = null;
+    this.chunks = [];
+    this.isRecording = false;
+
+    console.log('🧹 Composed recording cleanup completed');
+  }
+
+  pauseRecording(): void {
+    if (this.recorder && this.isRecording) {
+      this.recorder.pause();
+      console.log('⏸️ Composed recording paused');
+    }
+  }
+
+  resumeRecording(): void {
+    if (this.recorder && this.isRecording) {
+      this.recorder.resume();
+      console.log('▶️ Composed recording resumed');
+    }
+  }
+
+  isCurrentlyRecording(): boolean {
+    return this.isRecording;
+  }
+}

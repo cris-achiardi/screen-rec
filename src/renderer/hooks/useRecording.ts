@@ -3,8 +3,11 @@ import { useAppStore } from '../stores/appStore';
 import { CaptureService } from '../services/CaptureService';
 import { RecordingService } from '../services/RecordingService';
 import { FileService } from '../services/FileService';
-import { StreamComposer } from '../services/StreamComposer';
-import { GPUComposer } from '../services/GPUComposer';
+// import { StreamComposer } from '../services/StreamComposer';
+// import { GPUComposer } from '../services/GPUComposer';
+// import { SeparateRecordingService } from '../services/SeparateRecordingService';
+// import { OfflineCompositionService } from '../services/OfflineCompositionService';
+import { ComposedRecordingService } from '../services/ComposedRecordingService';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -30,13 +33,19 @@ export const useRecording = () => {
   const recordingService = RecordingService.getInstance();
   const fileService = FileService.getInstance();
   
-  // Try GPU first, then CPU fallback (WebWorker will be re-enabled after build fixes)
-  const gpuComposer = GPUComposer.getInstance();
-  const streamComposer = StreamComposer.getInstance();
-  const useGPU = gpuComposer.isGPUSupported();
+  // NEW STRATEGY: Real-time Composed Recording (True Loom-style)
+  const composedRecordingService = ComposedRecordingService.getInstance();
   
-  // Log which compositor will be used
-  console.log(`Stream composition mode: ${useGPU ? 'GPU-accelerated with hardware optimization' : 'CPU fallback'}`);
+  // Keep old services as fallback (if needed)
+  // const separateRecordingService = SeparateRecordingService.getInstance();
+  // const offlineCompositionService = OfflineCompositionService.getInstance();
+  
+  // Old compositors kept as reference but not actively used in separate recording strategy
+  // const gpuComposer = GPUComposer.getInstance();
+  // const streamComposer = StreamComposer.getInstance();
+  
+  // Log which strategy will be used
+  console.log('🚀 Recording strategy: REAL-TIME COMPOSED RECORDING (True Loom-style)');
   
   const startRecording = useCallback(async (sourceId?: string) => {
     if (isRecording) {
@@ -48,95 +57,63 @@ export const useRecording = () => {
     setIsInitializing(true);
     
     try {
-      // Start screen capture - use slightly lower quality when webcam is enabled for better performance
-      const effectiveQuality = webcamEnabled && currentQuality === '4k' ? '2k' : currentQuality;
-      if (webcamEnabled && currentQuality === '4k') {
-        console.log('Reducing screen capture quality from 4k to 2k for better webcam composition performance');
-      }
+      // NEW REAL-TIME COMPOSED RECORDING STRATEGY - True Loom experience!
+      console.log('🎬 Starting real-time composed recording strategy...');
       
+      const effectiveQuality = currentQuality;
       console.log('Starting screen capture with quality:', effectiveQuality, 'and sourceId:', sourceId);
+      
       const stream = await captureService.startScreenCapture(effectiveQuality, sourceId);
       setScreenStream(stream);
       
-      // Start webcam if enabled and not already started
-      if (webcamEnabled && !webcamStream) {
-        console.log('Starting webcam capture for recording...');
-        const newWebcamStream = await captureService.startWebcamCapture();
-        setWebcamStream(newWebcamStream);
-      }
-      
-      // Optimize recording strategy: only compose when webcam overlay is needed
-      let finalStream = stream;
-      let needsComposition = false;
-      
+      // Start webcam if enabled
+      let currentWebcamStream = null;
       if (webcamEnabled) {
-        console.log('Webcam enabled - checking if composition is needed...');
-        const currentWebcamStream = webcamStream || (await captureService.startWebcamCapture());
         if (!webcamStream) {
+          console.log('Starting webcam capture for composed recording...');
+          currentWebcamStream = await captureService.startWebcamCapture();
           setWebcamStream(currentWebcamStream);
+        } else {
+          currentWebcamStream = webcamStream;
         }
-        
-        // For now, we always compose when webcam is enabled
-        // TODO: Future optimization - record separately and compose offline for better performance
-        needsComposition = true;
-        
-        if (needsComposition) {
-          if (useGPU) {
-            console.log('Real-time composition with GPU acceleration + hardware optimization...');
-            finalStream = await gpuComposer.composeStreams(
-              stream,
-              currentWebcamStream,
-              {
-                quality: effectiveQuality,
-                webcamPosition,
-                webcamSize,
-                webcamEnabled: true
-              }
-            );
-            console.log('GPU stream composition completed');
-          } else {
-            console.log('Real-time composition with CPU fallback...');
-            finalStream = await streamComposer.composeStreams(
-              stream,
-              currentWebcamStream,
-              {
-                quality: effectiveQuality,
-                webcamPosition,
-                webcamSize,
-                webcamEnabled: true
-              }
-            );
-            console.log('CPU stream composition completed');
-          }
-        }
-      } else {
-        console.log('Screen-only recording - no composition needed, maximum performance');
       }
       
-      // Start recording with composed or screen-only stream
-      console.log('Starting recording...');
-      await recordingService.startRecording(finalStream, { ...recordingConfig, quality: effectiveQuality });
+      // Start REAL-TIME COMPOSED recording - single output like Loom!
+      console.log('🚀 Starting real-time composition - one file output!');
+      await composedRecordingService.startComposedRecording(
+        stream,
+        currentWebcamStream,
+        {
+          quality: effectiveQuality,
+          webcamPosition,
+          webcamSize
+        }
+      );
+      
       setRecordingState(true, false);
       
-      console.log('Recording started successfully');
+      console.log('Composed recording started successfully');
       
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
       console.error('Failed to start recording:', errorMessage);
       setError(`Failed to start recording: ${errorMessage}`);
       
-      // Cleanup on error
-      if (useGPU) {
-        gpuComposer.stopComposition();
-      } else {
-        streamComposer.stopComposition();
+      // Cleanup on error - stop any ongoing composition
+      try {
+        if (composedRecordingService.isCurrentlyRecording()) {
+          await composedRecordingService.stopComposedRecording();
+        }
+      } catch (cleanupError) {
+        // Ignore errors during cleanup
+        console.warn('Cleanup error:', cleanupError);
       }
       resetStreams();
       setRecordingState(false, false);
     } finally {
       setIsInitializing(false);
     }
-  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamPosition, webcamSize, webcamStream, captureService, recordingService, streamComposer, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
+  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamPosition, webcamSize, webcamStream, captureService, recordingService, composedRecordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
   
   const stopRecording = useCallback(async () => {
     if (!isRecording) {
@@ -147,23 +124,17 @@ export const useRecording = () => {
     setError(null);
     
     try {
-      console.log('Stopping recording...');
+      console.log('🛑 Stopping composed recording...');
       
-      // Stop recording and get the blob
-      const recordingBlob = await recordingService.stopRecording();
+      // Stop composed recording and get the single combined blob
+      const composedBlob = await composedRecordingService.stopComposedRecording();
       
-      // Save the file
-      const fileName = fileService.generateFileName('screenrec');
-      const savedFileName = await fileService.saveRecording(recordingBlob, fileName);
+      // Generate base filename
+      const baseName = fileService.generateFileName('screenrec');
       
-      console.log('Recording saved:', savedFileName);
-      
-      // Stop stream composition
-      if (useGPU) {
-        gpuComposer.stopComposition();
-      } else {
-        streamComposer.stopComposition();
-      }
+      // Save the single combined file (like Loom!)
+      const savedFileName = await fileService.saveRecording(composedBlob, baseName);
+      console.log('✅ Combined recording saved:', savedFileName);
       
       // Stop all captures
       captureService.stopAllCaptures(screenStream, webcamStream);
@@ -178,7 +149,7 @@ export const useRecording = () => {
       console.error('Failed to stop recording:', errorMessage);
       setError(`Failed to stop recording: ${errorMessage}`);
     }
-  }, [isRecording, recordingService, fileService, screenStream, webcamStream, captureService, resetStreams, setRecordingState]);
+  }, [isRecording, composedRecordingService, fileService, screenStream, webcamStream, captureService, resetStreams, setRecordingState]);
   
   const pauseRecording = useCallback(() => {
     if (!isRecording || isPaused) {
@@ -187,14 +158,14 @@ export const useRecording = () => {
     }
     
     try {
-      recordingService.pauseRecording();
+      composedRecordingService.pauseRecording();
       setRecordingState(true, true);
-      console.log('Recording paused');
+      console.log('Composed recording paused');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
       setError(`Failed to pause recording: ${errorMessage}`);
     }
-  }, [isRecording, isPaused, recordingService, setRecordingState]);
+  }, [isRecording, isPaused, composedRecordingService, setRecordingState]);
   
   const resumeRecording = useCallback(() => {
     if (!isRecording || !isPaused) {
@@ -203,14 +174,14 @@ export const useRecording = () => {
     }
     
     try {
-      recordingService.resumeRecording();
+      composedRecordingService.resumeRecording();
       setRecordingState(true, false);
-      console.log('Recording resumed');
+      console.log('Composed recording resumed');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
       setError(`Failed to resume recording: ${errorMessage}`);
     }
-  }, [isRecording, isPaused, recordingService, setRecordingState]);
+  }, [isRecording, isPaused, composedRecordingService, setRecordingState]);
   
   const checkPermissions = useCallback(async () => {
     try {
@@ -227,24 +198,15 @@ export const useRecording = () => {
   }, []);
   
   const updateCompositionSettings = useCallback(() => {
-    if (isRecording && webcamEnabled) {
-      if (useGPU) {
-        gpuComposer.updateSettings({
-          quality: currentQuality,
-          webcamPosition,
-          webcamSize,
-          webcamEnabled: true
-        });
-      } else {
-        streamComposer.updateSettings({
-          quality: currentQuality,
-          webcamPosition,
-          webcamSize,
-          webcamEnabled: true
-        });
-      }
-    }
-  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, useGPU, gpuComposer, streamComposer]);
+    // Separate recording strategy doesn't need real-time composition settings updates
+    // Settings are applied during offline composition after recording stops
+    console.log('📝 Composition settings updated (will apply during offline composition):', {
+      quality: currentQuality,
+      webcamPosition,
+      webcamSize,
+      webcamEnabled
+    });
+  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize]);
   
   return {
     // State

@@ -23,7 +23,10 @@ const createWindow = (): void => {
       contextIsolation: true,
       webSecurity: false, // Allow getDisplayMedia in development
       allowRunningInsecureContent: true,
-      experimentalFeatures: true
+      experimentalFeatures: true,
+      // Enable features needed for video composition
+      backgroundThrottling: false,
+      enableWebSQL: false
     },
   });
 
@@ -35,10 +38,19 @@ const createWindow = (): void => {
 };
 
 // Enable hardware acceleration flags before app ready
+console.log('🚀 Applying hardware acceleration flags...');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('ignore-gpu-blacklist');
+app.commandLine.appendSwitch('ignore-gpu-blacklist'); 
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('enable-hardware-overlays');
+// Additional flags for M4 MacBook Pro GPU acceleration
+app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
+app.commandLine.appendSwitch('enable-accelerated-video-decode');
+app.commandLine.appendSwitch('enable-gpu-memory-buffer-video-frames');
+app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
+// Force hardware acceleration (risky but needed)
+app.commandLine.appendSwitch('disable-software-rasterizer');
+console.log('✅ Hardware acceleration flags applied');
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.

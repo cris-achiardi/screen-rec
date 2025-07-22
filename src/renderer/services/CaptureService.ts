@@ -91,15 +91,21 @@ export class CaptureService {
       console.log('Available sources:', sources.length);
       console.log('Source names:', sources.map(s => `"${s.name}" (id: ${s.id})`));
       
-      // Prioritize screen sources (display/monitor) over window sources
-      let screenSource = sources.find(source => 
-        source.id.startsWith('screen:') || // macOS screen sources start with "screen:"
-        source.name.includes('Entire Screen') || 
-        source.name.includes('Screen 1') ||
-        source.name.includes('Display 1')
-      );
+      // MOST IMPORTANT: Prioritize sources with 'screen:' prefix first (these are always full displays)
+      let screenSource = sources.find(source => source.id.startsWith('screen:'));
       
-      // If no screen source found, look for any display-related source
+      // If no 'screen:' ID found, try name-based matching
+      if (!screenSource) {
+        screenSource = sources.find(source => 
+          source.name.includes('Entire Screen') || 
+          source.name.includes('Screen 1') ||
+          source.name.includes('Display 1') ||
+          source.name.includes('Pantalla completa') || // Spanish "Full Screen"
+          source.name.includes('Full Screen')
+        );
+      }
+      
+      // If still no screen source found, look for any display-related source
       if (!screenSource) {
         screenSource = sources.find(source => 
           source.name.toLowerCase().includes('desktop') ||
@@ -128,7 +134,10 @@ export class CaptureService {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         mandatory: {
-          chromeMediaSource: 'desktop'
+          chromeMediaSource: 'desktop',
+          maxFrameRate: 60,
+          sampleSize: 16,
+          sampleRate: 48000 // Higher sample rate for better audio quality
         }
       } as any,
       video: {

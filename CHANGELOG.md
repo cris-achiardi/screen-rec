@@ -5,6 +5,35 @@ All notable changes to ScreenRec Pro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - macOS Build Fix + Major Architecture Pivot + Native Aspect Ratio Support
+
+### 🎯 CRITICAL FIX: macOS Production Build
+- **✅ Fixed "__dirname is not defined" Error**: Resolved critical issue preventing macOS executable from launching
+- **Root Cause**: @vercel/webpack-asset-relocator-loader generating Node.js __dirname code incompatible with packaged Electron renderer
+- **Solution**: Disabled problematic asset relocator loader while maintaining native module support via AutoUnpackNativesPlugin
+- **Result**: macOS executable now launches properly from Finder with full functionality
+
+**Technical Implementation:**
+```typescript
+// webpack.rules.ts - Disabled problematic loader
+// Commented out @vercel/webpack-asset-relocator-loader
+// Kept AutoUnpackNativesPlugin for native dependencies (TailwindCSS, LightningCSS)
+
+// webpack configs - Added proper Node.js globals handling
+node: {
+  __dirname: false,
+  __filename: false,
+}
+```
+
+**Build Pipeline Fixed:**
+- ✅ Development builds work (`npm run start`)
+- ✅ Production builds work (`npm run make`)
+- ✅ macOS executable launches from Finder
+- ✅ Native modules (TailwindCSS/LightningCSS) still functional
+- ✅ Preload script loads correctly
+- ✅ Recording functionality operational
+
 ## [Unreleased] - Major Architecture Pivot + Native Aspect Ratio Support
 
 ### 🎯 NEW: Native Aspect Ratio Detection (Perfect Video Quality)

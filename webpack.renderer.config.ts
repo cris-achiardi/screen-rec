@@ -13,6 +13,7 @@ rules.push({
 });
 
 export const rendererConfig: Configuration = {
+  target: 'electron-renderer',
   module: {
     rules,
   },
@@ -20,12 +21,12 @@ export const rendererConfig: Configuration = {
   resolve: {
     extensions: ['.js', '.ts', '.jsx', '.tsx', '.css'],
   },
+  node: {
+    __dirname: false,
+    __filename: false,
+  },
   // Enable WebWorker support
   output: {
     globalObject: 'self',
-  },
-  // Support for WebWorker with TypeScript
-  experiments: {
-    outputModule: true,
   },
 };

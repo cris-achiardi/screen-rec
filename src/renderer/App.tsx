@@ -2,13 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { useRecording } from './hooks/useRecording';
 import { useAppStore } from './stores/appStore';
 import SourceSelector from './components/SourceSelector';
+import WebcamOverlay from './components/WebcamOverlay';
+import WebcamControls from './components/WebcamControls';
 import { DesktopSource } from './types';
 import { Play, Square, Pause, Settings, AlertCircle } from 'lucide-react';
 
 const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showSourceSelector, setShowSourceSelector] = useState(false);
-  const { currentQuality, setQuality } = useAppStore();
+  const [showWebcamPreview, setShowWebcamPreview] = useState(true);
+  const { currentQuality, setQuality, webcamEnabled } = useAppStore();
   
   const {
     isRecording,
@@ -160,6 +163,16 @@ const App: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Webcam Controls - only show when not recording */}
+          {!isRecording && (
+            <div className="mt-8">
+              <label className="block text-sm font-medium text-gray-300 mb-3">
+                Webcam Settings
+              </label>
+              <WebcamControls />
+            </div>
+          )}
         </div>
       </div>
 
@@ -189,6 +202,12 @@ const App: React.FC = () => {
         isVisible={showSourceSelector}
         onSourceSelected={handleSourceSelected}
         onCancel={handleSourceSelectionCancelled}
+      />
+
+      {/* Webcam Overlay */}
+      <WebcamOverlay
+        isVisible={showWebcamPreview && webcamEnabled}
+        onClose={() => setShowWebcamPreview(false)}
       />
     </div>
   );

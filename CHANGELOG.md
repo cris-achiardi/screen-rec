@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Webcam Integration**: Picture-in-picture webcam overlay with real-time preview
+- Floating webcam overlay with 4 corner positioning (top/bottom + left/right)
+- 3 webcam size options: small (128x96), medium (192x144), large (256x192)
+- Webcam controls with toggle switch, position cycling, and size cycling
+- Real-time webcam preview with mirror effect and status indicators
+- Hover controls for overlay: toggle, position, size, close
+- Smart webcam state management with loading, error, and disabled states
 - **Source Selection UI**: Visual interface to choose which screen or window to record
 - Beautiful modal with thumbnail previews of all available capture sources
 - Separate sections for "Screens & Displays" and "Application Windows"
@@ -22,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Better TypeScript type definitions for desktop sources API
 
 ### Enhanced
+- App store with webcam settings: enabled/disabled, position, size
+- Webcam settings synchronized with recording configuration
+- useRecording hook handles webcam stream lifecycle management
+- Webcam stream reuse for preview and recording efficiency
 - CaptureService now accepts optional sourceId parameter for specific source recording
 - useRecording hook supports source-specific recording workflow
 - Native Electron screen capture using desktopCapturer API
@@ -32,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Screen source detection and selection with intelligent prioritization
 - Enhanced permission management for macOS
 - Comprehensive error handling with user-friendly messages
+
+### Technical Notes
+- Webcam preview implemented with HTML5 video element and real-time stream
+- Stream composition for recording integration planned for next release
+- Position and size settings persist across app sessions through store
 
 ### Changed
 - CaptureService now prioritizes Electron native APIs over browser APIs

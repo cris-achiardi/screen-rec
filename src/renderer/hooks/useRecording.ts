@@ -13,6 +13,7 @@ export const useRecording = () => {
     isPaused,
     currentQuality,
     recordingConfig,
+    webcamEnabled,
     screenStream,
     webcamStream,
     setRecordingState,
@@ -40,12 +41,16 @@ export const useRecording = () => {
       const stream = await captureService.startScreenCapture(currentQuality, sourceId);
       setScreenStream(stream);
       
-      // Start webcam if enabled
-      if (recordingConfig.includeWebcam) {
-        console.log('Starting webcam capture...');
-        const webcamStream = await captureService.startWebcamCapture();
-        setWebcamStream(webcamStream);
-        
+      // Start webcam if enabled and not already started
+      if (webcamEnabled && !webcamStream) {
+        console.log('Starting webcam capture for recording...');
+        const newWebcamStream = await captureService.startWebcamCapture();
+        setWebcamStream(newWebcamStream);
+      }
+      
+      // Use existing webcam stream if already active
+      if (webcamEnabled && webcamStream) {
+        console.log('Using existing webcam stream for recording');
         // TODO: Combine streams based on layout
         // For now, just use screen stream for recording
       }
@@ -68,7 +73,7 @@ export const useRecording = () => {
     } finally {
       setIsInitializing(false);
     }
-  }, [isRecording, currentQuality, recordingConfig, captureService, recordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
+  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamStream, captureService, recordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
   
   const stopRecording = useCallback(async () => {
     if (!isRecording) {

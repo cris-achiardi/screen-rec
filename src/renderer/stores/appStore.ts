@@ -11,6 +11,11 @@ interface AppState {
   currentQuality: VideoQuality;
   recordingConfig: RecordingConfig;
   
+  // Webcam settings
+  webcamEnabled: boolean;
+  webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  webcamSize: 'small' | 'medium' | 'large';
+  
   // Hardware info
   hardwareInfo?: HardwareInfo;
   
@@ -22,6 +27,11 @@ interface AppState {
   setRecordingState: (isRecording: boolean, isPaused?: boolean) => void;
   setQuality: (quality: VideoQuality) => void;
   updateRecordingConfig: (config: Partial<RecordingConfig>) => void;
+  
+  // Webcam actions
+  setWebcamEnabled: (enabled: boolean) => void;
+  setWebcamPosition: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
+  setWebcamSize: (size: 'small' | 'medium' | 'large') => void;
   setHardwareInfo: (info: HardwareInfo) => void;
   setScreenStream: (stream?: MediaStream) => void;
   setWebcamStream: (stream?: MediaStream) => void;
@@ -44,6 +54,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentQuality: '1080p',
   recordingConfig: defaultRecordingConfig,
   
+  // Webcam initial state
+  webcamEnabled: false,
+  webcamPosition: 'top-right',
+  webcamSize: 'medium',
+  
   // Actions
   setRecordingState: (isRecording: boolean, isPaused: boolean = false) => {
     const updates: Partial<AppState> = { isRecording, isPaused };
@@ -65,6 +80,23 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateRecordingConfig: (config: Partial<RecordingConfig>) => set({
     recordingConfig: { ...get().recordingConfig, ...config }
   }),
+  
+  // Webcam actions
+  setWebcamEnabled: (webcamEnabled: boolean) => {
+    set({ 
+      webcamEnabled,
+      recordingConfig: { ...get().recordingConfig, includeWebcam: webcamEnabled }
+    });
+  },
+  
+  setWebcamPosition: (webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => {
+    set({ 
+      webcamPosition,
+      recordingConfig: { ...get().recordingConfig, webcamPosition }
+    });
+  },
+  
+  setWebcamSize: (webcamSize: 'small' | 'medium' | 'large') => set({ webcamSize }),
   
   setHardwareInfo: (hardwareInfo: HardwareInfo) => set({ hardwareInfo }),
   

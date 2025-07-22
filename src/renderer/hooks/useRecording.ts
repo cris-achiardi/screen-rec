@@ -5,7 +5,6 @@ import { RecordingService } from '../services/RecordingService';
 import { FileService } from '../services/FileService';
 import { StreamComposer } from '../services/StreamComposer';
 import { GPUComposer } from '../services/GPUComposer';
-import { GPUComposerWorker } from '../services/GPUComposerWorker';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -31,22 +30,13 @@ export const useRecording = () => {
   const recordingService = RecordingService.getInstance();
   const fileService = FileService.getInstance();
   
-  // Try WebWorker GPU first, then GPU, then CPU fallback
-  const gpuComposerWorker = GPUComposerWorker.getInstance();
+  // Try GPU first, then CPU fallback (WebWorker will be re-enabled after build fixes)
   const gpuComposer = GPUComposer.getInstance();
   const streamComposer = StreamComposer.getInstance();
-  
-  const useWebWorkerGPU = gpuComposerWorker.isGPUSupported();
-  const useMainThreadGPU = !useWebWorkerGPU && gpuComposer.isGPUSupported();
-  const useCPU = !useWebWorkerGPU && !useMainThreadGPU;
+  const useGPU = gpuComposer.isGPUSupported();
   
   // Log which compositor will be used
-  const compositionMode = useWebWorkerGPU 
-    ? 'WebWorker GPU-accelerated (best performance)' 
-    : useMainThreadGPU 
-      ? 'Main thread GPU-accelerated' 
-      : 'CPU fallback';
-  console.log(`Stream composition mode: ${compositionMode}`);
+  console.log(`Stream composition mode: ${useGPU ? 'GPU-accelerated with hardware optimization' : 'CPU fallback'}`);
   
   const startRecording = useCallback(async (sourceId?: string) => {
     if (isRecording) {
@@ -91,21 +81,8 @@ export const useRecording = () => {
         needsComposition = true;
         
         if (needsComposition) {
-          if (useWebWorkerGPU) {
-            console.log('Real-time composition with WebWorker GPU acceleration...');
-            finalStream = await gpuComposerWorker.composeStreams(
-              stream,
-              currentWebcamStream,
-              {
-                quality: effectiveQuality,
-                webcamPosition,
-                webcamSize,
-                webcamEnabled: true
-              }
-            );
-            console.log('WebWorker GPU stream composition completed');
-          } else if (useMainThreadGPU) {
-            console.log('Real-time composition with main thread GPU acceleration...');
+          if (useGPU) {
+            console.log('Real-time composition with GPU acceleration + hardware optimization...');
             finalStream = await gpuComposer.composeStreams(
               stream,
               currentWebcamStream,
@@ -116,7 +93,7 @@ export const useRecording = () => {
                 webcamEnabled: true
               }
             );
-            console.log('Main thread GPU stream composition completed');
+            console.log('GPU stream composition completed');
           } else {
             console.log('Real-time composition with CPU fallback...');
             finalStream = await streamComposer.composeStreams(
@@ -149,9 +126,7 @@ export const useRecording = () => {
       setError(`Failed to start recording: ${errorMessage}`);
       
       // Cleanup on error
-      if (useWebWorkerGPU) {
-        gpuComposerWorker.stopComposition();
-      } else if (useMainThreadGPU) {
+      if (useGPU) {
         gpuComposer.stopComposition();
       } else {
         streamComposer.stopComposition();
@@ -184,9 +159,7 @@ export const useRecording = () => {
       console.log('Recording saved:', savedFileName);
       
       // Stop stream composition
-      if (useWebWorkerGPU) {
-        gpuComposerWorker.stopComposition();
-      } else if (useMainThreadGPU) {
+      if (useGPU) {
         gpuComposer.stopComposition();
       } else {
         streamComposer.stopComposition();
@@ -255,22 +228,23 @@ export const useRecording = () => {
   
   const updateCompositionSettings = useCallback(() => {
     if (isRecording && webcamEnabled) {
-      const settings = {
-        quality: currentQuality,
-        webcamPosition,
-        webcamSize,
-        webcamEnabled: true
-      };
-      
-      if (useWebWorkerGPU) {
-        gpuComposerWorker.updateSettings(settings);
-      } else if (useMainThreadGPU) {
-        gpuComposer.updateSettings(settings);
+      if (useGPU) {
+        gpuComposer.updateSettings({
+          quality: currentQuality,
+          webcamPosition,
+          webcamSize,
+          webcamEnabled: true
+        });
       } else {
-        streamComposer.updateSettings(settings);
+        streamComposer.updateSettings({
+          quality: currentQuality,
+          webcamPosition,
+          webcamSize,
+          webcamEnabled: true
+        });
       }
     }
-  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, useWebWorkerGPU, useMainThreadGPU, gpuComposerWorker, gpuComposer, streamComposer]);
+  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, useGPU, gpuComposer, streamComposer]);
   
   return {
     // State

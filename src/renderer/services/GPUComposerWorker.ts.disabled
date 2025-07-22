@@ -1,4 +1,5 @@
 import { VideoQuality } from '../types';
+import '../../types/webworker';
 
 interface CompositionSettings {
   quality: VideoQuality;
@@ -64,11 +65,15 @@ export class GPUComposerWorker {
         throw new Error('OffscreenCanvas not supported');
       }
 
-      // Create worker
-      this.worker = new Worker(
-        new URL('../workers/gpuCompositionWorker.ts', import.meta.url),
-        { type: 'module' }
-      );
+      // Create worker using blob URL for inline worker
+      const workerBlob = new Blob([
+        `
+        // Import our worker code inline to avoid module issues
+        ${await fetch('../workers/gpuCompositionWorker.ts').then(r => r.text()).catch(() => '')}
+        `
+      ], { type: 'application/javascript' });
+      
+      this.worker = new Worker(URL.createObjectURL(workerBlob));
 
       this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
         this.handleWorkerMessage(e.data);

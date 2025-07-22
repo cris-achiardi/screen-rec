@@ -1,6 +1,9 @@
 // GPU Composition Worker - runs GPU operations off the main thread
 // This worker handles WebGL rendering using OffscreenCanvas
 
+/// <reference lib="webworker" />
+import '../types/webworker';
+
 interface CompositionSettings {
   quality: '1080p' | '2k' | '4k';
   webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
@@ -458,10 +461,11 @@ class GPUCompositionWorker {
     this.renderFrame();
 
     // Transfer frame back to main thread
-    const imageData = this.gl.readPixels(0, 0, width, height, this.gl.RGBA, this.gl.UNSIGNED_BYTE);
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    this.gl.readPixels(0, 0, width, height, this.gl.RGBA, this.gl.UNSIGNED_BYTE, pixels);
     self.postMessage({
       type: 'frameRendered',
-      imageData,
+      imageData: pixels,
       width,
       height
     });

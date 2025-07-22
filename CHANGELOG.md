@@ -7,27 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Desktop capture now correctly records full screen instead of just browser window
+- Quality selector buttons now properly change recording resolution
+- Improved screen source selection to prioritize full desktop over individual windows
+- Better TypeScript type definitions for desktop sources API
+
 ### Added
 - Native Electron screen capture using desktopCapturer API
 - IPC communication system for secure main/renderer process communication
 - Fallback system: Electron native → browser getDisplayMedia → error
 - Native file save dialogs with proper filtering (.webm, .mp4)
 - Automatic file location opening after successful save
-- Screen source detection and selection
+- Screen source detection and selection with intelligent prioritization
 - Enhanced permission management for macOS
 - Comprehensive error handling with user-friendly messages
 
 ### Changed
 - CaptureService now prioritizes Electron native APIs over browser APIs
+- Improved screen source detection logic to avoid capturing app's own window
+- Quality settings now properly passed through recording pipeline
 - FileService uses native Electron file dialogs when available
 - Improved error messages with specific guidance for different failure scenarios
 - Better permission status reporting in console logs
 
 ### Technical Details
 - **Main Process**: Added IPC handlers for desktop sources, file operations, system info
-- **Preload Script**: Secure API bridge using contextBridge
+- **Preload Script**: Secure API bridge using contextBridge with proper type definitions
 - **Renderer Process**: Enhanced services with dual implementation paths
 - **Permission System**: Automatic camera permission requests, manual screen recording setup required
+- **Quality Control**: Fixed quality selector to properly affect recording resolution
 
 ### Requirements
 - **macOS Users**: Must enable screen recording permission in System Preferences → Security & Privacy → Privacy → Screen Recording

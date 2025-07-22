@@ -22,7 +22,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
 declare global {
   interface Window {
     electronAPI: {
-      getDesktopSources: () => Promise<Electron.DesktopCapturerSource[]>;
+      getDesktopSources: () => Promise<{
+        id: string;
+        name: string;
+        thumbnail: string;
+        display_id?: string;
+      }[]>;
       saveFile: (buffer: ArrayBuffer, fileName: string) => Promise<string>;
       openFileLocation: (filePath: string) => Promise<void>;
       getSystemInfo: () => Promise<{

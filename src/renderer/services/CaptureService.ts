@@ -82,14 +82,35 @@ export class CaptureService {
     // Get available sources
     const sources = await window.electronAPI.getDesktopSources();
     console.log('Available sources:', sources.length);
+    console.log('Source names:', sources.map(s => `"${s.name}" (id: ${s.id})`));
     
-    // For now, use the first screen source
-    const screenSource = sources.find(source => source.name.includes('Screen') || source.name.includes('Entire'));
+    // Prioritize screen sources (display/monitor) over window sources
+    let screenSource = sources.find(source => 
+      source.id.startsWith('screen:') || // macOS screen sources start with "screen:"
+      source.name.includes('Entire Screen') || 
+      source.name.includes('Screen 1') ||
+      source.name.includes('Display 1')
+    );
+    
+    // If no screen source found, look for any display-related source
     if (!screenSource) {
-      throw new Error('No screen source available for capture');
+      screenSource = sources.find(source => 
+        source.name.toLowerCase().includes('desktop') ||
+        source.name.toLowerCase().includes('monitor') ||
+        (source.name.toLowerCase().includes('screen') && !source.name.includes('ScreenRec'))
+      );
     }
     
-    console.log('Using source:', screenSource.name);
+    // Last resort: use the first source that's not our own app
+    if (!screenSource) {
+      screenSource = sources.find(source => !source.name.includes('ScreenRec'));
+    }
+    
+    if (!screenSource) {
+      throw new Error('No screen source available for capture. Available sources: ' + sources.map(s => s.name).join(', '));
+    }
+    
+    console.log('Selected source:', screenSource.name, 'with ID:', screenSource.id);
     
     const constraints = this.getConstraintsForQuality(quality);
     

@@ -11,6 +11,7 @@ export const useRecording = () => {
   const {
     isRecording,
     isPaused,
+    currentQuality,
     recordingConfig,
     screenStream,
     webcamStream,
@@ -35,8 +36,8 @@ export const useRecording = () => {
     
     try {
       // Start screen capture
-      console.log('Starting screen capture...');
-      const stream = await captureService.startScreenCapture(recordingConfig.quality);
+      console.log('Starting screen capture with quality:', currentQuality);
+      const stream = await captureService.startScreenCapture(currentQuality);
       setScreenStream(stream);
       
       // Start webcam if enabled
@@ -51,7 +52,7 @@ export const useRecording = () => {
       
       // Start recording
       console.log('Starting recording...');
-      await recordingService.startRecording(stream, recordingConfig);
+      await recordingService.startRecording(stream, { ...recordingConfig, quality: currentQuality });
       setRecordingState(true, false);
       
       console.log('Recording started successfully');
@@ -67,7 +68,7 @@ export const useRecording = () => {
     } finally {
       setIsInitializing(false);
     }
-  }, [isRecording, recordingConfig, captureService, recordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
+  }, [isRecording, currentQuality, recordingConfig, captureService, recordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
   
   const stopRecording = useCallback(async () => {
     if (!isRecording) {

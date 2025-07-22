@@ -25,7 +25,7 @@ export const useRecording = () => {
   const recordingService = RecordingService.getInstance();
   const fileService = FileService.getInstance();
   
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (sourceId?: string) => {
     if (isRecording) {
       setError('Recording is already in progress');
       return;
@@ -36,8 +36,8 @@ export const useRecording = () => {
     
     try {
       // Start screen capture
-      console.log('Starting screen capture with quality:', currentQuality);
-      const stream = await captureService.startScreenCapture(currentQuality);
+      console.log('Starting screen capture with quality:', currentQuality, 'and sourceId:', sourceId);
+      const stream = await captureService.startScreenCapture(currentQuality, sourceId);
       setScreenStream(stream);
       
       // Start webcam if enabled

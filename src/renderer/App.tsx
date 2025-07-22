@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useRecording } from './hooks/useRecording';
 import { useAppStore } from './stores/appStore';
+import SourceSelector from './components/SourceSelector';
+import { DesktopSource } from './types';
 import { Play, Square, Pause, Settings, AlertCircle } from 'lucide-react';
 
 const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
+  const [showSourceSelector, setShowSourceSelector] = useState(false);
   const { currentQuality, setQuality } = useAppStore();
   
   const {
@@ -31,8 +34,18 @@ const App: React.FC = () => {
     if (isRecording) {
       stopRecording();
     } else {
-      startRecording();
+      // Show source selector instead of immediately starting recording
+      setShowSourceSelector(true);
     }
+  };
+
+  const handleSourceSelected = (source: DesktopSource) => {
+    setShowSourceSelector(false);
+    startRecording(source.id);
+  };
+
+  const handleSourceSelectionCancelled = () => {
+    setShowSourceSelector(false);
   };
 
   const handlePauseResume = () => {
@@ -170,6 +183,13 @@ const App: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Source Selector */}
+      <SourceSelector
+        isVisible={showSourceSelector}
+        onSourceSelected={handleSourceSelected}
+        onCancel={handleSourceSelectionCancelled}
+      />
     </div>
   );
 };

@@ -57,3 +57,10 @@ export interface AppState {
   recordingConfig: RecordingConfig;
   hardwareInfo?: HardwareInfo;
 }
+
+export interface DesktopSource {
+  id: string;
+  name: string;
+  thumbnail: string;
+  display_id?: string;
+}

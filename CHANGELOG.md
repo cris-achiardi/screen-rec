@@ -7,13 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Source Selection UI**: Visual interface to choose which screen or window to record
+- Beautiful modal with thumbnail previews of all available capture sources
+- Separate sections for "Screens & Displays" and "Application Windows"
+- Real-time source thumbnails with fallback handling
+- Cancel/confirm workflow for source selection
+- Smart auto-selection of primary display as default choice
+
 ### Fixed
 - Desktop capture now correctly records full screen instead of just browser window
 - Quality selector buttons now properly change recording resolution
 - Improved screen source selection to prioritize full desktop over individual windows
 - Better TypeScript type definitions for desktop sources API
 
-### Added
+### Enhanced
+- CaptureService now accepts optional sourceId parameter for specific source recording
+- useRecording hook supports source-specific recording workflow
 - Native Electron screen capture using desktopCapturer API
 - IPC communication system for secure main/renderer process communication
 - Fallback system: Electron native → browser getDisplayMedia → error

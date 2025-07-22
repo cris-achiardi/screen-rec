@@ -48,11 +48,11 @@ export class CaptureService {
     }
   }
   
-  async startScreenCapture(quality: VideoQuality = '1080p'): Promise<MediaStream> {
+  async startScreenCapture(quality: VideoQuality = '1080p', sourceId?: string): Promise<MediaStream> {
     try {
       // Try Electron's native desktopCapturer first
       if (window.electronAPI) {
-        return await this.startElectronScreenCapture(quality);
+        return await this.startElectronScreenCapture(quality, sourceId);
       }
       
       // Fallback to browser API
@@ -76,41 +76,51 @@ export class CaptureService {
     }
   }
   
-  private async startElectronScreenCapture(quality: VideoQuality): Promise<MediaStream> {
+  private async startElectronScreenCapture(quality: VideoQuality, sourceId?: string): Promise<MediaStream> {
     console.log('Using Electron native screen capture');
     
-    // Get available sources
-    const sources = await window.electronAPI.getDesktopSources();
-    console.log('Available sources:', sources.length);
-    console.log('Source names:', sources.map(s => `"${s.name}" (id: ${s.id})`));
+    let selectedSource;
     
-    // Prioritize screen sources (display/monitor) over window sources
-    let screenSource = sources.find(source => 
-      source.id.startsWith('screen:') || // macOS screen sources start with "screen:"
-      source.name.includes('Entire Screen') || 
-      source.name.includes('Screen 1') ||
-      source.name.includes('Display 1')
-    );
-    
-    // If no screen source found, look for any display-related source
-    if (!screenSource) {
-      screenSource = sources.find(source => 
-        source.name.toLowerCase().includes('desktop') ||
-        source.name.toLowerCase().includes('monitor') ||
-        (source.name.toLowerCase().includes('screen') && !source.name.includes('ScreenRec'))
+    if (sourceId) {
+      // Use the provided source ID
+      console.log('Using provided source ID:', sourceId);
+      selectedSource = { id: sourceId, name: 'Selected Source' };
+    } else {
+      // Auto-select source (fallback for backwards compatibility)
+      const sources = await window.electronAPI.getDesktopSources();
+      console.log('Available sources:', sources.length);
+      console.log('Source names:', sources.map(s => `"${s.name}" (id: ${s.id})`));
+      
+      // Prioritize screen sources (display/monitor) over window sources
+      let screenSource = sources.find(source => 
+        source.id.startsWith('screen:') || // macOS screen sources start with "screen:"
+        source.name.includes('Entire Screen') || 
+        source.name.includes('Screen 1') ||
+        source.name.includes('Display 1')
       );
+      
+      // If no screen source found, look for any display-related source
+      if (!screenSource) {
+        screenSource = sources.find(source => 
+          source.name.toLowerCase().includes('desktop') ||
+          source.name.toLowerCase().includes('monitor') ||
+          (source.name.toLowerCase().includes('screen') && !source.name.includes('ScreenRec'))
+        );
+      }
+      
+      // Last resort: use the first source that's not our own app
+      if (!screenSource) {
+        screenSource = sources.find(source => !source.name.includes('ScreenRec'));
+      }
+      
+      if (!screenSource) {
+        throw new Error('No screen source available for capture. Available sources: ' + sources.map(s => s.name).join(', '));
+      }
+      
+      selectedSource = screenSource;
     }
     
-    // Last resort: use the first source that's not our own app
-    if (!screenSource) {
-      screenSource = sources.find(source => !source.name.includes('ScreenRec'));
-    }
-    
-    if (!screenSource) {
-      throw new Error('No screen source available for capture. Available sources: ' + sources.map(s => s.name).join(', '));
-    }
-    
-    console.log('Selected source:', screenSource.name, 'with ID:', screenSource.id);
+    console.log('Selected source:', selectedSource.name, 'with ID:', selectedSource.id);
     
     const constraints = this.getConstraintsForQuality(quality);
     
@@ -124,7 +134,7 @@ export class CaptureService {
       video: {
         mandatory: {
           chromeMediaSource: 'desktop',
-          chromeMediaSourceId: screenSource.id,
+          chromeMediaSourceId: selectedSource.id,
           ...constraints.video
         }
       } as any
@@ -229,6 +239,18 @@ export class CaptureService {
       return devices.filter(device => device.kind === 'videoinput');
     } catch (error) {
       console.error('Error enumerating devices:', error);
+      return [];
+    }
+  }
+  
+  async getAvailableSources(): Promise<{id: string; name: string; thumbnail: string; display_id?: string}[]> {
+    try {
+      if (window.electronAPI) {
+        return await window.electronAPI.getDesktopSources();
+      }
+      return [];
+    } catch (error) {
+      console.error('Error getting available sources:', error);
       return [];
     }
   }

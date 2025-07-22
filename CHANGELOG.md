@@ -1,0 +1,110 @@
+# Changelog
+
+All notable changes to ScreenRec Pro will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Native Electron screen capture using desktopCapturer API
+- IPC communication system for secure main/renderer process communication
+- Fallback system: Electron native → browser getDisplayMedia → error
+- Native file save dialogs with proper filtering (.webm, .mp4)
+- Automatic file location opening after successful save
+- Screen source detection and selection
+- Enhanced permission management for macOS
+- Comprehensive error handling with user-friendly messages
+
+### Changed
+- CaptureService now prioritizes Electron native APIs over browser APIs
+- FileService uses native Electron file dialogs when available
+- Improved error messages with specific guidance for different failure scenarios
+- Better permission status reporting in console logs
+
+### Technical Details
+- **Main Process**: Added IPC handlers for desktop sources, file operations, system info
+- **Preload Script**: Secure API bridge using contextBridge
+- **Renderer Process**: Enhanced services with dual implementation paths
+- **Permission System**: Automatic camera permission requests, manual screen recording setup required
+
+### Requirements
+- **macOS Users**: Must enable screen recording permission in System Preferences → Security & Privacy → Privacy → Screen Recording
+- **Development**: Restart VS Code after permission changes for proper effect
+
+## [0.2.0] - 2024-07-21
+
+### Added
+- Core recording functionality with MediaRecorder API
+- CaptureService for screen and webcam capture with quality settings (1080p/2K/4K)
+- RecordingService with pause/resume functionality
+- FileService for local file management
+- Zustand store for global application state
+- useRecording hook integrating all core services
+- Dynamic UI with recording controls and status indicators
+- Quality selector and error handling with notifications
+- Recording state management (idle, recording, paused)
+
+### Features
+- **Screen Capture**: Full screen recording with configurable quality
+- **Recording Controls**: Start, stop, pause, resume functionality
+- **Quality Options**: 1080p, 2K, 4K recording support
+- **File Management**: Automatic file naming with timestamps
+- **Error Handling**: User-friendly error messages and recovery
+- **State Management**: Reactive UI updates based on recording state
+
+## [0.1.0] - 2024-07-21
+
+### Added
+- Initial project setup with Electron + React + TypeScript
+- Electron Forge configuration with Webpack
+- Tailwind CSS integration with PostCSS
+- Core dependencies: React, Zustand, Headless UI, Lucide React
+- Organized folder structure (main/renderer/preload)
+- TypeScript interfaces for core services
+- Basic dark theme UI with recording placeholder buttons
+- Development environment setup and build configuration
+
+### Technical Stack
+- **Frontend**: React 18 + TypeScript + Tailwind CSS
+- **Desktop**: Electron + Electron Forge + Webpack
+- **State Management**: Zustand
+- **UI Components**: Headless UI + Lucide React icons
+- **Build System**: Webpack + PostCSS + TypeScript
+
+### Project Structure
+```
+src/
+├── main/           # Electron main process
+├── renderer/       # React frontend
+│   ├── components/ # UI components  
+│   ├── hooks/      # Custom hooks
+│   ├── services/   # Core services
+│   ├── stores/     # Zustand stores
+│   └── types/      # TypeScript definitions
+└── preload/        # Electron preload scripts
+```
+
+## Development Notes
+
+### Current Status
+- ✅ **Basic Setup**: Electron + React + TypeScript working
+- ✅ **Core Services**: Recording, capture, and file management implemented
+- ✅ **UI Framework**: Responsive interface with state management
+- ✅ **Permission System**: Native macOS permission handling
+- 🔄 **Screen Capture**: Native Electron implementation (requires permission setup)
+- ⏳ **Webcam Integration**: Basic implementation, needs UI integration
+- ⏳ **Advanced Features**: Multi-layout, hardware acceleration, FFmpeg integration
+
+### Known Issues
+- macOS screen recording permission must be manually enabled in System Preferences
+- Electron desktopCapturer requires app restart after permission changes
+- VS Code restart needed for permission changes to take effect
+
+### Next Steps
+1. **Permission UI**: Add permission status checker and setup guide
+2. **Source Selection**: UI for choosing specific screens/windows
+3. **Webcam Integration**: Picture-in-picture overlay system
+4. **Advanced Recording**: Hardware acceleration, multiple formats
+5. **Settings Panel**: Configuration UI for advanced options

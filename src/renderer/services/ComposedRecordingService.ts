@@ -31,27 +31,58 @@ export class ComposedRecordingService {
   }
 
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
-    switch (quality) {
-      case '4k':
-        return { width: 3840, height: 2160 };
-      case '2k':
-        return { width: 2560, height: 1440 };
-      case '1080p':
-      default:
-        return { width: 1920, height: 1080 };
-    }
+    // 1️⃣ Get actual display dimensions (respecting device pixel ratio for high-DPI displays)
+    const displayWidth = window.screen.width * window.devicePixelRatio;
+    const displayHeight = window.screen.height * window.devicePixelRatio;
+    
+    console.log(`🖥️ Native display dimensions: ${displayWidth}×${displayHeight} (aspect ratio: ${(displayWidth/displayHeight).toFixed(2)}:1)`);
+
+    // 2️⃣ Define maximum resolutions per quality preset (for scaling limits)
+    const maxDimensions = {
+      '4k': { width: 3840, height: 2160 },
+      '2k': { width: 2560, height: 1440 },
+      '1080p': { width: 1920, height: 1080 }
+    }[quality];
+
+    // 3️⃣ Scale preserving native aspect ratio, never upscale beyond display resolution
+    const widthRatio = maxDimensions.width / displayWidth;
+    const heightRatio = maxDimensions.height / displayHeight;
+    const scalingRatio = Math.min(widthRatio, heightRatio, 1); // Never upscale (ratio > 1)
+
+    const finalWidth = Math.round(displayWidth * scalingRatio);
+    const finalHeight = Math.round(displayHeight * scalingRatio);
+
+    console.log(`🎯 Canvas dimensions for ${quality}: ${finalWidth}×${finalHeight} (scaling ratio: ${scalingRatio.toFixed(2)})`);
+    console.log(`📐 Preserving native aspect ratio: ${(finalWidth/finalHeight).toFixed(2)}:1`);
+
+    return {
+      width: finalWidth,
+      height: finalHeight
+    };
   }
 
-  private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number): { width: number; height: number } {
+  private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number, webcamVideo?: HTMLVideoElement | null): { width: number; height: number } {
     const sizeFactors = {
       small: 0.12,   // 12% of screen width
       medium: 0.16,  // 16% of screen width  
       large: 0.20    // 20% of screen width
     };
 
+    // 1️⃣ Get native webcam aspect ratio from actual video dimensions
+    let aspectRatio = 16 / 9; // Fallback to 16:9 if video not available
+    
+    if (webcamVideo && webcamVideo.videoWidth > 0 && webcamVideo.videoHeight > 0) {
+      aspectRatio = webcamVideo.videoWidth / webcamVideo.videoHeight;
+      console.log(`📹 Native webcam dimensions: ${webcamVideo.videoWidth}×${webcamVideo.videoHeight} (aspect ratio: ${aspectRatio.toFixed(2)}:1)`);
+    } else {
+      console.log(`📹 Using fallback webcam aspect ratio: ${aspectRatio.toFixed(2)}:1 (video not ready)`);
+    }
+
+    // 2️⃣ Calculate webcam overlay size respecting native aspect ratio
     const webcamWidth = canvasWidth * sizeFactors[size];
-    const aspectRatio = 16 / 9; // Modern webcam aspect ratio
     const webcamHeight = webcamWidth / aspectRatio;
+
+    console.log(`🔍 Webcam overlay size (${size}): ${Math.round(webcamWidth)}×${Math.round(webcamHeight)}`);
 
     return {
       width: Math.round(webcamWidth),
@@ -218,7 +249,7 @@ export class ComposedRecordingService {
     }
 
     const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(config.quality);
-    const webcamDimensions = this.getWebcamDimensions(config.webcamSize, canvasWidth);
+    const webcamDimensions = this.getWebcamDimensions(config.webcamSize, canvasWidth, this.webcamVideo);
     const webcamPosition = this.getWebcamPosition(
       config.webcamPosition,
       webcamDimensions.width,

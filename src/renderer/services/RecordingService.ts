@@ -21,17 +21,23 @@ export class RecordingService {
   }
   
   private getBestMimeType(): string {
+    // Prioritize hardware-accelerated codecs for better performance
     const types = [
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
+      // H.264 first - most likely to have hardware acceleration
       'video/webm;codecs=h264,opus',
+      'video/mp4;codecs=h264,aac',
+      // VP9 second - good compression, some hardware support
+      'video/webm;codecs=vp9,opus',
+      // VP8 fallback - widely supported but CPU-intensive
+      'video/webm;codecs=vp8,opus',
+      // Basic fallbacks
       'video/webm',
       'video/mp4'
     ];
     
     for (const type of types) {
       if (MediaRecorder.isTypeSupported(type)) {
-        console.log('Using MIME type:', type);
+        console.log('Selected MIME type for optimal performance:', type);
         return type;
       }
     }

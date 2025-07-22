@@ -80,6 +80,25 @@ export class GPUComposer {
       this.webcamVideo.playsInline = true;
       this.webcamVideo.crossOrigin = 'anonymous';
 
+      // Add WebGL context loss handlers
+      this.canvas.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault();
+        console.warn('WebGL context lost - disabling GPU acceleration');
+        this.stopComposition();
+        this.gl = null;
+      });
+
+      this.canvas.addEventListener('webglcontextrestored', () => {
+        console.log('WebGL context restored - attempting to reinitialize');
+        try {
+          this.initShaders();
+          this.setupGeometry();
+        } catch (error) {
+          console.warn('Failed to restore WebGL context:', error);
+          this.gl = null;
+        }
+      });
+
       this.initShaders();
       this.setupGeometry();
     } catch (error) {
@@ -398,13 +417,38 @@ export class GPUComposer {
 
   private startCompositionLoop(settings: CompositionSettings): void {
     let lastFrameTime = 0;
-    const targetFPS = 30; // Higher FPS with GPU acceleration
-    const frameInterval = 1000 / targetFPS;
+    let targetFPS = 30; // Higher FPS with GPU acceleration
+    let frameInterval = 1000 / targetFPS;
+    let performanceCheckCounter = 0;
+    let averageFrameTime = 0;
 
     const renderFrame = (currentTime: number) => {
+      const frameStartTime = performance.now();
+      
       if (currentTime - lastFrameTime >= frameInterval) {
         this.renderFrame(settings);
         lastFrameTime = currentTime;
+        
+        // Monitor performance and adapt frame rate
+        const frameTime = performance.now() - frameStartTime;
+        performanceCheckCounter++;
+        
+        // Update running average
+        averageFrameTime = averageFrameTime * 0.9 + frameTime * 0.1;
+        
+        // Check performance every 60 frames and adapt
+        if (performanceCheckCounter >= 60) {
+          if (averageFrameTime > 25) { // If frame time > 25ms (poor performance)
+            targetFPS = Math.max(15, targetFPS - 5); // Reduce FPS but not below 15
+            frameInterval = 1000 / targetFPS;
+            console.warn(`GPU composition performance poor, reducing to ${targetFPS}fps`);
+          } else if (averageFrameTime < 10 && targetFPS < 30) { // Good performance, can increase
+            targetFPS = Math.min(30, targetFPS + 2); // Gradually increase back to 30fps
+            frameInterval = 1000 / targetFPS;
+            console.log(`GPU composition performance improved, increasing to ${targetFPS}fps`);
+          }
+          performanceCheckCounter = 0;
+        }
       }
       
       this.animationFrame = requestAnimationFrame(renderFrame);

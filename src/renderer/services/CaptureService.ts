@@ -25,7 +25,7 @@ export class CaptureService {
           video: {
             width: { ideal: 3840 },
             height: { ideal: 2160 },
-            frameRate: { ideal: 30 }
+            frameRate: { ideal: 24 } // Reduced for 4K to improve performance
           }
         };
       case '2k':
@@ -33,7 +33,7 @@ export class CaptureService {
           video: {
             width: { ideal: 2560 },
             height: { ideal: 1440 },
-            frameRate: { ideal: 30 }
+            frameRate: { ideal: 30 } // Keep 30fps for 2K
           }
         };
       case '1080p':
@@ -42,7 +42,7 @@ export class CaptureService {
           video: {
             width: { ideal: 1920 },
             height: { ideal: 1080 },
-            frameRate: { ideal: 30 }
+            frameRate: { ideal: 30 } // Standard 30fps for 1080p
           }
         };
     }
@@ -190,11 +190,12 @@ export class CaptureService {
   
   async startWebcamCapture(): Promise<MediaStream> {
     try {
+      // Optimize webcam settings for better performance during composition
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 }
+          width: { ideal: 640, max: 1280 },
+          height: { ideal: 480, max: 720 },
+          frameRate: { ideal: 15, max: 30 } // Reduced frame rate for better performance
         },
         audio: {
           echoCancellation: true,

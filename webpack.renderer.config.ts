@@ -20,4 +20,12 @@ export const rendererConfig: Configuration = {
   resolve: {
     extensions: ['.js', '.ts', '.jsx', '.tsx', '.css'],
   },
+  // Enable WebWorker support
+  output: {
+    globalObject: 'self',
+  },
+  // Support for WebWorker with TypeScript
+  experiments: {
+    outputModule: true,
+  },
 };

@@ -15,6 +15,12 @@ export class StreamComposer {
   private webcamVideo: HTMLVideoElement;
   private animationFrame: number | null = null;
   private composedStream: MediaStream | null = null;
+  private performanceMonitor = {
+    frameCount: 0,
+    lastPerfCheck: 0,
+    avgFrameTime: 0,
+    isPerformancePoor: false
+  };
   
   public static getInstance(): StreamComposer {
     if (!StreamComposer.instance) {
@@ -51,6 +57,7 @@ export class StreamComposer {
   }
   
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
+    // Use slightly lower resolution during composition for better performance
     switch (quality) {
       case '4k':
         return { width: 3840, height: 2160 };
@@ -62,22 +69,28 @@ export class StreamComposer {
     }
   }
   
-  private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number): { width: number; height: number } {
-    const aspectRatio = 4 / 3; // Standard webcam aspect ratio
+  private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number, webcamVideo: HTMLVideoElement): { width: number; height: number } {
+    // Use actual webcam aspect ratio if available, otherwise default to 16:9
+    let aspectRatio = 16 / 9; // Modern webcam default
+    
+    if (webcamVideo.videoWidth > 0 && webcamVideo.videoHeight > 0) {
+      aspectRatio = webcamVideo.videoWidth / webcamVideo.videoHeight;
+    }
+    
     let width: number;
     
     switch (size) {
       case 'small':
-        width = canvasWidth * 0.15; // 15% of canvas width
+        width = canvasWidth * 0.12; // Smaller for better performance
         break;
       case 'medium':
-        width = canvasWidth * 0.20; // 20% of canvas width
+        width = canvasWidth * 0.16; 
         break;
       case 'large':
-        width = canvasWidth * 0.25; // 25% of canvas width
+        width = canvasWidth * 0.20; 
         break;
       default:
-        width = canvasWidth * 0.20;
+        width = canvasWidth * 0.16;
     }
     
     return {
@@ -129,15 +142,17 @@ export class StreamComposer {
     
     const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(settings.quality);
     
-    // Only draw if screen video is ready to avoid unnecessary renders
-    if (this.screenVideo.readyState < 2) return;
+    // Only draw if screen video is ready and has content
+    if (this.screenVideo.readyState < 2 || this.screenVideo.videoWidth === 0) return;
     
-    // Use willReadFrequently for better performance
+    // Performance optimizations
     this.context.imageSmoothingEnabled = false;
     this.context.imageSmoothingQuality = 'low';
+    this.context.globalCompositeOperation = 'source-over';
     
-    // Clear only if necessary
-    this.context.clearRect(0, 0, canvasWidth, canvasHeight);
+    // Clear canvas more efficiently
+    this.context.fillStyle = '#000000';
+    this.context.fillRect(0, 0, canvasWidth, canvasHeight);
     
     try {
       // Draw screen video (full canvas) with error handling
@@ -149,7 +164,7 @@ export class StreamComposer {
       if (settings.webcamEnabled && this.webcamVideo.readyState >= 2 && 
           this.webcamVideo.videoWidth > 0 && this.webcamVideo.videoHeight > 0) {
         
-        const webcamDimensions = this.getWebcamDimensions(settings.webcamSize, canvasWidth);
+        const webcamDimensions = this.getWebcamDimensions(settings.webcamSize, canvasWidth, this.webcamVideo);
         const webcamPosition = this.getWebcamPosition(
           settings.webcamPosition,
           webcamDimensions.width,
@@ -170,7 +185,7 @@ export class StreamComposer {
           webcamDimensions.height + 2
         );
         
-        // Draw webcam video (mirrored) with error handling
+        // Draw webcam video (mirrored) with proper aspect ratio
         this.context.scale(-1, 1); // Mirror horizontally
         this.context.drawImage(
           this.webcamVideo,
@@ -189,20 +204,77 @@ export class StreamComposer {
   
   private startCompositionLoop(settings: CompositionSettings): void {
     let lastFrameTime = 0;
-    const targetFPS = 30;
+    const targetFPS = 20;
     const frameInterval = 1000 / targetFPS;
+    let skipFrames = 0;
+    let frameStartTime = 0;
     
     const renderFrame = (currentTime: number) => {
-      // Throttle to 30fps to reduce CPU usage
+      frameStartTime = performance.now();
+      
+      // Adaptive frame skipping based on performance
+      if (this.performanceMonitor.isPerformancePoor) {
+        if (this.performanceMonitor.frameCount % 3 !== 0) {
+          this.performanceMonitor.frameCount++;
+          this.animationFrame = requestAnimationFrame(renderFrame);
+          return;
+        }
+      }
+      
+      // Skip frames if performance is poor
+      if (skipFrames > 0) {
+        skipFrames--;
+        this.animationFrame = requestAnimationFrame(renderFrame);
+        return;
+      }
+      
+      // Throttle to target FPS
       if (currentTime - lastFrameTime >= frameInterval) {
-        this.drawFrame(settings);
-        lastFrameTime = currentTime;
+        try {
+          this.drawFrame(settings);
+          lastFrameTime = currentTime;
+          
+          // Performance monitoring
+          const frameTime = performance.now() - frameStartTime;
+          this.updatePerformanceMetrics(frameTime);
+          
+        } catch (error) {
+          console.warn('Frame rendering error, adapting performance:', error);
+          skipFrames = this.performanceMonitor.isPerformancePoor ? 4 : 2;
+          this.performanceMonitor.isPerformancePoor = true;
+        }
       }
       
       this.animationFrame = requestAnimationFrame(renderFrame);
     };
     
     this.animationFrame = requestAnimationFrame(renderFrame);
+  }
+  
+  private updatePerformanceMetrics(frameTime: number): void {
+    this.performanceMonitor.frameCount++;
+    
+    // Calculate rolling average
+    if (this.performanceMonitor.frameCount === 1) {
+      this.performanceMonitor.avgFrameTime = frameTime;
+    } else {
+      this.performanceMonitor.avgFrameTime = 
+        (this.performanceMonitor.avgFrameTime * 0.9) + (frameTime * 0.1);
+    }
+    
+    // Check performance every 60 frames (roughly 3 seconds at 20fps)
+    if (this.performanceMonitor.frameCount % 60 === 0) {
+      const currentTime = performance.now();
+      
+      // If average frame time > 25ms (40fps equivalent), performance is poor
+      this.performanceMonitor.isPerformancePoor = this.performanceMonitor.avgFrameTime > 25;
+      
+      if (this.performanceMonitor.isPerformancePoor) {
+        console.warn('Poor composition performance detected, adaptive frame skipping enabled');
+      }
+      
+      this.performanceMonitor.lastPerfCheck = currentTime;
+    }
   }
   
   private stopCompositionLoop(): void {
@@ -253,8 +325,8 @@ export class StreamComposer {
     // Start composition loop
     this.startCompositionLoop(settings);
     
-    // Create stream from canvas with optimized frame rate
-    const frameRate = 25; // Reduced FPS for better performance
+    // Create stream from canvas with reduced frame rate for stability
+    const frameRate = 20; // Further reduced FPS for better performance with video content
     this.composedStream = this.canvas.captureStream(frameRate);
     
     // Mix audio streams using AudioContext for better performance

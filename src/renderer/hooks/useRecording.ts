@@ -4,6 +4,7 @@ import { CaptureService } from '../services/CaptureService';
 import { RecordingService } from '../services/RecordingService';
 import { FileService } from '../services/FileService';
 import { StreamComposer } from '../services/StreamComposer';
+import { GPUComposer } from '../services/GPUComposer';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +29,11 @@ export const useRecording = () => {
   const captureService = CaptureService.getInstance();
   const recordingService = RecordingService.getInstance();
   const fileService = FileService.getInstance();
+  
+  // Try GPU composer first, fallback to CPU composer
+  const gpuComposer = GPUComposer.getInstance();
   const streamComposer = StreamComposer.getInstance();
+  const useGPU = gpuComposer.isGPUSupported();
   
   const startRecording = useCallback(async (sourceId?: string) => {
     if (isRecording) {
@@ -61,18 +66,33 @@ export const useRecording = () => {
           setWebcamStream(currentWebcamStream);
         }
         
-        console.log('Composing screen and webcam streams...');
-        finalStream = await streamComposer.composeStreams(
-          stream,
-          currentWebcamStream,
-          {
-            quality: currentQuality,
-            webcamPosition,
-            webcamSize,
-            webcamEnabled: true
-          }
-        );
-        console.log('Stream composition completed');
+        if (useGPU) {
+          console.log('Composing screen and webcam streams with GPU acceleration...');
+          finalStream = await gpuComposer.composeStreams(
+            stream,
+            currentWebcamStream,
+            {
+              quality: currentQuality,
+              webcamPosition,
+              webcamSize,
+              webcamEnabled: true
+            }
+          );
+          console.log('GPU stream composition completed');
+        } else {
+          console.log('Composing screen and webcam streams with CPU fallback...');
+          finalStream = await streamComposer.composeStreams(
+            stream,
+            currentWebcamStream,
+            {
+              quality: currentQuality,
+              webcamPosition,
+              webcamSize,
+              webcamEnabled: true
+            }
+          );
+          console.log('CPU stream composition completed');
+        }
       } else {
         console.log('Using screen stream only (no webcam)');
       }
@@ -90,7 +110,11 @@ export const useRecording = () => {
       setError(`Failed to start recording: ${errorMessage}`);
       
       // Cleanup on error
-      streamComposer.stopComposition();
+      if (useGPU) {
+        gpuComposer.stopComposition();
+      } else {
+        streamComposer.stopComposition();
+      }
       resetStreams();
       setRecordingState(false, false);
     } finally {
@@ -119,7 +143,11 @@ export const useRecording = () => {
       console.log('Recording saved:', savedFileName);
       
       // Stop stream composition
-      streamComposer.stopComposition();
+      if (useGPU) {
+        gpuComposer.stopComposition();
+      } else {
+        streamComposer.stopComposition();
+      }
       
       // Stop all captures
       captureService.stopAllCaptures(screenStream, webcamStream);
@@ -184,14 +212,23 @@ export const useRecording = () => {
   
   const updateCompositionSettings = useCallback(() => {
     if (isRecording && webcamEnabled) {
-      streamComposer.updateSettings({
-        quality: currentQuality,
-        webcamPosition,
-        webcamSize,
-        webcamEnabled: true
-      });
+      if (useGPU) {
+        gpuComposer.updateSettings({
+          quality: currentQuality,
+          webcamPosition,
+          webcamSize,
+          webcamEnabled: true
+        });
+      } else {
+        streamComposer.updateSettings({
+          quality: currentQuality,
+          webcamPosition,
+          webcamSize,
+          webcamEnabled: true
+        });
+      }
     }
-  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, streamComposer]);
+  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, useGPU, gpuComposer, streamComposer]);
   
   return {
     // State

@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
+import { useRecording } from '../hooks/useRecording';
 import { CaptureService } from '../services/CaptureService';
 import { Video, VideoOff, Move, RotateCcw, X } from 'lucide-react';
 
@@ -25,7 +26,8 @@ export const WebcamOverlay: React.FC<WebcamOverlayProps> = ({ isVisible, onClose
     setWebcamSize,
     setWebcamStream
   } = useAppStore();
-
+  
+  const { updateCompositionSettings } = useRecording();
   const captureService = CaptureService.getInstance();
 
   // Start webcam when component mounts or webcam is enabled
@@ -85,6 +87,9 @@ export const WebcamOverlay: React.FC<WebcamOverlayProps> = ({ isVisible, onClose
     const currentIndex = positions.indexOf(webcamPosition);
     const nextIndex = (currentIndex + 1) % positions.length;
     setWebcamPosition(positions[nextIndex]);
+    
+    // Update composition if recording
+    setTimeout(updateCompositionSettings, 0);
   };
 
   const cycleSize = () => {
@@ -92,6 +97,9 @@ export const WebcamOverlay: React.FC<WebcamOverlayProps> = ({ isVisible, onClose
     const currentIndex = sizes.indexOf(webcamSize);
     const nextIndex = (currentIndex + 1) % sizes.length;
     setWebcamSize(sizes[nextIndex]);
+    
+    // Update composition if recording
+    setTimeout(updateCompositionSettings, 0);
   };
 
   const getPositionClasses = () => {

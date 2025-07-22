@@ -3,6 +3,7 @@ import { useAppStore } from '../stores/appStore';
 import { CaptureService } from '../services/CaptureService';
 import { RecordingService } from '../services/RecordingService';
 import { FileService } from '../services/FileService';
+import { StreamComposer } from '../services/StreamComposer';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -14,6 +15,8 @@ export const useRecording = () => {
     currentQuality,
     recordingConfig,
     webcamEnabled,
+    webcamPosition,
+    webcamSize,
     screenStream,
     webcamStream,
     setRecordingState,
@@ -25,6 +28,7 @@ export const useRecording = () => {
   const captureService = CaptureService.getInstance();
   const recordingService = RecordingService.getInstance();
   const fileService = FileService.getInstance();
+  const streamComposer = StreamComposer.getInstance();
   
   const startRecording = useCallback(async (sourceId?: string) => {
     if (isRecording) {
@@ -48,16 +52,34 @@ export const useRecording = () => {
         setWebcamStream(newWebcamStream);
       }
       
-      // Use existing webcam stream if already active
-      if (webcamEnabled && webcamStream) {
-        console.log('Using existing webcam stream for recording');
-        // TODO: Combine streams based on layout
-        // For now, just use screen stream for recording
+      // Compose streams if webcam is enabled
+      let finalStream = stream;
+      
+      if (webcamEnabled) {
+        const currentWebcamStream = webcamStream || (await captureService.startWebcamCapture());
+        if (!webcamStream) {
+          setWebcamStream(currentWebcamStream);
+        }
+        
+        console.log('Composing screen and webcam streams...');
+        finalStream = await streamComposer.composeStreams(
+          stream,
+          currentWebcamStream,
+          {
+            quality: currentQuality,
+            webcamPosition,
+            webcamSize,
+            webcamEnabled: true
+          }
+        );
+        console.log('Stream composition completed');
+      } else {
+        console.log('Using screen stream only (no webcam)');
       }
       
-      // Start recording
+      // Start recording with composed or screen-only stream
       console.log('Starting recording...');
-      await recordingService.startRecording(stream, { ...recordingConfig, quality: currentQuality });
+      await recordingService.startRecording(finalStream, { ...recordingConfig, quality: currentQuality });
       setRecordingState(true, false);
       
       console.log('Recording started successfully');
@@ -68,12 +90,13 @@ export const useRecording = () => {
       setError(`Failed to start recording: ${errorMessage}`);
       
       // Cleanup on error
+      streamComposer.stopComposition();
       resetStreams();
       setRecordingState(false, false);
     } finally {
       setIsInitializing(false);
     }
-  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamStream, captureService, recordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
+  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamPosition, webcamSize, webcamStream, captureService, recordingService, streamComposer, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
   
   const stopRecording = useCallback(async () => {
     if (!isRecording) {
@@ -94,6 +117,9 @@ export const useRecording = () => {
       const savedFileName = await fileService.saveRecording(recordingBlob, fileName);
       
       console.log('Recording saved:', savedFileName);
+      
+      // Stop stream composition
+      streamComposer.stopComposition();
       
       // Stop all captures
       captureService.stopAllCaptures(screenStream, webcamStream);
@@ -156,6 +182,17 @@ export const useRecording = () => {
     setError(null);
   }, []);
   
+  const updateCompositionSettings = useCallback(() => {
+    if (isRecording && webcamEnabled) {
+      streamComposer.updateSettings({
+        quality: currentQuality,
+        webcamPosition,
+        webcamSize,
+        webcamEnabled: true
+      });
+    }
+  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize, streamComposer]);
+  
   return {
     // State
     isRecording,
@@ -170,6 +207,7 @@ export const useRecording = () => {
     resumeRecording,
     checkPermissions,
     clearError,
+    updateCompositionSettings,
     
     // Utils
     formatFileSize: fileService.formatFileSize,

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Stream Composition**: Real-time video mixing of screen + webcam for actual recording
+- Canvas-based compositor with 25fps optimized rendering for smooth performance
+- Professional audio mixing with AudioContext and gain control (screen 80% + mic 100%)
+- Microphone audio recording support with echo cancellation and noise suppression
 - **Webcam Integration**: Picture-in-picture webcam overlay with real-time preview
 - Floating webcam overlay with 4 corner positioning (top/bottom + left/right)
 - 3 webcam size options: small (128x96), medium (192x144), large (256x192)
@@ -15,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real-time webcam preview with mirror effect and status indicators
 - Hover controls for overlay: toggle, position, size, close
 - Smart webcam state management with loading, error, and disabled states
+
+### Fixed
+- **Performance Issues**: Optimized stream composition to prevent video freezing/lagging
+- FPS throttling with frame-time control to reduce CPU usage
+- Canvas performance optimizations (alpha: false, willReadFrequently, desynchronized)
+- Error handling in composition loop to prevent crashes
 - **Source Selection UI**: Visual interface to choose which screen or window to record
 - Beautiful modal with thumbnail previews of all available capture sources
 - Separate sections for "Screens & Displays" and "Application Windows"
@@ -29,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Better TypeScript type definitions for desktop sources API
 
 ### Enhanced
+- **Real-time composition updates**: Change webcam position/size during recording
+- StreamComposer service with professional canvas-based video mixing
+- AudioContext integration for high-quality multi-source audio mixing
+- Microphone settings in app store with enabled/disabled state management
 - App store with webcam settings: enabled/disabled, position, size
 - Webcam settings synchronized with recording configuration
 - useRecording hook handles webcam stream lifecycle management
@@ -45,8 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive error handling with user-friendly messages
 
 ### Technical Notes
+- **Stream Composition**: Canvas-based real-time video mixing at recording resolution
+- **Audio Processing**: Professional AudioContext-based mixing with gain controls
+- **Performance**: Optimized rendering loop with FPS throttling and error handling
+- **Microphone Integration**: Echo cancellation, noise suppression, auto gain control
 - Webcam preview implemented with HTML5 video element and real-time stream
-- Stream composition for recording integration planned for next release
 - Position and size settings persist across app sessions through store
 
 ### Changed

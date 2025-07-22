@@ -196,13 +196,45 @@ export class CaptureService {
           height: { ideal: 720 },
           frameRate: { ideal: 30 }
         },
-        audio: true
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 44100
+        }
+      });
+      
+      console.log('Webcam capture started with microphone:', {
+        videoTracks: stream.getVideoTracks().length,
+        audioTracks: stream.getAudioTracks().length
       });
       
       return stream;
     } catch (error) {
       console.error('Error starting webcam capture:', error);
       throw new Error(`Failed to start webcam capture: ${error.message}`);
+    }
+  }
+  
+  async startMicrophoneCapture(): Promise<MediaStream> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 44100
+        }
+      });
+      
+      console.log('Microphone capture started:', {
+        audioTracks: stream.getAudioTracks().length
+      });
+      
+      return stream;
+    } catch (error) {
+      console.error('Error starting microphone capture:', error);
+      throw new Error(`Failed to start microphone capture: ${error.message}`);
     }
   }
   

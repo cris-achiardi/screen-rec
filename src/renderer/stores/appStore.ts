@@ -16,6 +16,9 @@ interface AppState {
   webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
   webcamSize: 'small' | 'medium' | 'large';
   
+  // Audio settings
+  microphoneEnabled: boolean;
+  
   // Hardware info
   hardwareInfo?: HardwareInfo;
   
@@ -32,6 +35,9 @@ interface AppState {
   setWebcamEnabled: (enabled: boolean) => void;
   setWebcamPosition: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
   setWebcamSize: (size: 'small' | 'medium' | 'large') => void;
+  
+  // Audio actions
+  setMicrophoneEnabled: (enabled: boolean) => void;
   setHardwareInfo: (info: HardwareInfo) => void;
   setScreenStream: (stream?: MediaStream) => void;
   setWebcamStream: (stream?: MediaStream) => void;
@@ -58,6 +64,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   webcamEnabled: false,
   webcamPosition: 'top-right',
   webcamSize: 'medium',
+  
+  // Audio initial state
+  microphoneEnabled: true, // Enable microphone by default
   
   // Actions
   setRecordingState: (isRecording: boolean, isPaused: boolean = false) => {
@@ -97,6 +106,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   
   setWebcamSize: (webcamSize: 'small' | 'medium' | 'large') => set({ webcamSize }),
+  
+  // Audio actions
+  setMicrophoneEnabled: (microphoneEnabled: boolean) => set({ microphoneEnabled }),
   
   setHardwareInfo: (hardwareInfo: HardwareInfo) => set({ hardwareInfo }),
   

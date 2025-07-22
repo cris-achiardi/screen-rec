@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAppStore } from '../stores/appStore';
+import { useRecording } from '../hooks/useRecording';
 import { Video, VideoOff, Move, RotateCcw } from 'lucide-react';
 
 interface WebcamControlsProps {
@@ -16,6 +17,8 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     setWebcamPosition,
     setWebcamSize
   } = useAppStore();
+  
+  const { updateCompositionSettings } = useRecording();
 
   const cyclePosition = () => {
     const positions: Array<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'> = 
@@ -23,6 +26,9 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     const currentIndex = positions.indexOf(webcamPosition);
     const nextIndex = (currentIndex + 1) % positions.length;
     setWebcamPosition(positions[nextIndex]);
+    
+    // Update composition if recording
+    setTimeout(updateCompositionSettings, 0);
   };
 
   const cycleSize = () => {
@@ -30,6 +36,9 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     const currentIndex = sizes.indexOf(webcamSize);
     const nextIndex = (currentIndex + 1) % sizes.length;
     setWebcamSize(sizes[nextIndex]);
+    
+    // Update composition if recording
+    setTimeout(updateCompositionSettings, 0);
   };
 
   const getPositionDisplay = () => {

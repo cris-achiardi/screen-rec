@@ -1,20 +1,175 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRecording } from './hooks/useRecording';
+import { useAppStore } from './stores/appStore';
+import { Play, Square, Pause, Settings, AlertCircle } from 'lucide-react';
 
 const App: React.FC = () => {
+  const [showSettings, setShowSettings] = useState(false);
+  const { currentQuality, setQuality } = useAppStore();
+  
+  const {
+    isRecording,
+    isPaused,
+    isInitializing,
+    error,
+    startRecording,
+    stopRecording,
+    pauseRecording,
+    resumeRecording,
+    clearError
+  } = useRecording();
+
+  // Clear error after 5 seconds
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(clearError, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error, clearError]);
+
+  const handleStartStop = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  const handlePauseResume = () => {
+    if (isPaused) {
+      resumeRecording();
+    } else {
+      pauseRecording();
+    }
+  };
+
+  const getRecordingButtonText = () => {
+    if (isInitializing) return 'Initializing...';
+    if (isRecording && isPaused) return 'Resume';
+    if (isRecording) return 'Stop Recording';
+    return 'Start Recording';
+  };
+
+  const getRecordingButtonIcon = () => {
+    if (isRecording && !isPaused) return <Square size={16} />;
+    return <Play size={16} />;
+  };
+
   return (
-    <div className="h-screen bg-gray-900 text-white flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">ScreenRec Pro</h1>
-        <p className="text-gray-400">Screen + Webcam Recording up to 4K</p>
-        <div className="mt-8 space-x-4">
-          <button className="px-6 py-2 bg-red-600 rounded-lg hover:bg-red-700 transition-colors">
-            Start Recording
-          </button>
-          <button className="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 transition-colors">
-            Settings
-          </button>
+    <div className="h-screen bg-gray-900 text-white flex flex-col">
+      {/* Header */}
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <h1 className="text-4xl font-bold mb-4">ScreenRec Pro</h1>
+          <p className="text-gray-400 mb-8">Screen + Webcam Recording up to 4K</p>
+          
+          {/* Status Indicator */}
+          {isRecording && (
+            <div className="mb-6">
+              <div className="flex items-center justify-center space-x-2">
+                <div className={`w-3 h-3 rounded-full ${isPaused ? 'bg-yellow-500' : 'bg-red-500 animate-pulse'}`} />
+                <span className="text-sm text-gray-300">
+                  {isPaused ? 'Recording Paused' : 'Recording...'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Error Display */}
+          {error && (
+            <div className="mb-6 p-4 bg-red-900/50 border border-red-700 rounded-lg">
+              <div className="flex items-center space-x-2">
+                <AlertCircle size={16} className="text-red-400" />
+                <span className="text-sm text-red-200">{error}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Main Controls */}
+          <div className="space-y-4">
+            {/* Start/Stop Button */}
+            <button
+              onClick={handleStartStop}
+              disabled={isInitializing}
+              className={`w-full px-8 py-3 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center space-x-2 ${
+                isRecording && !isPaused
+                  ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
+                  : 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+              } ${isInitializing ? 'opacity-50 cursor-not-allowed' : ''} focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900`}
+            >
+              {getRecordingButtonIcon()}
+              <span>{getRecordingButtonText()}</span>
+            </button>
+
+            {/* Pause/Resume Button - only show when recording */}
+            {isRecording && !isInitializing && (
+              <button
+                onClick={handlePauseResume}
+                className="w-full px-8 py-2 bg-yellow-600 hover:bg-yellow-700 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 focus:ring-offset-gray-900"
+              >
+                <Pause size={16} />
+                <span>{isPaused ? 'Resume' : 'Pause'}</span>
+              </button>
+            )}
+
+            {/* Settings Button - only show when not recording */}
+            {!isRecording && (
+              <button
+                onClick={() => setShowSettings(true)}
+                className="w-full px-8 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-gray-900"
+              >
+                <Settings size={16} />
+                <span>Settings</span>
+              </button>
+            )}
+          </div>
+
+          {/* Quality Selector - only show when not recording */}
+          {!isRecording && (
+            <div className="mt-8">
+              <label className="block text-sm font-medium text-gray-300 mb-3">
+                Recording Quality
+              </label>
+              <div className="flex space-x-2">
+                {['1080p', '2k', '4k'].map((quality) => (
+                  <button
+                    key={quality}
+                    onClick={() => setQuality(quality as any)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      currentQuality === quality
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                    }`}
+                  >
+                    {quality}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Footer */}
+      <div className="p-4 text-center text-xs text-gray-500">
+        <p>100% Local Storage • No Cloud Upload • Privacy First</p>
+      </div>
+
+      {/* Settings Modal Placeholder */}
+      {showSettings && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-gray-800 rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold mb-4">Settings</h2>
+            <p className="text-gray-400 mb-4">Settings panel coming soon...</p>
+            <button
+              onClick={() => setShowSettings(false)}
+              className="w-full px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

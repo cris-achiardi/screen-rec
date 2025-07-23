@@ -14,6 +14,18 @@ import { rendererConfig } from './webpack.renderer.config';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    appBundleId: 'com.screenrec.screenrec-pro',
+    appCategoryType: 'public.app-category.productivity',
+    osxSign: {
+      identity: '-', // Ad-hoc signing
+      entitlements: './entitlements.mac.plist',
+      'entitlements-inherit': './entitlements.mac.plist',
+    } as any, // Type assertion to bypass TypeScript restriction
+    extendInfo: {
+      NSCameraUsageDescription: 'Please give us access to your camera to record webcam video overlay for screen recordings.',
+      NSMicrophoneUsageDescription: 'Please give us access to your microphone to record audio for screen recordings.',
+      NSScreenCaptureDescription: 'This app needs access to screen recording to capture your desktop.',
+    }
   },
   rebuildConfig: {},
   makers: [new MakerSquirrel({}), new MakerZIP({}, ['darwin']), new MakerRpm({}), new MakerDeb({})],

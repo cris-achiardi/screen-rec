@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Screen capture APIs
   getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
   
+  // Permission APIs
+  requestCameraPermission: () => ipcRenderer.invoke('request-camera-permission'),
+  requestMicrophonePermission: () => ipcRenderer.invoke('request-microphone-permission'),
+  
   // File system APIs
   saveFile: (buffer: ArrayBuffer, fileName: string) => 
     ipcRenderer.invoke('save-file', buffer, fileName),
@@ -28,6 +32,8 @@ declare global {
         thumbnail: string;
         display_id?: string;
       }[]>;
+      requestCameraPermission: () => Promise<boolean>;
+      requestMicrophonePermission: () => Promise<boolean>;
       saveFile: (buffer: ArrayBuffer, fileName: string) => Promise<string>;
       openFileLocation: (filePath: string) => Promise<void>;
       getSystemInfo: () => Promise<{

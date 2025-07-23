@@ -66,16 +66,15 @@ export const useRecording = () => {
       const stream = await captureService.startScreenCapture(effectiveQuality, sourceId);
       setScreenStream(stream);
       
-      // Start webcam if enabled
+      // Use existing webcam stream if enabled (already started from toggle)
       let currentWebcamStream = null;
-      if (webcamEnabled) {
-        if (!webcamStream) {
-          console.log('Starting webcam capture for composed recording...');
-          currentWebcamStream = await captureService.startWebcamCapture();
-          setWebcamStream(currentWebcamStream);
-        } else {
-          currentWebcamStream = webcamStream;
-        }
+      if (webcamEnabled && webcamStream) {
+        console.log('Using existing webcam stream for recording');
+        currentWebcamStream = webcamStream;
+      } else if (webcamEnabled && !webcamStream) {
+        console.warn('⚠️ Webcam enabled but no stream available - continuing with screen-only recording');
+        // This shouldn't happen with the new toggle logic, but handle it gracefully
+        currentWebcamStream = null;
       }
       
       // Start REAL-TIME COMPOSED recording - single output like Loom!

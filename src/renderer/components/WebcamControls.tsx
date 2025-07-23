@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppStore } from '../stores/appStore';
+import { CaptureService } from '../services/CaptureService';
 import { Video, VideoOff, Move, RotateCcw } from 'lucide-react';
 
 interface WebcamControlsProps {
@@ -11,11 +12,64 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     webcamEnabled,
     webcamPosition,
     webcamSize,
+    webcamStream,
     isRecording,
     setWebcamEnabled,
     setWebcamPosition,
-    setWebcamSize
+    setWebcamSize,
+    setWebcamStream
   } = useAppStore();
+
+  const [isToggling, setIsToggling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const captureService = CaptureService.getInstance();
+
+  const handleWebcamToggle = async (enabled: boolean) => {
+    if (isRecording) return; // Don't allow toggle during recording
+    
+    setIsToggling(true);
+    setError(null);
+
+    try {
+      if (enabled) {
+        console.log('🎥 Requesting webcam permissions...');
+        
+        // First request proper macOS permissions through main process
+        const cameraGranted = await window.electronAPI.requestCameraPermission();
+        const microphoneGranted = await window.electronAPI.requestMicrophonePermission();
+        
+        if (!cameraGranted) {
+          throw new Error('Camera permission denied. Please enable in System Preferences.');
+        }
+        
+        if (!microphoneGranted) {
+          throw new Error('Microphone permission denied. Please enable in System Preferences.');
+        }
+        
+        // Now request the actual stream
+        const stream = await captureService.startWebcamCapture();
+        setWebcamStream(stream);
+        setWebcamEnabled(true);
+        console.log('✅ Webcam permissions granted and stream started');
+      } else {
+        console.log('🎥 Disabling webcam...');
+        // Stop existing webcam stream
+        if (webcamStream) {
+          captureService.stopWebcamCapture(webcamStream);
+        }
+        setWebcamStream(null);
+        setWebcamEnabled(false);
+        console.log('✅ Webcam disabled and stream stopped');
+      }
+    } catch (error) {
+      console.error('❌ Webcam toggle failed:', error);
+      setError(error instanceof Error ? error.message : 'Failed to access webcam');
+      setWebcamEnabled(false);
+      setWebcamStream(null);
+    } finally {
+      setIsToggling(false);
+    }
+  };
 
   const cyclePosition = () => {
     const positions: Array<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'> = 
@@ -51,16 +105,16 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
             <input
               type="checkbox"
               checked={webcamEnabled}
-              onChange={(e) => setWebcamEnabled(e.target.checked)}
-              disabled={isRecording}
+              onChange={(e) => handleWebcamToggle(e.target.checked)}
+              disabled={isRecording || isToggling}
               className="sr-only"
             />
             <div className={`w-12 h-6 rounded-full transition-colors ${
               webcamEnabled ? 'bg-green-500' : 'bg-gray-600'
-            } ${isRecording ? 'opacity-50' : ''}`}>
+            } ${isRecording || isToggling ? 'opacity-50' : ''}`}>
               <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform ${
                 webcamEnabled ? 'translate-x-6' : 'translate-x-0.5'
-              } translate-y-0.5`} />
+              } translate-y-0.5 ${isToggling ? 'animate-pulse' : ''}`} />
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -105,8 +159,22 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         </div>
       )}
 
+      {/* Loading Message */}
+      {isToggling && (
+        <p className="text-xs text-blue-400 italic">
+          {webcamEnabled ? 'Stopping webcam...' : 'Requesting webcam permissions...'}
+        </p>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <p className="text-xs text-red-400 italic">
+          {error}
+        </p>
+      )}
+
       {/* Webcam Disabled Message */}
-      {!webcamEnabled && (
+      {!webcamEnabled && !isToggling && !error && (
         <p className="text-xs text-gray-500 italic">
           Enable webcam to record picture-in-picture overlay
         </p>

@@ -172,16 +172,29 @@ export class ComposedRecordingService {
     }
 
     try {
+      console.log('🎛️ Creating AudioContext...');
       // Create AudioContext with high sample rate for quality
       this.audioContext = new AudioContext({ 
         sampleRate: 48000,
         latencyHint: 'interactive'
       });
+      console.log('✅ AudioContext created, state:', this.audioContext.state);
 
       // Ensure AudioContext is not suspended (important for autoplay policies)
       if (this.audioContext.state === 'suspended') {
-        await this.audioContext.resume();
-        console.log('🎵 AudioContext resumed');
+        console.log('🎵 AudioContext suspended, resuming...');
+        
+        // Add timeout for AudioContext resume to prevent hanging
+        const resumeTimeout = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('AudioContext resume timeout')), 2000);
+        });
+        
+        await Promise.race([
+          this.audioContext.resume(),
+          resumeTimeout
+        ]);
+        
+        console.log('✅ AudioContext resumed, new state:', this.audioContext.state);
       }
 
       // Create destination for mixed audio
@@ -265,6 +278,12 @@ export class ComposedRecordingService {
 
     const renderFrame = (currentTime: number) => {
       if (!this.isRecording || !this.canvas || !this.ctx || !this.screenVideo) {
+        // Properly cancel animation frame to prevent infinite loop
+        if (this.animationFrame) {
+          cancelAnimationFrame(this.animationFrame);
+          this.animationFrame = null;
+        }
+        console.log('🛑 Composition loop stopped - missing dependencies');
         return;
       }
 
@@ -280,21 +299,45 @@ export class ComposedRecordingService {
             this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
           }
 
-          // Draw webcam video (overlay) if available and ready
-          if (this.webcamVideo && this.webcamVideo.readyState >= 2 && this.webcamVideo.videoWidth > 0) {
-            this.ctx.save();
+          // Draw webcam video (overlay) if available - improved check
+          if (this.webcamVideo && this.webcamVideo.srcObject) {
+            // More lenient readiness check - don't require full data loading
+            const isWebcamReady = this.webcamVideo.readyState >= 1 && 
+                                 this.webcamVideo.videoWidth > 0 && 
+                                 this.webcamVideo.videoHeight > 0;
             
-            // Mirror the webcam horizontally (more natural for users)
-            this.ctx.scale(-1, 1);
-            this.ctx.drawImage(
-              this.webcamVideo,
-              -(webcamPosition.x + webcamDimensions.width), // Flip X coordinate
-              webcamPosition.y,
-              webcamDimensions.width,
-              webcamDimensions.height
-            );
-            
-            this.ctx.restore();
+            if (isWebcamReady) {
+              try {
+                this.ctx.save();
+                
+                // Mirror the webcam horizontally (more natural for users)
+                this.ctx.scale(-1, 1);
+                this.ctx.drawImage(
+                  this.webcamVideo,
+                  -(webcamPosition.x + webcamDimensions.width), // Flip X coordinate
+                  webcamPosition.y,
+                  webcamDimensions.width,
+                  webcamDimensions.height
+                );
+                
+                this.ctx.restore();
+                
+                // Log success on first few webcam draws
+                if (frameCount <= 5 && frameCount % 5 === 0) {
+                  console.log('✅ Webcam video drawn to canvas');
+                }
+              } catch (drawError) {
+                console.warn('⚠️ Webcam draw error (continuing):', drawError);
+              }
+            } else if (frameCount <= 10) {
+              // Only log webcam not ready for first 10 frames
+              console.log(`🎥 Frame ${frameCount} - Webcam not ready:`, {
+                readyState: this.webcamVideo.readyState,
+                videoWidth: this.webcamVideo.videoWidth,
+                videoHeight: this.webcamVideo.videoHeight,
+                hasSrcObject: !!this.webcamVideo.srcObject
+              });
+            }
           }
 
           frameCount++;
@@ -307,10 +350,20 @@ export class ComposedRecordingService {
 
         } catch (error) {
           console.error('Error rendering composition frame:', error);
+          // Cancel animation frame on critical errors to prevent freeze
+          if (this.animationFrame) {
+            cancelAnimationFrame(this.animationFrame);
+            this.animationFrame = null;
+          }
+          this.isRecording = false;
+          return;
         }
       }
       
-      this.animationFrame = requestAnimationFrame(renderFrame);
+      // Only continue if still recording
+      if (this.isRecording) {
+        this.animationFrame = requestAnimationFrame(renderFrame);
+      }
     };
 
     this.animationFrame = requestAnimationFrame(renderFrame);
@@ -344,38 +397,107 @@ export class ComposedRecordingService {
     this.screenVideo.muted = true;
     this.screenVideo.playsInline = true;
     this.screenVideo.autoplay = true;
+    
+    // Force play to ensure video loads properly
+    try {
+      await this.screenVideo.play();
+      console.log('🖥️ Screen video play initiated');
+    } catch (error) {
+      console.log('⚠️ Screen autoplay failed, but continuing:', error);
+    }
 
     if (webcamStream) {
       this.webcamVideo = document.createElement('video');
       this.webcamVideo.srcObject = webcamStream;
-      this.webcamVideo.muted = false; // Keep audio for microphone recording
+      this.webcamVideo.muted = true; // Mute to prevent feedback, audio handled separately
       this.webcamVideo.playsInline = true;
       this.webcamVideo.autoplay = true;
-      this.webcamVideo.volume = 0; // Prevent audio feedback but keep track for recording
+      this.webcamVideo.volume = 0;
+      
+      // Add error handling for video element
+      this.webcamVideo.onerror = (error) => {
+        console.warn('⚠️ Webcam video element error:', error);
+      };
+      
+      // Force play to ensure video loads properly with timeout
+      try {
+        const playTimeout = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Webcam play timeout')), 3000);
+        });
+        
+        await Promise.race([
+          this.webcamVideo.play(),
+          playTimeout
+        ]);
+        
+        console.log('🎥 Webcam video play initiated');
+      } catch (error) {
+        console.log('⚠️ Webcam autoplay failed or timed out, but continuing:', error);
+        // Don't throw error - continue without webcam if needed
+      }
     }
 
-    // Wait for videos to be ready
-    await Promise.all([
-      new Promise<void>((resolve) => {
-        if (this.screenVideo!.readyState >= 2) {
-          resolve();
-        } else {
-          this.screenVideo!.addEventListener('loadeddata', () => resolve(), { once: true });
-        }
-      }),
-      webcamStream ? new Promise<void>((resolve) => {
-        if (this.webcamVideo!.readyState >= 2) {
-          resolve();
-        } else {
-          this.webcamVideo!.addEventListener('loadeddata', () => resolve(), { once: true });
-        }
-      }) : Promise.resolve()
-    ]);
+    // Quick video readiness check with shorter timeout
+    console.log('📺 Checking video sources...');
+    console.log('📺 Screen video state:', this.screenVideo.readyState);
+    if (this.webcamVideo) {
+      console.log('📺 Webcam video state:', this.webcamVideo.readyState);
+    }
 
-    console.log('📺 Video sources loaded and ready');
+    // Wait briefly for videos to start loading, but don't block indefinitely
+    const quickLoadTimeout = 2000; // Reduced to 2 seconds
+    
+    try {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          // Give videos a moment to initialize
+          setTimeout(() => {
+            console.log('📺 Video initialization timeout reached, continuing...');
+            resolve();
+          }, quickLoadTimeout);
+        }),
+        Promise.all([
+          new Promise<void>((resolve) => {
+            if (this.screenVideo!.readyState >= 1) { // Changed from >= 2 to >= 1 (HAVE_METADATA)
+              console.log('✅ Screen video ready');
+              resolve();
+            } else {
+              this.screenVideo!.addEventListener('loadedmetadata', () => {
+                console.log('✅ Screen video metadata loaded');
+                resolve();
+              }, { once: true });
+            }
+          }),
+          webcamStream ? new Promise<void>((resolve) => {
+            if (this.webcamVideo!.readyState >= 1) { // Changed from >= 2 to >= 1
+              console.log('✅ Webcam video ready');
+              resolve();
+            } else {
+              this.webcamVideo!.addEventListener('loadedmetadata', () => {
+                console.log('✅ Webcam video metadata loaded');
+                resolve();
+              }, { once: true });
+            }
+          }) : Promise.resolve()
+        ])
+      ]);
+      
+      console.log('📺 Video sources ready');
+    } catch (error) {
+      console.log('⚠️ Video loading timeout - continuing anyway:', error);
+    }
 
-    // Get canvas stream (video only initially)
-    const canvasStream = this.canvas.captureStream(30);
+    // Get canvas stream - simplified creation
+    console.log('🎨 Creating canvas stream...');
+    
+    let canvasStream: MediaStream;
+    try {
+      canvasStream = this.canvas!.captureStream(15); // 15fps for better performance
+      console.log('✅ Canvas stream created successfully');
+    } catch (error) {
+      console.error('❌ Canvas stream creation failed:', error);
+      throw new Error(`Failed to create canvas stream: ${error.message}`);
+    }
     
     // Debug: Log all available tracks
     console.log('📊 Screen stream tracks:', {
@@ -402,9 +524,24 @@ export class ComposedRecordingService {
       });
     }
 
-    // CREATE PROPERLY MIXED AUDIO using AudioContext
+    // CREATE PROPERLY MIXED AUDIO using AudioContext with better error handling
     console.log('🎛️ Creating mixed audio stream...');
-    const mixedAudioStream = await this.createMixedAudioStream(screenStream, webcamStream);
+    
+    let mixedAudioStream: MediaStream | null = null;
+    try {
+      // Reduce timeout to prevent hanging
+      const audioTimeout = new Promise<MediaStream | null>((_, reject) => {
+        setTimeout(() => reject(new Error('Audio mixing timeout after 3 seconds')), 3000);
+      });
+      
+      mixedAudioStream = await Promise.race([
+        this.createMixedAudioStream(screenStream, webcamStream),
+        audioTimeout
+      ]);
+    } catch (error) {
+      console.error('⚠️ Audio mixing failed, continuing without mixed audio:', error);
+      mixedAudioStream = null;
+    }
     
     if (mixedAudioStream) {
       // Add the properly mixed audio tracks to canvas stream

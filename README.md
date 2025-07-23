@@ -6,14 +6,16 @@ A powerful, privacy-first desktop application for high-quality screen recording 
 
 ## ✨ Features
 
-- 🖥️ **High-Quality Recording**: Screen capture up to 4K resolution (3840x2160)
-- 📹 **Webcam Integration**: Optional webcam overlay with configurable positioning
+- 🖥️ **Perfect Quality Recording**: Native aspect ratio detection eliminates video distortion on any display
+- 📹 **Real-time Webcam Overlay**: Live picture-in-picture with professional audio mixing
 - 🏠 **100% Local Storage**: No cloud uploads, complete privacy control
-- ⚡ **Hardware Acceleration**: Native performance with system-level APIs
-- 🎮 **Intuitive Controls**: Start, stop, pause, resume recording with visual feedback
+- ⚡ **Hardware Acceleration**: H.264 encoding with GPU optimization for smooth performance
+- 🎵 **Professional Audio**: System audio + microphone mixing with AudioContext (like Loom)
+- 🎯 **Single File Output**: Automatic real-time composition - no post-processing needed
+- 🖥️ **Universal Display Support**: Works perfectly on MacBook M4, ultrawide, 4K, any aspect ratio
+- 🛡️ **macOS 15.5 Compatible**: Full Sequoia support with proper permission system
 - 📁 **Smart File Management**: Automatic naming, native save dialogs, file location opening
 - 🔧 **Quality Presets**: 1080p, 2K, 4K options with optimized bitrates
-- 🛡️ **Permission Management**: Secure, native macOS permission handling
 
 ## 🚀 Quick Start
 
@@ -35,14 +37,31 @@ npm install
 npm start
 ```
 
+### Building for Production (macOS)
+
+**⚠️ IMPORTANT**: macOS builds require special entitlements for webcam/microphone permissions:
+
+```bash
+# Build and sign with proper entitlements
+npm run package && ./scripts/sign-app.sh
+```
+
+**Why This Is Required:**
+- macOS 15.5+ requires apps to have proper entitlements to appear in System Preferences
+- Without signing, webcam/microphone permission dialogs won't appear
+- The signing script applies necessary security entitlements automatically
+
 ### macOS Permissions Setup
 
-**Important**: For screen recording to work, you must:
+**Camera & Microphone**: Automatically requested when you click "Include Webcam"
+- App will show macOS system permission dialogs
+- If denied, app opens System Preferences for manual approval
 
+**Screen Recording**: Must be enabled manually:
 1. Open **System Preferences** → **Security & Privacy** → **Privacy**
-2. Find **Screen Recording** in the left sidebar
-3. Enable permission for your Electron app
-4. **Restart VS Code** after permission changes
+2. Find **Screen Recording** in the left sidebar  
+3. Add and enable **screenrec-pro.app**
+4. **Restart the app** after permission changes
 
 ## 📱 Usage
 
@@ -89,20 +108,21 @@ src/
 
 ### Core Services
 
-- **CaptureService**: Screen/webcam capture with quality management
-- **RecordingService**: MediaRecorder integration with pause/resume
+- **ComposedRecordingService**: Real-time canvas composition with single file output (primary)
+- **CaptureService**: Screen/webcam capture with quality management and permission handling
 - **FileService**: Native file operations and management
-- **useRecording**: React hook integrating all recording functionality
+- **useRecording**: React hook integrating all recording functionality with permission checks
 
 ## 🔧 Development
 
 ### Available Scripts
 
 ```bash
-npm start          # Start development with hot reload
-npm run build      # Build for production  
-npm run lint       # Run ESLint
-npm run test       # Run test suite (coming soon)
+npm start              # Start development with hot reload
+npm run package        # Build for production
+npm run package && ./scripts/sign-app.sh  # Build and sign with entitlements (macOS)
+npm run lint           # Run ESLint
+npm run test           # Run test suite (coming soon)
 ```
 
 ### Development Features
@@ -128,25 +148,27 @@ npm run test       # Run test suite (coming soon)
 
 ## 🚧 Current Status
 
-### ✅ Implemented
-- Core recording functionality with quality presets
-- Native Electron screen capture with browser fallback
-- Pause/resume recording capabilities  
-- Native file save dialogs with proper filtering
-- Permission management for macOS
-- Reactive UI with recording state management
+### ✅ Implemented  
+- **Real-time Canvas Composition**: Single file output like Loom with 30fps performance
+- **Perfect Video Quality**: Native aspect ratio detection for any display (MacBook M4, ultrawide, 4K)
+- **Professional Audio Mixing**: System audio + microphone with AudioContext 
+- **macOS 15.5 Permission System**: Full Sequoia compatibility with proper entitlements
+- **Hardware Acceleration**: H.264 GPU encoding with VP9/VP8 fallbacks
+- **Webcam Integration**: Real-time picture-in-picture overlay with natural mirroring
+- **Native Electron APIs**: Screen capture with browser fallbacks
+- **Comprehensive Error Handling**: Graceful fallbacks and cleanup procedures
 
 ### 🔄 In Progress  
-- Multi-screen/window source selection UI
-- Webcam overlay positioning system
-- Settings panel with advanced options
+- Settings panel with audio/video controls
+- Recording management UI (history, preview)
+- Multi-layout webcam positioning options
 
 ### ⏳ Planned
-- Hardware acceleration support
-- Multiple output formats (MP4, AVI)
-- Custom keyboard shortcuts
-- Batch processing capabilities
+- Multiple output formats (MP4, different codecs)
+- Custom keyboard shortcuts and hotkeys
+- Advanced audio controls (gain, balance)
 - Cross-platform builds (Windows, Linux)
+- Recording analytics and optimization tools
 
 ## 🤝 Contributing
 

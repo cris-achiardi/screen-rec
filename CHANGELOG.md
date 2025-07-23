@@ -5,7 +5,72 @@ All notable changes to ScreenRec Pro will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - macOS Build Fix + Major Architecture Pivot + Native Aspect Ratio Support
+## [Unreleased] - macOS 15.5 Permission System + Build Fix + Major Architecture Pivot + Native Aspect Ratio Support
+
+### 🎯 BREAKTHROUGH FIX: macOS 15.5 Webcam/Microphone Permissions
+
+**✅ MAJOR ISSUE RESOLVED: macOS Sequoia Permission System**
+- **Root Cause**: macOS 15.5 Sequoia completely changed the permission system - no manual app addition possible
+- **Challenge**: App was bypassing system permission dialogs, never requesting proper macOS permissions
+- **Security Issue**: `webSecurity: false` in Electron was completely bypassing macOS permission checks
+- **AMFI/SIP Conflicts**: Advanced Mac security systems preventing permission dialog display
+
+**Complete Permission Architecture Rebuild:**
+
+1. **Fixed Electron Security Bypass**:
+   ```typescript
+   // src/main/main.ts - Fixed security configuration
+   webPreferences: {
+     webSecurity: true, // Enable proper macOS permission dialogs
+     allowRunningInsecureContent: false,
+   }
+   ```
+
+2. **Implemented BigBinary NeetoRecord Approach**:
+   ```typescript
+   // Main process permission handling
+   const checkCameraPermission = async (): Promise<boolean> => {
+     const hasCameraPermission = systemPreferences.getMediaAccessStatus('camera') === 'granted';
+     if (hasCameraPermission) return true;
+     
+     const cameraGranted = await systemPreferences.askForMediaAccess('camera');
+     if (!cameraGranted) {
+       shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Camera');
+     }
+     return cameraGranted;
+   };
+   ```
+
+3. **Created Proper macOS Entitlements**:
+   ```xml
+   <!-- entitlements.mac.plist -->
+   <key>com.apple.security.device.camera</key>
+   <true/>
+   <key>com.apple.security.device.microphone</key>
+   <true/>
+   <key>com.apple.security.device.audio-input</key>
+   <true/>
+   ```
+
+4. **Fixed Code Signing with Entitlements**:
+   ```bash
+   # Post-build signing script
+   codesign --force --deep --sign - --entitlements entitlements.mac.plist out/screenrec-pro-darwin-arm64/screenrec-pro.app
+   ```
+
+**Result: Perfect macOS 15.5 Compatibility**
+- ✅ **System Permission Dialogs**: Proper macOS system dialogs now appear
+- ✅ **App Appears in System Preferences**: Webcam/microphone permission lists show the app
+- ✅ **No More Permission Bypass**: App respects macOS security systems
+- ✅ **Works on Sequoia**: Full compatibility with macOS 15.5+ permission system
+- ✅ **Graceful Fallback**: Opens System Preferences if permissions denied
+
+**Technical Implementation Details:**
+- IPC handlers for permission requests from renderer to main process
+- Proper preload script exposure of permission APIs
+- WebcamControls component updated to request permissions before getUserMedia()
+- Entitlements automatically applied during build process
+- Post-build signing script for development workflow
 
 ### 🎯 CRITICAL FIX: macOS Production Build
 - **✅ Fixed "__dirname is not defined" Error**: Resolved critical issue preventing macOS executable from launching

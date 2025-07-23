@@ -21,8 +21,8 @@ const createWindow = (): void => {
       preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false, // Allow getDisplayMedia in development
-      allowRunningInsecureContent: true,
+      webSecurity: true, // Enable proper macOS permission dialogs
+      allowRunningInsecureContent: false,
       experimentalFeatures: true,
       // Enable features needed for video composition
       backgroundThrottling: false,
@@ -56,24 +56,14 @@ console.log('✅ Hardware acceleration flags applied');
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.on('ready', async () => {
-  // Request media permissions on macOS
+  // Log permission status but don't request at startup
   if (process.platform === 'darwin') {
     try {
-      // Request camera permission (helps with overall media access)
-      const cameraStatus = systemPreferences.getMediaAccessStatus('camera');
-      console.log('Camera permission status:', cameraStatus);
-      
-      if (cameraStatus !== 'granted') {
-        console.log('Requesting camera permission...');
-        await systemPreferences.askForMediaAccess('camera');
-      }
-      
-      // Screen recording permission must be granted through System Preferences
-      const screenStatus = systemPreferences.getMediaAccessStatus('screen');
-      console.log('Screen recording permission status:', screenStatus);
-      
+      console.log('Camera permission status:', systemPreferences.getMediaAccessStatus('camera'));
+      console.log('Microphone permission status:', systemPreferences.getMediaAccessStatus('microphone'));
+      console.log('Screen recording permission status:', systemPreferences.getMediaAccessStatus('screen'));
     } catch (error) {
-      console.error('Error requesting media permissions:', error);
+      console.error('Error checking media permissions:', error);
     }
   }
   
@@ -81,8 +71,47 @@ app.on('ready', async () => {
   setupIPC();
 });
 
+// Permission checking functions
+const checkCameraPermission = async (): Promise<boolean> => {
+  const hasCameraPermission = systemPreferences.getMediaAccessStatus('camera') === 'granted';
+  if (hasCameraPermission) return true;
+  
+  if (process.platform === 'darwin') {
+    const cameraGranted = await systemPreferences.askForMediaAccess('camera');
+    if (!cameraGranted) {
+      shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Camera');
+    }
+    return cameraGranted;
+  }
+  return false;
+};
+
+const checkMicrophonePermission = async (): Promise<boolean> => {
+  const hasMicrophonePermission = systemPreferences.getMediaAccessStatus('microphone') === 'granted';
+  if (hasMicrophonePermission) return true;
+  
+  if (process.platform === 'darwin') {
+    const microphoneGranted = await systemPreferences.askForMediaAccess('microphone');
+    if (!microphoneGranted) {
+      shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
+    }
+    return microphoneGranted;
+  }
+  return false;
+};
+
 // Setup IPC handlers
 function setupIPC() {
+  // Camera permission request
+  ipcMain.handle('request-camera-permission', async () => {
+    return await checkCameraPermission();
+  });
+
+  // Microphone permission request
+  ipcMain.handle('request-microphone-permission', async () => {
+    return await checkMicrophonePermission();
+  });
+
   // Get available desktop sources for screen capture
   ipcMain.handle('get-desktop-sources', async () => {
     try {

@@ -19,8 +19,8 @@ const createWindow = (): void => {
     width: 900,
     webPreferences: {
       preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
-      nodeIntegration: false,
-      contextIsolation: true,
+      nodeIntegration: process.env.NODE_ENV === 'development', // Enable in dev to avoid webpack issues
+      contextIsolation: process.env.NODE_ENV === 'production', // Disable in dev for webpack compatibility
       webSecurity: true, // Enable proper macOS permission dialogs
       allowRunningInsecureContent: false,
       experimentalFeatures: true,

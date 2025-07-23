@@ -11,24 +11,71 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import { mainConfig } from './webpack.main.config';
 import { rendererConfig } from './webpack.renderer.config';
 
-const config: ForgeConfig = {
-  packagerConfig: {
-    asar: true,
-    appBundleId: 'com.screenrec.screenrec-pro',
-    appCategoryType: 'public.app-category.productivity',
-    osxSign: {
-      identity: '-', // Ad-hoc signing
-      entitlements: './entitlements.mac.plist',
-      'entitlements-inherit': './entitlements.mac.plist',
-    } as any, // Type assertion to bypass TypeScript restriction
-    extendInfo: {
-      NSCameraUsageDescription: 'Please give us access to your camera to record webcam video overlay for screen recordings.',
-      NSMicrophoneUsageDescription: 'Please give us access to your microphone to record audio for screen recordings.',
-      NSScreenCaptureDescription: 'This app needs access to screen recording to capture your desktop.',
+// 🔥 SMART DUAL CONFIGURATION SYSTEM
+// Detects environment and applies appropriate signing/entitlements
+
+// Environment detection
+const isDevelopment = process.env.NODE_ENV === 'development';
+const isElectronDev = process.env.ELECTRON_IS_DEV === 'true';
+const skipSigning = process.env.SKIP_SIGNING === 'true';
+const buildType = process.env.BUILD_TYPE || 'development';
+
+// Determine if we should sign this build
+const shouldSign = !isDevelopment && !isElectronDev && !skipSigning && buildType !== 'unsigned';
+
+// Consistent bundle ID for permission preservation
+const CONSISTENT_BUNDLE_ID = 'com.screenrecpro.app';
+
+// Choose appropriate entitlements file
+const getEntitlementsFile = () => {
+  return shouldSign ? './entitlements.plist' : './entitlements.dev.plist';
+};
+
+// Log build configuration
+console.log('🔧 ScreenRec Pro Build Configuration:');
+console.log(`   Environment: ${isDevelopment ? 'Development' : 'Production'}`);
+console.log(`   Electron Dev: ${isElectronDev}`);
+console.log(`   Build Type: ${buildType}`);
+console.log(`   Skip Signing: ${skipSigning}`);
+console.log(`   Will Sign: ${shouldSign ? '✅ Yes' : '❌ No'}`);
+console.log(`   Bundle ID: ${CONSISTENT_BUNDLE_ID}`);
+console.log(`   Entitlements: ${getEntitlementsFile()}`);
+console.log('');
+
+// Base packager configuration
+const basePackagerConfig = {
+  asar: true,
+  appBundleId: CONSISTENT_BUNDLE_ID,
+  appCategoryType: 'public.app-category.productivity',
+  extendInfo: {
+    NSCameraUsageDescription: 'ScreenRec Pro needs camera access to include webcam overlay in your screen recordings.',
+    NSMicrophoneUsageDescription: 'ScreenRec Pro needs microphone access to record audio for your screen recordings.',
+    NSScreenCaptureDescription: 'ScreenRec Pro needs screen recording access to capture your desktop for recordings.',
+  }
+};
+
+// Add signing config only if needed
+const packagerConfig = shouldSign 
+  ? {
+      ...basePackagerConfig,
+      osxSign: {
+        identity: '-', // Ad-hoc signing (no Apple Developer certificate needed)
+        entitlements: getEntitlementsFile(),
+        'entitlements-inherit': getEntitlementsFile(),
+        'hardened-runtime': buildType === 'adhoc', // Only for final distribution builds
+      } as any, // Type assertion for TypeScript
     }
-  },
+  : basePackagerConfig;
+
+const config: ForgeConfig = {
+  packagerConfig,
   rebuildConfig: {},
-  makers: [new MakerSquirrel({}), new MakerZIP({}, ['darwin']), new MakerRpm({}), new MakerDeb({})],
+  makers: [
+    new MakerSquirrel({}), 
+    new MakerZIP({}, ['darwin']), 
+    new MakerRpm({}), 
+    new MakerDeb({})
+  ],
   plugins: [
     new AutoUnpackNativesPlugin({}),
     new WebpackPlugin({
@@ -46,20 +93,34 @@ const config: ForgeConfig = {
           },
         ],
       },
+      // Permissive CSP for development
       devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-eval' 'unsafe-inline';",
+      // Disable hot reload in development to avoid require() conflicts
+      devServer: isDevelopment ? {
+        hot: false,
+        liveReload: false,
+      } : undefined,
     }),
-    // Fuses are used to enable/disable various Electron functionality
-    // at package time, before code signing the application
-    new FusesPlugin({
-      version: FuseVersion.V1,
-      [FuseV1Options.RunAsNode]: false,
-      [FuseV1Options.EnableCookieEncryption]: true,
-      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
-      [FuseV1Options.EnableNodeCliInspectArguments]: false,
-      [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
-      [FuseV1Options.OnlyLoadAppFromAsar]: true,
-    }),
+    // Fuses for production builds only
+    ...(shouldSign ? [
+      new FusesPlugin({
+        version: FuseVersion.V1,
+        [FuseV1Options.RunAsNode]: false,
+        [FuseV1Options.EnableCookieEncryption]: true,
+        [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+        [FuseV1Options.EnableNodeCliInspectArguments]: false,
+        [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
+        [FuseV1Options.OnlyLoadAppFromAsar]: true,
+      })
+    ] : []),
   ],
 };
+
+// Final configuration summary
+if (shouldSign) {
+  console.log('🔐 Signed build configuration active - suitable for distribution');
+} else {
+  console.log('⚡ Development build configuration active - optimized for fast iteration');
+}
 
 export default config;

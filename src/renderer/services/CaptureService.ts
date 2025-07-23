@@ -199,8 +199,36 @@ export class CaptureService {
   
   async startWebcamCapture(): Promise<MediaStream> {
     try {
+      console.log('🎥 Starting webcam capture...');
+      
+      // Check if navigator.mediaDevices is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Media devices API not available. This may be due to development environment configuration.');
+      }
+
+      // First try to enumerate devices to check availability
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(device => device.kind === 'videoinput');
+        const audioDevices = devices.filter(device => device.kind === 'audioinput');
+        
+        console.log('📹 Available devices:', {
+          video: videoDevices.length,
+          audio: audioDevices.length,
+          videoLabels: videoDevices.map(d => d.label || 'Unknown'),
+          audioLabels: audioDevices.map(d => d.label || 'Unknown')
+        });
+        
+        if (videoDevices.length === 0) {
+          throw new Error('No camera devices found');
+        }
+      } catch (enumError) {
+        console.warn('⚠️ Could not enumerate devices:', enumError);
+        // Continue anyway, getUserMedia might still work
+      }
+
       // Optimize webcam settings for better performance during composition
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const constraints = {
         video: {
           width: { ideal: 640, max: 1280 },
           height: { ideal: 480, max: 720 },
@@ -212,17 +240,52 @@ export class CaptureService {
           autoGainControl: true,
           sampleRate: 44100
         }
-      });
+      };
       
-      console.log('Webcam capture started with microphone:', {
+      console.log('📺 Requesting media with constraints:', constraints);
+      
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      
+      console.log('✅ Webcam capture started successfully:', {
         videoTracks: stream.getVideoTracks().length,
-        audioTracks: stream.getAudioTracks().length
+        audioTracks: stream.getAudioTracks().length,
+        videoTrackDetails: stream.getVideoTracks().map(track => ({
+          label: track.label,
+          enabled: track.enabled,
+          readyState: track.readyState,
+          settings: track.getSettings?.()
+        })),
+        audioTrackDetails: stream.getAudioTracks().map(track => ({
+          label: track.label,
+          enabled: track.enabled,
+          readyState: track.readyState
+        }))
       });
       
       return stream;
-    } catch (error) {
-      console.error('Error starting webcam capture:', error);
-      throw new Error(`Failed to start webcam capture: ${error.message}`);
+    } catch (error: any) {
+      console.error('❌ Error starting webcam capture:', error);
+      
+      // Provide more specific error messages based on the error type
+      let errorMessage = 'Failed to start webcam capture';
+      
+      if (error.name === 'NotAllowedError') {
+        errorMessage = 'Camera/microphone access denied. Please check permissions in System Preferences.';
+      } else if (error.name === 'NotFoundError') {
+        errorMessage = 'No camera or microphone found. Please connect a device and try again.';
+      } else if (error.name === 'NotSupportedError') {
+        errorMessage = 'Camera/microphone not supported by your browser or system.';
+      } else if (error.name === 'NotReadableError') {
+        errorMessage = 'Camera/microphone is already in use by another application.';
+      } else if (error.name === 'AbortError') {
+        errorMessage = 'Camera/microphone access was aborted.';
+      } else if (error.name === 'TypeError') {
+        errorMessage = 'Media devices API error. This may be due to development environment settings.';
+      } else {
+        errorMessage = `Camera access failed: ${error.message || 'Unknown error'}`;
+      }
+      
+      throw new Error(errorMessage);
     }
   }
   

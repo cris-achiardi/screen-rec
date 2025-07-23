@@ -2,8 +2,8 @@
 // It has the same sandbox as a Chrome extension.
 import { contextBridge, ipcRenderer } from 'electron';
 
-// Expose APIs to renderer process
-contextBridge.exposeInMainWorld('electronAPI', {
+// API object to expose
+const electronAPI = {
   // Screen capture APIs
   getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
   
@@ -20,7 +20,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   // System info
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
-});
+};
+
+// Expose APIs to renderer process - handle both context isolation modes
+try {
+  // Production mode: use contextBridge (context isolation enabled)
+  contextBridge.exposeInMainWorld('electronAPI', electronAPI);
+} catch (error) {
+  // Development mode: context isolation disabled, direct assignment
+  console.log('Context isolation disabled - using direct window assignment for development');
+  (window as any).electronAPI = electronAPI;
+}
 
 // Type definitions for TypeScript
 declare global {

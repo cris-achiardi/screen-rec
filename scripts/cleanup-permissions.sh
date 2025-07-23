@@ -1,0 +1,22 @@
+#!/bin/bash
+
+# Script to help clean up duplicate app entries in System Preferences
+echo "🧹 ScreenRec Pro - Permission Cleanup Guide"
+echo "==========================================="
+echo ""
+echo "To clean up duplicate app entries in System Preferences:"
+echo ""
+echo "1. Open System Preferences > Privacy & Security"
+echo "2. Go to Screen Recording section"
+echo "3. Look for multiple 'screenrec-pro' entries with different icons"
+echo "4. Remove OLD entries (keep only the latest with proper icon)"
+echo "5. Restart the app after cleanup"
+echo ""
+echo "📍 After cleanup, the app should have:"
+echo "   - Consistent bundle ID: com.cristian-morales.screenrec-pro"
+echo "   - No keychain access dialogs"
+echo "   - Single entry in permissions list"
+echo ""
+echo "🔧 If issues persist, run:"
+echo "   sudo tccutil reset ScreenCapture com.cristian-morales.screenrec-pro"
+echo ""

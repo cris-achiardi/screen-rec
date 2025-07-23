@@ -1,9 +1,11 @@
 import { VideoQuality } from '../types';
+import { WebcamStyleService, DEFAULT_WEBCAM_STYLE, WebcamStyle } from './WebcamStyleService';
 
 interface ComposedRecordingConfig {
   quality: VideoQuality;
   webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
   webcamSize: 'small' | 'medium' | 'large';
+  webcamStyle?: WebcamStyle; // Optional webcam styling
 }
 
 export class ComposedRecordingService {
@@ -22,6 +24,10 @@ export class ComposedRecordingService {
   // Audio mixing components
   private audioContext: AudioContext | null = null;
   private audioDestination: MediaStreamAudioDestinationNode | null = null;
+
+  // Webcam styling service
+  private webcamStyleService = new WebcamStyleService();
+  private currentWebcamStyle: WebcamStyle = DEFAULT_WEBCAM_STYLE;
 
   public static getInstance(): ComposedRecordingService {
     if (!ComposedRecordingService.instance) {
@@ -310,21 +316,39 @@ export class ComposedRecordingService {
               try {
                 this.ctx.save();
                 
+                // Create bounds for styling with 1:1 aspect ratio enforcement
+                const originalBounds = {
+                  x: webcamPosition.x,
+                  y: webcamPosition.y,
+                  width: webcamDimensions.width,
+                  height: webcamDimensions.height
+                };
+                
+                const styleBounds = this.webcamStyleService.enforceSquareAspectRatio(originalBounds);
+                
                 // Mirror the webcam horizontally (more natural for users)
                 this.ctx.scale(-1, 1);
-                this.ctx.drawImage(
+                
+                // Adjust bounds for mirrored drawing
+                const mirroredBounds = {
+                  ...styleBounds,
+                  x: -(styleBounds.x + styleBounds.width),
+                  centerX: -(styleBounds.centerX)
+                };
+                
+                // Apply webcam styling with clipping and shadow
+                this.webcamStyleService.applyStyle(
+                  this.ctx,
                   this.webcamVideo,
-                  -(webcamPosition.x + webcamDimensions.width), // Flip X coordinate
-                  webcamPosition.y,
-                  webcamDimensions.width,
-                  webcamDimensions.height
+                  this.currentWebcamStyle,
+                  mirroredBounds
                 );
                 
                 this.ctx.restore();
                 
                 // Log success on first few webcam draws
                 if (frameCount <= 5 && frameCount % 5 === 0) {
-                  console.log('✅ Webcam video drawn to canvas');
+                  console.log('✅ Styled webcam video drawn to canvas:', this.currentWebcamStyle.shape);
                 }
               } catch (drawError) {
                 console.warn('⚠️ Webcam draw error (continuing):', drawError);
@@ -370,6 +394,15 @@ export class ComposedRecordingService {
     console.log('✅ Real-time composition loop started');
   }
 
+  /**
+   * Update webcam style in real-time during recording
+   * @param style New webcam style configuration
+   */
+  updateWebcamStyle(style: WebcamStyle): void {
+    this.currentWebcamStyle = style;
+    console.log('🎨 Webcam style updated:', style.shape);
+  }
+
   async startComposedRecording(
     screenStream: MediaStream,
     webcamStream: MediaStream | null,
@@ -380,6 +413,12 @@ export class ComposedRecordingService {
     }
 
     console.log('🎬 Starting real-time composed recording (Loom-style)...');
+
+    // Apply webcam style from config if provided
+    if (config.webcamStyle) {
+      this.currentWebcamStyle = config.webcamStyle;
+      console.log('🎨 Applied webcam style from config:', config.webcamStyle.shape);
+    }
 
     // Create canvas for composition
     this.canvas = document.createElement('canvas');

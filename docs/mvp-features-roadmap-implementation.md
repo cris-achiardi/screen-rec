@@ -8,58 +8,83 @@ Esta roadmap detalla la implementación de features avanzadas sobre la arquitect
 **Arquitectura Base**: ComposedRecordingService + Canvas real-time composition
 **Objetivo**: Convertir ScreenRec Pro en la herramienta más avanzada para content creators
 
+## 🎯 Current Status (Updated July 23, 2025)
+
+**✅ PRODUCTION READY CORE FUNCTIONALITY:**
+- 🎥 Perfect Loom-style real-time recording with single file output
+- 🖥️ Native aspect ratio detection for any display (MacBook M4, ultrawide, 4K)
+- 📹 Professional webcam overlay with horizontal mirroring
+- 🎵 Complete audio mixing (system + microphone) with AudioContext
+- 🛡️ macOS 15.5 Sequoia compatibility with proper permission system
+- ⚡ Hardware acceleration with H.264 GPU encoding
+- 🏠 100% local storage - no cloud dependencies
+
+**🔧 TECHNICAL LESSONS LEARNED:**
+- Screen recording permissions are sensitive - avoid complex permission checking logic
+- Keep core functionality stable when adding new features
+- Use feature branches to prevent breaking working functionality
+- macOS permission system works best with simple, non-intrusive approaches
+
+**📍 CURRENT BRANCH STRATEGY:**
+- `main` branch: Stable working version (commit `b7cf9a8`)
+- `feature/webcam-styling` branch: Safe environment for styling experiments
+
 ---
 
-## Phase 1: Webcam Styling System (Semanas 1-2)
+## Phase 1: Webcam Styling System (REVISED - Simplified Approach)
 
-### 🎯 Objetivo
-Implementar sistema completo de máscaras, bordes y efectos para webcam, posicionando ScreenRec Pro como la herramienta más avanzada visualmente.
+### 🎯 Objetivo Revisado
+Implementar sistema **simplificado** de máscaras para webcam, enfocándose en estabilidad y dos formas esenciales que cubren el 90% de casos de uso.
 
-### Features Específicas
-- ✅ Máscaras geométricas (círculo, cuadrado redondeado, hexágono, estrella)
-- ✅ Sistema de bordes customizables (grosor, color, gradientes)
-- ✅ Drop shadows con control completo
-- ✅ Efectos adicionales (glow, inner shadow)
-- ✅ Preview en tiempo real durante setup
+### Features Específicas (Simplified)
+- 🎯 **2 máscaras únicamente**: Cuadrado redondeado (default) y Círculo
+- 🎯 **1:1 aspect ratio**: Todas las formas son cuadradas para consistencia visual
+- 🎯 **Drop shadow único**: Una configuración de sombra profesional para ambas formas
+- 🎯 **Sin bordes**: Eliminados para reducir complejidad y evitar problemas de integración
+- 🎯 **Integración cuidadosa**: Preservar la funcionalidad core de screen recording
+
+### ⚠️ Lessons Learned from Initial Implementation
+- **Evitar over-engineering**: Muchas opciones pueden crear complejidad innecesaria
+- **Mantener core estable**: Los cambios en ComposedRecordingService deben ser mínimos
+- **Testing incremental**: Cada cambio debe probarse antes de continuar
+- **Branch strategy**: Usar feature branches para experimentos sin romper funcionalidad
 
 ### Implementación Técnica
 
-#### 1.1 WebcamStyleService
+#### 1.1 WebcamStyleService (Simplified)
 ```typescript
 interface WebcamStyle {
-  // Shape system
-  shape: 'circle' | 'rounded-rect' | 'hexagon' | 'star' | 'custom';
-  customPath?: Path2D; // Para formas custom
+  // Shape system - only 2 options
+  shape: 'rounded-square' | 'circle';
   
-  // Border system
-  border: {
-    enabled: boolean;
-    width: number;
-    color: string;
-    gradient?: {
-      type: 'linear' | 'radial';
-      colors: string[];
-      stops: number[];
-    };
-  };
-  
-  // Shadow system
+  // Shadow system - always enabled, consistent settings
   shadow: {
-    enabled: boolean;
     blur: number;
     offsetX: number;
     offsetY: number;
     color: string;
-    inner: boolean; // Inner vs outer shadow
   };
   
-  // Effects system
-  effects: {
-    glow?: { color: string; intensity: number };
-    opacity: number;
-    rotation: number; // Rotar webcam
-  };
+  // Basic effects
+  opacity: number;
 }
+
+export const DEFAULT_WEBCAM_STYLE: WebcamStyle = {
+  shape: 'rounded-square',
+  shadow: {
+    blur: 15,
+    offsetX: 0,
+    offsetY: 8,
+    color: 'rgba(0, 0, 0, 0.25)',
+  },
+  opacity: 1.0,
+};
+
+// Only 2 presets - keep it simple
+export const WEBCAM_STYLE_PRESETS = {
+  'rounded-square': DEFAULT_WEBCAM_STYLE,
+  'circle': { ...DEFAULT_WEBCAM_STYLE, shape: 'circle' }
+};
 
 export class WebcamStyleService {
   applyStyle(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, style: WebcamStyle, bounds: Rectangle) {
@@ -196,16 +221,62 @@ const WebcamStylePicker = () => {
 };
 ```
 
-### Entregables Sprint 1
-- ✅ WebcamStyleService con 5+ formas y efectos
-- ✅ UI intuitiva para configuración de estilos
-- ✅ Preview en tiempo real sin afectar grabación
-- ✅ Presets predefinidos (Professional, Creative, Social Media)
-- ✅ Export/import de estilos personalizados
+### 📋 Implementation Plan (Revised)
+
+#### Step 1: Create WebcamStyleService in Isolation
+- Create service with 2 shapes only
+- Test shape rendering independently
+- Verify 1:1 aspect ratio enforcement
+- Test shadow application
+
+#### Step 2: Minimal Integration
+- Add service to ComposedRecordingService
+- Replace basic webcam drawing with styled version
+- **TEST**: Ensure screen recording still works
+- **TEST**: Verify webcam overlay displays correctly
+
+#### Step 3: Add Toggle Functionality
+- Add method to switch between shapes
+- **TEST**: Real-time shape switching during recording
+- **TEST**: Performance impact assessment
+
+### 📦 Entregables Sprint 1 (Revised)
+- ✅ WebcamStyleService con **2 formas únicamente**
+- ✅ Integración **sin romper** funcionalidad core
+- ✅ Toggle entre formas en tiempo real
+- ✅ **Testing exhaustivo** en cada paso
+- ✅ Documentación de lessons learned
+
+### 🚨 Risk Mitigation
+- **Small commits**: Cada cambio en commit separado para easy rollback
+- **Branch isolation**: Trabajo en feature branch, main siempre estable
+- **Incremental testing**: Probar después de cada cambio menor
+- **Fallback ready**: Siempre poder volver al estado estable
 
 ---
 
-## Phase 2: Area Selection & Custom Formats (Semanas 3-4)
+## 📅 Phase Priority Update (July 23, 2025)
+
+**HIGH PRIORITY (Next 1-2 weeks):**
+- Phase 1: Webcam Styling (Simplified approach)
+- Stabilización y testing exhaustivo
+
+**MEDIUM PRIORITY (Following weeks):**
+- Phase 2: Area Selection (Si Phase 1 es exitoso)
+- Phase 3: Recording Overlay Controls 
+
+**LOW PRIORITY (Future):**
+- Phase 4: Polish & Advanced Features
+- Additional features solo si el core es 100% estable
+
+**TECHNICAL DEBT PRIORITY:**
+- Mejorar error handling en permission system
+- Documentar best practices para mantener estabilidad
+- Crear test suite para core functionality
+
+---
+
+## Phase 2: Area Selection & Custom Formats (Semanas 3-4) - [POSTPONED]
 
 ### 🎯 Objetivo
 Permitir grabación de sectores específicos del escritorio con formatos optimizados para redes sociales (cuadrado, vertical, custom aspect ratios).

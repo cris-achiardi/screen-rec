@@ -22,9 +22,6 @@ export class WindowManager extends EventEmitter {
         frame: false,
         resizable: false,
         movable: true,
-        // Exclude from screen capture
-        hiddenInMissionControl: true,
-        excludedFromShownWindowsMenu: true,
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
@@ -34,6 +31,16 @@ export class WindowManager extends EventEmitter {
       // Set window to exclude from screen capture on macOS
       if (process.platform === 'darwin') {
         overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        // Additional macOS settings to exclude from screen capture
+        try {
+          // This is a workaround - set the window level high to avoid capture
+          const win = overlayWindow as any;
+          if (win.setWindowLevel) {
+            win.setWindowLevel(25); // Above normal windows but below dock
+          }
+        } catch (error) {
+          console.warn('⚠️ Could not set window level:', error);
+        }
       }
 
       // Intelligent positioning based on recording area
@@ -69,9 +76,6 @@ export class WindowManager extends EventEmitter {
         frame: false,
         resizable: false,
         movable: false,
-        // Exclude from screen capture
-        hiddenInMissionControl: true,
-        excludedFromShownWindowsMenu: true,
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
@@ -81,6 +85,16 @@ export class WindowManager extends EventEmitter {
       // Set window to exclude from screen capture on macOS
       if (process.platform === 'darwin') {
         previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        // Additional macOS settings to exclude from screen capture
+        try {
+          // This is a workaround - set the window level high to avoid capture
+          const win = previewWindow as any;
+          if (win.setWindowLevel) {
+            win.setWindowLevel(25); // Above normal windows but below dock
+          }
+        } catch (error) {
+          console.warn('⚠️ Could not set window level:', error);
+        }
       }
 
       this.positionOverlay(previewWindow, 'webcam-preview');

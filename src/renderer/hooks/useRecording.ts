@@ -212,6 +212,17 @@ export const useRecording = () => {
     }
   }, [isRecording, webcamPosition, webcamSize, webcamStyle, composedRecordingService]);
 
+  // Get current recording status for external systems
+  const getRecordingStatus = useCallback(() => {
+    return {
+      isRecording,
+      isPaused,
+      isInitializing,
+      hasUIOverlays: isRecording && composedRecordingService.isCurrentlyRecording(),
+      error
+    };
+  }, [isRecording, isPaused, isInitializing, error, composedRecordingService]);
+
   // Real-time webcam style update function
   const updateWebcamStyleDuringRecording = useCallback((newStyle) => {
     if (isRecording && composedRecordingService.isCurrentlyRecording()) {
@@ -236,6 +247,7 @@ export const useRecording = () => {
     clearError,
     updateCompositionSettings,
     updateWebcamStyleDuringRecording,
+    getRecordingStatus,
     
     // Utils
     formatFileSize: fileService.formatFileSize,

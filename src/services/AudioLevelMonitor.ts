@@ -1,0 +1,183 @@
+import { EventEmitter } from 'events';
+import { AudioLevels } from '../types/RecordingUI';
+
+export class AudioLevelMonitor extends EventEmitter {
+  private analyserMic: AnalyserNode | null = null;
+  private analyserSystem: AnalyserNode | null = null;
+  private animationFrame: number | null = null;
+  private isMonitoring = false;
+  private lastLevels: AudioLevels | null = null;
+  
+  // Performance optimization constants
+  private readonly UPDATE_INTERVAL = 1000 / 30; // 30 FPS
+  private lastUpdateTime = 0;
+
+  start(audioContext: AudioContext, systemGain: GainNode, micGain: GainNode): void {
+    if (this.isMonitoring) {
+      console.warn('⚠️ AudioLevelMonitor already monitoring');
+      return;
+    }
+
+    try {
+      console.log('🎛️ Starting audio level monitoring');
+
+      // Create analysers for audio level monitoring
+      this.analyserMic = audioContext.createAnalyser();
+      this.analyserSystem = audioContext.createAnalyser();
+
+      // Configure analysers for better performance
+      this.analyserMic.fftSize = 256;
+      this.analyserSystem.fftSize = 256;
+      this.analyserMic.smoothingTimeConstant = 0.8;
+      this.analyserSystem.smoothingTimeConstant = 0.8;
+
+      // Connect to gain nodes
+      micGain.connect(this.analyserMic);
+      systemGain.connect(this.analyserSystem);
+
+      this.isMonitoring = true;
+      this.startMonitoringLoop();
+
+      console.log('✅ Audio level monitoring started');
+    } catch (error) {
+      console.error('❌ Failed to start audio monitoring:', error);
+      this.stop();
+    }
+  }
+
+  private startMonitoringLoop(): void {
+    const monitor = (currentTime: number) => {
+      if (!this.isMonitoring) return;
+
+      try {
+        // Throttle updates to 30 FPS for performance
+        if (currentTime - this.lastUpdateTime >= this.UPDATE_INTERVAL) {
+          const micLevel = this.getAudioLevel(this.analyserMic);
+          const systemLevel = this.getAudioLevel(this.analyserSystem);
+
+          // Only emit if levels changed significantly
+          if (this.shouldUpdateLevels(micLevel, systemLevel)) {
+            const levels: AudioLevels = {
+              mic: micLevel,
+              system: systemLevel,
+              micMuted: this.checkIfMuted(micLevel),
+              systemMuted: this.checkIfMuted(systemLevel)
+            };
+
+            this.emit('levels-update', levels);
+            this.lastLevels = levels;
+          }
+
+          this.lastUpdateTime = currentTime;
+        }
+
+        this.animationFrame = requestAnimationFrame(monitor);
+      } catch (error) {
+        console.error('❌ Error in audio monitoring loop:', error);
+        this.stop();
+      }
+    };
+
+    this.animationFrame = requestAnimationFrame(monitor);
+  }
+
+  private getAudioLevel(analyser: AnalyserNode | null): number {
+    if (!analyser) return 0;
+
+    try {
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyser.getByteFrequencyData(dataArray);
+
+      // Calculate RMS (Root Mean Square) for more accurate levels
+      let sum = 0;
+      for (let i = 0; i < bufferLength; i++) {
+        const value = dataArray[i] / 255;
+        sum += value * value;
+      }
+
+      const rms = Math.sqrt(sum / bufferLength);
+      return Math.min(rms, 1); // Normalize to 0-1
+    } catch (error) {
+      console.warn('⚠️ Error getting audio level:', error);
+      return 0;
+    }
+  }
+
+  private shouldUpdateLevels(micLevel: number, systemLevel: number): boolean {
+    if (!this.lastLevels) return true;
+    
+    const threshold = 0.05; // 5% change threshold
+    return Math.abs(this.lastLevels.mic - micLevel) > threshold ||
+           Math.abs(this.lastLevels.system - systemLevel) > threshold;
+  }
+
+  private checkIfMuted(level: number): boolean {
+    // Consider very low levels as muted
+    return level < 0.01;
+  }
+
+  stop(): void {
+    console.log('🛑 Stopping audio level monitoring');
+    
+    this.isMonitoring = false;
+    
+    if (this.animationFrame) {
+      cancelAnimationFrame(this.animationFrame);
+      this.animationFrame = null;
+    }
+
+    // Disconnect analysers
+    if (this.analyserMic) {
+      try {
+        this.analyserMic.disconnect();
+      } catch (error) {
+        console.warn('⚠️ Error disconnecting mic analyser:', error);
+      }
+      this.analyserMic = null;
+    }
+
+    if (this.analyserSystem) {
+      try {
+        this.analyserSystem.disconnect();
+      } catch (error) {
+        console.warn('⚠️ Error disconnecting system analyser:', error);
+      }
+      this.analyserSystem = null;
+    }
+
+    this.lastLevels = null;
+    this.lastUpdateTime = 0;
+
+    console.log('✅ Audio level monitoring stopped');
+  }
+
+  // Get current levels without emitting events (useful for debugging)
+  getCurrentLevels(): AudioLevels | null {
+    if (!this.isMonitoring || !this.analyserMic || !this.analyserSystem) {
+      return null;
+    }
+
+    const micLevel = this.getAudioLevel(this.analyserMic);
+    const systemLevel = this.getAudioLevel(this.analyserSystem);
+
+    return {
+      mic: micLevel,
+      system: systemLevel,
+      micMuted: this.checkIfMuted(micLevel),
+      systemMuted: this.checkIfMuted(systemLevel)
+    };
+  }
+
+  // Check if monitoring is active
+  isActive(): boolean {
+    return this.isMonitoring;
+  }
+
+  // Reset monitoring (useful for reconnection scenarios)
+  reset(): void {
+    console.log('🔄 Resetting audio level monitoring');
+    this.stop();
+    this.removeAllListeners();
+  }
+}

@@ -1,5 +1,8 @@
 import { VideoQuality } from '../types';
 import { WebcamStyleService, DEFAULT_WEBCAM_STYLE, WebcamStyle } from './WebcamStyleService';
+import { WindowManager } from '../../services/WindowManager';
+import { AudioLevelMonitor } from '../../services/AudioLevelMonitor';
+import { RecordingStatus, WebcamPosition } from '../../types/RecordingUI';
 
 interface ComposedRecordingConfig {
   quality: VideoQuality;
@@ -16,6 +19,7 @@ export class ComposedRecordingService {
   private chunks: Blob[] = [];
   private animationFrame: number | null = null;
   private isRecording: boolean = false;
+  private isPaused: boolean = false;
   
   // Video elements for composition
   private screenVideo: HTMLVideoElement | null = null;
@@ -24,16 +28,75 @@ export class ComposedRecordingService {
   // Audio mixing components
   private audioContext: AudioContext | null = null;
   private audioDestination: MediaStreamAudioDestinationNode | null = null;
+  private systemGain: GainNode | null = null;
+  private micGain: GainNode | null = null;
 
   // Webcam styling service
   private webcamStyleService = new WebcamStyleService();
   private currentWebcamStyle: WebcamStyle = DEFAULT_WEBCAM_STYLE;
+
+  // UI services
+  private windowManager: WindowManager | null = null;
+  private audioMonitor: AudioLevelMonitor | null = null;
+  
+  // Recording state
+  private recordingStartTime: number = 0;
+  private recordingTimer: NodeJS.Timeout | null = null;
+  private currentConfig: ComposedRecordingConfig | null = null;
+  
+  // Dynamic webcam controls
+  private currentWebcamPosition: WebcamPosition = 'top-right';
+  private currentWebcamSize: 'small' | 'medium' | 'large' = 'medium';
+
+  private constructor() {
+    this.initializeUIServices();
+  }
 
   public static getInstance(): ComposedRecordingService {
     if (!ComposedRecordingService.instance) {
       ComposedRecordingService.instance = new ComposedRecordingService();
     }
     return ComposedRecordingService.instance;
+  }
+
+  private initializeUIServices(): void {
+    console.log('🎛️ Initializing UI services for recording');
+    
+    // Initialize WindowManager
+    this.windowManager = new WindowManager();
+    this.setupWindowManagerListeners();
+
+    // Initialize AudioLevelMonitor
+    this.audioMonitor = new AudioLevelMonitor();
+  }
+
+  private setupWindowManagerListeners(): void {
+    if (!this.windowManager) return;
+
+    this.windowManager.on('recording-stop', () => {
+      console.log('🛑 Stop recording requested from overlay');
+      this.stopComposedRecording().catch(console.error);
+    });
+
+    this.windowManager.on('recording-pause', () => {
+      console.log('⏸️ Pause recording requested from overlay');
+      this.togglePause();
+    });
+
+    this.windowManager.on('audio-toggle', (audioType: 'mic' | 'system') => {
+      console.log(`🔊 Toggle ${audioType} audio requested from overlay`);
+      this.toggleAudioMute(audioType);
+    });
+
+    this.windowManager.on('webcam-position-change', (position: WebcamPosition) => {
+      console.log(`📹 Webcam position change requested: ${position}`);
+      this.updateWebcamPosition(position);
+    });
+
+    this.windowManager.on('webcam-size-change', (size: 'small' | 'medium' | 'large') => {
+      console.log(`📹 Webcam size change requested: ${size}`);
+      this.updateWebcamSize(size);
+    });
   }
 
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
@@ -233,11 +296,11 @@ export class ComposedRecordingService {
         const systemSource = this.audioContext.createMediaStreamSource(systemAudioStream);
         
         // Create gain node for system audio (80% volume to leave room for microphone)
-        const systemGain = this.audioContext.createGain();
-        systemGain.gain.value = 0.8;
+        this.systemGain = this.audioContext.createGain();
+        this.systemGain.gain.value = 0.8;
         
-        systemSource.connect(systemGain);
-        systemGain.connect(this.audioDestination);
+        systemSource.connect(this.systemGain);
+        this.systemGain.connect(this.audioDestination);
         
         console.log('🔊 System audio mixed at 80% volume');
       }
@@ -248,11 +311,11 @@ export class ComposedRecordingService {
         const micSource = this.audioContext.createMediaStreamSource(micAudioStream);
         
         // Create gain node for microphone (100% volume - user's voice should be prominent)
-        const micGain = this.audioContext.createGain();
-        micGain.gain.value = 1.0;
+        this.micGain = this.audioContext.createGain();
+        this.micGain.gain.value = 1.0;
         
-        micSource.connect(micGain);
-        micGain.connect(this.audioDestination);
+        micSource.connect(this.micGain);
+        this.micGain.connect(this.audioDestination);
         
         console.log('🎤 Microphone audio mixed at 100% volume');
       }
@@ -287,14 +350,6 @@ export class ComposedRecordingService {
     }
 
     const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(config.quality);
-    const webcamDimensions = this.getWebcamDimensions(config.webcamSize, canvasWidth, this.webcamVideo);
-    const webcamPosition = this.getWebcamPosition(
-      config.webcamPosition,
-      webcamDimensions.width,
-      webcamDimensions.height,
-      canvasWidth,
-      canvasHeight
-    );
 
     let frameCount = 0;
     const targetFPS = 30;
@@ -334,6 +389,20 @@ export class ComposedRecordingService {
             if (isWebcamReady) {
               try {
                 this.ctx.save();
+                
+                // Calculate current webcam dimensions and position (real-time updates)
+                const webcamDimensions = this.getWebcamDimensions(
+                  this.currentWebcamSize, 
+                  canvasWidth, 
+                  this.webcamVideo
+                );
+                const webcamPosition = this.getWebcamPosition(
+                  this.currentWebcamPosition,
+                  webcamDimensions.width,
+                  webcamDimensions.height,
+                  canvasWidth,
+                  canvasHeight
+                );
                 
                 // Create bounds for styling (original bounds - service will handle masking)
                 const originalBounds = {
@@ -410,7 +479,7 @@ export class ComposedRecordingService {
     };
 
     this.animationFrame = requestAnimationFrame(renderFrame);
-    console.log('✅ Real-time composition loop started');
+    console.log('✅ Real-time composition loop started with dynamic webcam positioning');
   }
 
   /**
@@ -420,6 +489,214 @@ export class ComposedRecordingService {
   updateWebcamStyle(style: WebcamStyle): void {
     this.currentWebcamStyle = style;
     console.log('🎨 Webcam style updated:', style.shape);
+  }
+
+  /**
+   * Toggle pause/resume recording
+   */
+  private togglePause(): void {
+    if (!this.isRecording || !this.recorder) return;
+
+    if (this.isPaused) {
+      this.recorder.resume();
+      this.isPaused = false;
+      console.log('▶️ Recording resumed');
+    } else {
+      this.recorder.pause();
+      this.isPaused = true;
+      console.log('⏸️ Recording paused');
+    }
+
+    // Update UI with new pause state
+    this.updateRecordingStatus();
+  }
+
+  /**
+   * Toggle audio mute for system or microphone
+   */
+  private toggleAudioMute(audioType: 'mic' | 'system'): void {
+    if (audioType === 'mic' && this.micGain) {
+      const currentGain = this.micGain.gain.value;
+      this.micGain.gain.value = currentGain > 0 ? 0 : 1;
+      console.log(`🎤 Microphone ${currentGain > 0 ? 'muted' : 'unmuted'}`);
+    } else if (audioType === 'system' && this.systemGain) {
+      const currentGain = this.systemGain.gain.value;
+      this.systemGain.gain.value = currentGain > 0 ? 0 : 0.8;
+      console.log(`🔊 System audio ${currentGain > 0 ? 'muted' : 'unmuted'}`);
+    }
+  }
+
+  /**
+   * Update webcam position during recording
+   */
+  private updateWebcamPosition(position: WebcamPosition): void {
+    this.currentWebcamPosition = position;
+    console.log(`📹 Webcam position updated to: ${position}`);
+    
+    // Notify preview window
+    if (this.windowManager) {
+      this.windowManager.updateWebcamPosition(position);
+    }
+  }
+
+  /**
+   * Update webcam size during recording
+   */
+  private updateWebcamSize(size: 'small' | 'medium' | 'large'): void {
+    this.currentWebcamSize = size;
+    console.log(`📹 Webcam size updated to: ${size}`);
+  }
+
+  /**
+   * Update recording status and send to UI overlays
+   */
+  private updateRecordingStatus(): void {
+    if (!this.windowManager || !this.currentConfig) return;
+
+    const elapsed = this.recordingStartTime > 0 ? 
+      Math.floor((Date.now() - this.recordingStartTime) / 1000) : 0;
+
+    const status: RecordingStatus = {
+      isRecording: this.isRecording,
+      isPaused: this.isPaused,
+      elapsed: elapsed,
+      fileSize: this.estimateFileSize(elapsed),
+      fps: 30,
+      quality: this.currentConfig.quality
+    };
+
+    this.windowManager.updateRecordingStatus(status);
+  }
+
+  /**
+   * Start recording timer for UI updates
+   */
+  private startRecordingTimer(): void {
+    this.recordingStartTime = Date.now();
+    this.recordingTimer = setInterval(() => {
+      this.updateRecordingStatus();
+    }, 1000); // Update every second
+  }
+
+  /**
+   * Stop recording timer
+   */
+  private stopRecordingTimer(): void {
+    if (this.recordingTimer) {
+      clearInterval(this.recordingTimer);
+      this.recordingTimer = null;
+    }
+  }
+
+  /**
+   * Estimate file size for UI display
+   */
+  private estimateFileSize(elapsed: number): number {
+    if (!this.currentConfig) return 0;
+    
+    const bitrate = this.getBitrateForQuality(this.currentConfig.quality);
+    return Math.floor((bitrate * elapsed) / 8); // Convert bits to bytes
+  }
+
+  /**
+   * Get bitrate for quality setting
+   */
+  private getBitrateForQuality(quality: string): number {
+    const bitrates: Record<string, number> = {
+      '1080p': 8000000, // 8 Mbps
+      '2k': 12000000,   // 12 Mbps  
+      '4k': 20000000    // 20 Mbps
+    };
+    return bitrates[quality] || 8000000;
+  }
+
+  /**
+   * Setup recording UI overlays
+   */
+  private async setupRecordingUI(webcamStream: MediaStream | null): Promise<void> {
+    if (!this.windowManager) {
+      console.warn('⚠️ WindowManager not available for UI setup');
+      return;
+    }
+
+    try {
+      console.log('🎛️ Setting up recording UI overlays');
+
+      // Create recording overlay with controls
+      await this.windowManager.createRecordingOverlay();
+
+      // Create webcam preview if webcam is enabled
+      if (webcamStream) {
+        await this.windowManager.createWebcamPreview(webcamStream);
+      }
+
+      // Send initial recording status
+      this.updateRecordingStatus();
+
+      console.log('✅ Recording UI overlays created successfully');
+    } catch (error) {
+      console.error('❌ Failed to setup recording UI:', error);
+      // Don't throw error - recording can continue without UI
+    }
+  }
+
+  /**
+   * Start audio level monitoring for UI
+   */
+  private startAudioLevelMonitoring(): void {
+    if (!this.audioMonitor || !this.audioContext || !this.systemGain || !this.micGain) {
+      console.warn('⚠️ Audio monitoring not available');
+      return;
+    }
+
+    try {
+      console.log('🎵 Starting audio level monitoring');
+      
+      this.audioMonitor.start(this.audioContext, this.systemGain, this.micGain);
+      
+      this.audioMonitor.on('levels-update', (levels) => {
+        if (this.windowManager) {
+          this.windowManager.updateAudioLevels(levels);
+        }
+      });
+
+      console.log('✅ Audio level monitoring started');
+    } catch (error) {
+      console.error('❌ Failed to start audio monitoring:', error);
+    }
+  }
+
+  /**
+   * Stop audio level monitoring
+   */
+  private stopAudioLevelMonitoring(): void {
+    if (this.audioMonitor) {
+      console.log('🛑 Stopping audio level monitoring');
+      this.audioMonitor.stop();
+    }
+  }
+
+  /**
+   * Cleanup UI overlays and services
+   */
+  private cleanupUIOverlays(): void {
+    console.log('🧹 Cleaning up UI overlays');
+    
+    if (this.windowManager) {
+      this.windowManager.closeAllOverlays();
+    }
+    
+    if (this.audioMonitor) {
+      this.audioMonitor.reset();
+    }
+    
+    // Reset UI state
+    this.currentConfig = null;
+    this.recordingStartTime = 0;
+    this.currentWebcamPosition = 'top-right';
+    this.currentWebcamSize = 'medium';
+    
+    console.log('✅ UI overlays cleanup completed');
   }
 
   async startComposedRecording(
@@ -432,6 +709,11 @@ export class ComposedRecordingService {
     }
 
     console.log('🎬 Starting real-time composed recording (Loom-style)...');
+
+    // Store config for UI updates
+    this.currentConfig = config;
+    this.currentWebcamPosition = config.webcamPosition;
+    this.currentWebcamSize = config.webcamSize;
 
     // Apply webcam style from config if provided
     if (config.webcamStyle) {
@@ -634,7 +916,14 @@ export class ComposedRecordingService {
     // Start composition loop
     this.startCompositionLoop(config);
 
-    console.log('✅ Real-time composed recording started - single file output!');
+    // Setup recording UI overlays
+    await this.setupRecordingUI(webcamStream);
+
+    // Start monitoring and timers
+    this.startRecordingTimer();
+    this.startAudioLevelMonitoring();
+
+    console.log('✅ Real-time composed recording started with UI overlays!');
   }
 
   async stopComposedRecording(): Promise<Blob> {
@@ -643,6 +932,10 @@ export class ComposedRecordingService {
     }
 
     console.log('🛑 Stopping real-time composed recording...');
+
+    // Stop UI monitoring and timers first
+    this.stopRecordingTimer();
+    this.stopAudioLevelMonitoring();
 
     return new Promise((resolve, reject) => {
       if (!this.recorder) {
@@ -660,12 +953,15 @@ export class ComposedRecordingService {
           duration: `${this.chunks.length}s (estimated)`
         });
 
+        // Cleanup UI overlays and services
+        this.cleanupUIOverlays();
         this.cleanup();
         resolve(finalBlob);
       };
 
       this.recorder.onerror = (error) => {
         console.error('Recorder error:', error);
+        this.cleanupUIOverlays();
         this.cleanup();
         reject(error);
       };
@@ -699,6 +995,16 @@ export class ComposedRecordingService {
       this.audioDestination = null;
     }
 
+    if (this.systemGain) {
+      this.systemGain.disconnect();
+      this.systemGain = null;
+    }
+
+    if (this.micGain) {
+      this.micGain.disconnect();
+      this.micGain = null;
+    }
+
     if (this.audioContext && this.audioContext.state !== 'closed') {
       this.audioContext.close().catch(error => {
         console.warn('Error closing AudioContext:', error);
@@ -710,10 +1016,11 @@ export class ComposedRecordingService {
     this.canvas = null;
     this.ctx = null;
 
-    // Reset state
+    // Reset recording state
     this.recorder = null;
     this.chunks = [];
     this.isRecording = false;
+    this.isPaused = false;
 
     console.log('🧹 Composed recording cleanup completed (including audio mixing)');
   }

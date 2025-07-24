@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Webcam Preview</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .preview-container {
+      position: relative;
+      width: 300px;
+      height: 225px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      background: #1a1a1a;
+      animation: scaleInFade 0.5s ease-out;
+    }
+
+    @keyframes scaleInFade {
+      from {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    #webcam-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #1a1a1a;
+    }
+
+    .preview-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(
+        135deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.02) 25%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.02) 75%,
+        transparent 100%
+      );
+      pointer-events: none;
+    }
+
+    .recording-indicator {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 10px;
+      height: 10px;
+      background: #ff4444;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.3);
+      animation: recording-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes recording-pulse {
+      0%, 100% { 
+        opacity: 1; 
+        transform: scale(1);
+      }
+      50% { 
+        opacity: 0.6; 
+        transform: scale(1.1);
+      }
+    }
+
+    .position-controls {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 6px 8px;
+      border-radius: 8px;
+      backdrop-filter: blur(10px);
+    }
+
+    .preview-container:hover .position-controls {
+      opacity: 1;
+    }
+
+    .position-btn {
+      width: 20px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      color: white;
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      transform-origin: center;
+      will-change: transform, background-color;
+    }
+
+    .position-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(1.05);
+    }
+
+    .position-btn:focus {
+      outline: 2px solid #007AFF;
+      outline-offset: 2px;
+    }
+
+    .position-btn.active {
+      background: #007AFF;
+      border-color: #007AFF;
+    }
+
+    .preview-label {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.6);
+      color: white;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .preview-container:hover .preview-label {
+      opacity: 1;
+    }
+
+    .no-video-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      color: rgba(255, 255, 255, 0.6);
+      font-size: 14px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-container">
+    <video id="webcam-video" autoplay muted playsinline style="display: none;"></video>
+    <div id="no-video-placeholder" class="no-video-placeholder">
+      <div>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-bottom: 8px;">
+          <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+        </svg>
+        <div>Webcam Preview</div>
+      </div>
+    </div>
+    <div class="preview-overlay"></div>
+    <div class="recording-indicator" id="recording-indicator" style="display: none;"></div>
+    <div class="preview-label">Webcam Preview</div>
+    
+    <div class="position-controls">
+      <button class="position-btn" data-position="top-left" title="Top Left">↖</button>
+      <button class="position-btn active" data-position="top-right" title="Top Right">↗</button>
+      <button class="position-btn" data-position="bottom-left" title="Bottom Left">↙</button>
+      <button class="position-btn" data-position="bottom-right" title="Bottom Right">↘</button>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    let previewState = {
+      position: 'top-right',
+      isRecording: false
+    };
+
+    function initializePreview() {
+      console.log('🎥 Initializing webcam preview');
+      setupEventListeners();
+      setupIPCListeners();
+      updateUI();
+    }
+
+    function setupEventListeners() {
+      // Position controls
+      document.querySelectorAll('.position-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const position = e.target.dataset.position;
+          updatePreviewPosition(position);
+        });
+      });
+    }
+
+    function setupIPCListeners() {
+      // Setup webcam stream
+      ipcRenderer.on('setup-webcam-stream', async (event, { streamId }) => {
+        console.log('📹 Setting up webcam stream with ID:', streamId);
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: streamId } }
+          });
+          
+          const video = document.getElementById('webcam-video');
+          const placeholder = document.getElementById('no-video-placeholder');
+          
+          video.srcObject = stream;
+          video.style.display = 'block';
+          placeholder.style.display = 'none';
+          
+          console.log('✅ Webcam stream setup successful');
+        } catch (error) {
+          console.error('❌ Error setting up webcam preview:', error);
+          showVideoError();
+        }
+      });
+
+      // Recording status updates
+      ipcRenderer.on('recording-status-update', (event, status) => {
+        console.log('📊 Recording status update:', status);
+        previewState.isRecording = status.isRecording;
+        updateRecordingIndicator();
+      });
+
+      // Position updates from main controls
+      ipcRenderer.on('webcam-position-update', (event, position) => {
+        console.log('📍 Webcam position update:', position);
+        previewState.position = position;
+        updatePositionButtons();
+      });
+    }
+
+    function updatePreviewPosition(position) {
+      console.log(`📍 Preview position changed to: ${position}`);
+      previewState.position = position;
+      ipcRenderer.send('preview:change-position', position);
+      updatePositionButtons();
+    }
+
+    function updatePositionButtons() {
+      document.querySelectorAll('.position-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.position === previewState.position);
+      });
+    }
+
+    function updateRecordingIndicator() {
+      const indicator = document.getElementById('recording-indicator');
+      indicator.style.display = previewState.isRecording ? 'block' : 'none';
+    }
+
+    function updateUI() {
+      updatePositionButtons();
+      updateRecordingIndicator();
+    }
+
+    function showVideoError() {
+      const video = document.getElementById('webcam-video');
+      const placeholder = document.getElementById('no-video-placeholder');
+      
+      video.style.display = 'none';
+      placeholder.style.display = 'flex';
+      placeholder.innerHTML = `
+        <div>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-bottom: 8px;">
+            <path d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11z"/>
+            <path d="M3.27 2L2 3.27 20.73 22 22 20.73 3.27 2z"/>
+          </svg>
+          <div>Camera Error</div>
+        </div>
+      `;
+    }
+
+    // Initialize when DOM is ready
+    document.addEventListener('DOMContentLoaded', initializePreview);
+
+    // Handle window close
+    window.addEventListener('beforeunload', () => {
+      console.log('🚪 Webcam preview closing');
+    });
+
+    // Handle video errors
+    document.getElementById('webcam-video').addEventListener('error', (error) => {
+      console.error('📹 Webcam video error:', error);
+      showVideoError();
+    });
+  </script>
+</body>
+</html>

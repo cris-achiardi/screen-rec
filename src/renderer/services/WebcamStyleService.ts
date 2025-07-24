@@ -26,10 +26,10 @@ export interface WebcamStyle {
 export const DEFAULT_WEBCAM_STYLE: WebcamStyle = {
   shape: 'rounded-square',
   shadow: {
-    blur: 15,
+    blur: 20,
     offsetX: 0,
     offsetY: 8,
-    color: 'rgba(0, 0, 0, 0.25)',
+    color: 'rgba(0, 0, 0, 0.8)',
   },
   opacity: 1.0,
 };
@@ -63,20 +63,19 @@ export class WebcamStyleService {
     // 2. Calculate video draw area to fill the mask while preserving aspect ratio
     const videoBounds = this.calculateVideoBounds(video, maskBounds);
     
-    // 3. Setup shadow first (must be before clipping path)
-    ctx.shadowColor = style.shadow.color;
-    ctx.shadowBlur = style.shadow.blur;
-    ctx.shadowOffsetX = style.shadow.offsetX;
-    ctx.shadowOffsetY = style.shadow.offsetY;
+    // 3. Create shape path for shadow and clipping
+    const shapePath = this.createShapePath(style.shape, maskBounds);
     
-    // 4. Create clipping path for shape (using mask bounds)
-    const path = this.createShapePath(style.shape, maskBounds);
-    ctx.clip(path);
+    // 4. Draw shadow first (before clipping)
+    this.drawShadow(ctx, shapePath, style.shadow);
     
-    // 5. Apply opacity
+    // 5. Apply clipping path for the shape
+    ctx.clip(shapePath);
+    
+    // 6. Apply opacity
     ctx.globalAlpha = style.opacity;
     
-    // 6. Draw video at calculated position/size to fill mask while preserving aspect ratio
+    // 7. Draw video at calculated position/size to fill mask while preserving aspect ratio
     ctx.drawImage(
       video, 
       videoBounds.x, 
@@ -88,6 +87,32 @@ export class WebcamStyleService {
     ctx.restore();
   }
   
+  /**
+   * Draw shadow for the shape
+   * @param ctx Canvas rendering context
+   * @param shapePath Path2D of the shape
+   * @param shadow Shadow configuration
+   */
+  private drawShadow(
+    ctx: CanvasRenderingContext2D, 
+    shapePath: Path2D, 
+    shadow: WebcamStyle['shadow']
+  ): void {
+    ctx.save();
+    
+    // Set shadow properties - Canvas API will handle the blur and offset
+    ctx.shadowColor = shadow.color;
+    ctx.shadowBlur = shadow.blur;
+    ctx.shadowOffsetX = shadow.offsetX;
+    ctx.shadowOffsetY = shadow.offsetY;
+    
+    // Fill the shape - Canvas will automatically create the blurred shadow
+    ctx.fillStyle = shadow.color;
+    ctx.fill(shapePath);
+    
+    ctx.restore();
+  }
+
   /**
    * Create Path2D for the specified shape
    * @param shape Shape type

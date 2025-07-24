@@ -69,9 +69,9 @@ export class ComposedRecordingService {
 
   private getWebcamDimensions(size: 'small' | 'medium' | 'large', canvasWidth: number, webcamVideo?: HTMLVideoElement | null): { width: number; height: number } {
     const sizeFactors = {
-      small: 0.12,   // 12% of screen width
-      medium: 0.16,  // 16% of screen width  
-      large: 0.20    // 20% of screen width
+      small: 0.16,   // 16% of screen width
+      medium: 0.20,  // 20% of screen width  
+      large: 0.24    // 24% of screen width
     };
 
     // 1️⃣ Get native webcam aspect ratio from actual video dimensions
@@ -104,16 +104,35 @@ export class ComposedRecordingService {
     canvasHeight: number
   ): { x: number; y: number } {
     const margin = 20; // 20px margin from edges
+    
+    // Calculate the square mask size (smaller dimension) for proper positioning
+    const maskSize = Math.min(webcamWidth, webcamHeight);
+    
+    // Calculate offset to center the square mask within the original webcam bounds
+    const maskOffsetX = (webcamWidth - maskSize) / 2;
+    const maskOffsetY = (webcamHeight - maskSize) / 2;
 
     switch (position) {
       case 'top-right':
-        return { x: canvasWidth - webcamWidth - margin, y: margin };
+        return { 
+          x: canvasWidth - maskSize - margin - maskOffsetX, 
+          y: margin - maskOffsetY 
+        };
       case 'top-left':
-        return { x: margin, y: margin };
+        return { 
+          x: margin - maskOffsetX, 
+          y: margin - maskOffsetY 
+        };
       case 'bottom-right':
-        return { x: canvasWidth - webcamWidth - margin, y: canvasHeight - webcamHeight - margin };
+        return { 
+          x: canvasWidth - maskSize - margin - maskOffsetX, 
+          y: canvasHeight - maskSize - margin - maskOffsetY 
+        };
       case 'bottom-left':
-        return { x: margin, y: canvasHeight - webcamHeight - margin };
+        return { 
+          x: margin - maskOffsetX, 
+          y: canvasHeight - maskSize - margin - maskOffsetY 
+        };
     }
   }
 

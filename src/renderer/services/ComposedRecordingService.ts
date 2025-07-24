@@ -628,6 +628,10 @@ export class ComposedRecordingService {
       // Create webcam preview if webcam is enabled
       if (webcamStream) {
         await this.windowManagerBridge.createWebcamPreview(webcamStream);
+        
+        // Send webcam stream info to preview window via main process
+        console.log('📹 Setting up webcam preview with stream:', webcamStream.id);
+        // We'll need to handle this differently since we can't send MediaStream over IPC
       }
 
       // Send initial recording status

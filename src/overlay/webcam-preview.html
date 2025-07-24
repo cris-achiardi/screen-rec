@@ -219,11 +219,17 @@
 
     function setupIPCListeners() {
       // Setup webcam stream
-      ipcRenderer.on('setup-webcam-stream', async (event, { streamId }) => {
-        console.log('📹 Setting up webcam stream with ID:', streamId);
+      ipcRenderer.on('setup-webcam-stream', async (event, data) => {
+        console.log('📹 Setting up webcam stream');
         try {
+          // Request camera access directly (can't pass MediaStream over IPC)
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { deviceId: { exact: streamId } }
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 30 }
+            },
+            audio: false // Preview doesn't need audio
           });
           
           const video = document.getElementById('webcam-video');
@@ -233,10 +239,37 @@
           video.style.display = 'block';
           placeholder.style.display = 'none';
           
-          console.log('✅ Webcam stream setup successful');
+          console.log('✅ Webcam preview stream setup successful');
         } catch (error) {
           console.error('❌ Error setting up webcam preview:', error);
           showVideoError();
+        }
+      });
+
+      // Initialize webcam stream immediately when page loads
+      window.addEventListener('DOMContentLoaded', async () => {
+        console.log('📹 Auto-initializing webcam preview');
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 30 }
+            },
+            audio: false
+          });
+          
+          const video = document.getElementById('webcam-video');
+          const placeholder = document.getElementById('no-video-placeholder');
+          
+          video.srcObject = stream;
+          video.style.display = 'block';
+          placeholder.style.display = 'none';
+          
+          console.log('✅ Webcam preview auto-initialized');
+        } catch (error) {
+          console.warn('⚠️ Could not auto-initialize webcam preview:', error);
+          // Keep placeholder visible if camera not available
         }
       });
 

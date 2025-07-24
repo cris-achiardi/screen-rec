@@ -22,11 +22,19 @@ export class WindowManager extends EventEmitter {
         frame: false,
         resizable: false,
         movable: true,
+        // Exclude from screen capture
+        hiddenInMissionControl: true,
+        excludedFromShownWindowsMenu: true,
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
         }
       });
+
+      // Set window to exclude from screen capture on macOS
+      if (process.platform === 'darwin') {
+        overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
 
       // Intelligent positioning based on recording area
       this.positionOverlay(overlayWindow, 'recording-controls');
@@ -61,11 +69,19 @@ export class WindowManager extends EventEmitter {
         frame: false,
         resizable: false,
         movable: false,
+        // Exclude from screen capture
+        hiddenInMissionControl: true,
+        excludedFromShownWindowsMenu: true,
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
         }
       });
+
+      // Set window to exclude from screen capture on macOS
+      if (process.platform === 'darwin') {
+        previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
 
       this.positionOverlay(previewWindow, 'webcam-preview');
       

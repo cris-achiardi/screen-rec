@@ -77,7 +77,7 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  async createWebcamPreview(webcamStream: MediaStream | null = null): Promise<BrowserWindow> {
+  async createWebcamPreview(): Promise<BrowserWindow> {
     try {
       const previewWindow = new BrowserWindow({
         width: 300,
@@ -116,14 +116,7 @@ export class WindowManager extends EventEmitter {
       
       await previewWindow.loadFile('src/overlay/webcam-preview.html');
       
-      // If webcam stream provided, send it to preview window
-      if (webcamStream) {
-        previewWindow.webContents.once('dom-ready', () => {
-          previewWindow.webContents.send('setup-webcam-stream', {
-            streamId: webcamStream.id
-          });
-        });
-      }
+      // The webcam preview window will handle its own camera access directly
 
       this.windows.set('webcam-preview', previewWindow);
       
@@ -234,7 +227,7 @@ export class WindowManager extends EventEmitter {
     });
 
     ipcMain.handle('window-manager:create-webcam-preview', async () => {
-      return this.createWebcamPreview(null); // We'll handle stream setup differently
+      return this.createWebcamPreview();
     });
 
     ipcMain.on('window-manager:update-recording-status', (event, status: RecordingStatus) => {

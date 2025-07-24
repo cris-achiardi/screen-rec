@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useRecording } from './hooks/useRecording';
 import { useAppStore } from './stores/appStore';
 import SourceSelector from './components/SourceSelector';
-import WebcamOverlay from './components/WebcamOverlay';
 import WebcamControls from './components/WebcamControls';
 import { DesktopSource } from './types';
 import { Play, Square, Pause, Settings, AlertCircle } from 'lucide-react';
@@ -204,11 +203,8 @@ const App: React.FC = () => {
         onCancel={handleSourceSelectionCancelled}
       />
 
-      {/* Webcam Overlay */}
-      <WebcamOverlay
-        isVisible={showWebcamPreview && webcamEnabled}
-        onClose={() => setShowWebcamPreview(false)}
-      />
+      {/* Note: Webcam preview is now handled by floating window during recording */}
+      {/* WebcamOverlay removed - webcam is shown in floating window */}
     </div>
   );
 };

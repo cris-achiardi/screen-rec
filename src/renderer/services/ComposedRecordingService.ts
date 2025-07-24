@@ -23,7 +23,7 @@ export class ComposedRecordingService {
   
   // Video elements for composition
   private screenVideo: HTMLVideoElement | null = null;
-  private webcamVideo: HTMLVideoElement | null = null;
+  // Note: webcam is now handled by floating window, no longer composited
 
   // Audio mixing components
   private audioContext: AudioContext | null = null;
@@ -385,78 +385,8 @@ export class ComposedRecordingService {
             this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
           }
 
-          // Draw webcam video (overlay) if available - improved check
-          if (this.webcamVideo && this.webcamVideo.srcObject) {
-            // More lenient readiness check - don't require full data loading
-            const isWebcamReady = this.webcamVideo.readyState >= 1 && 
-                                 this.webcamVideo.videoWidth > 0 && 
-                                 this.webcamVideo.videoHeight > 0;
-            
-            if (isWebcamReady) {
-              try {
-                this.ctx.save();
-                
-                // Calculate current webcam dimensions and position (real-time updates)
-                const webcamDimensions = this.getWebcamDimensions(
-                  this.currentWebcamSize, 
-                  canvasWidth, 
-                  this.webcamVideo
-                );
-                const webcamPosition = this.getWebcamPosition(
-                  this.currentWebcamPosition,
-                  webcamDimensions.width,
-                  webcamDimensions.height,
-                  canvasWidth,
-                  canvasHeight
-                );
-                
-                // Create bounds for styling (original bounds - service will handle masking)
-                const originalBounds = {
-                  x: webcamPosition.x,
-                  y: webcamPosition.y,
-                  width: webcamDimensions.width,
-                  height: webcamDimensions.height,
-                  centerX: webcamPosition.x + webcamDimensions.width / 2,
-                  centerY: webcamPosition.y + webcamDimensions.height / 2
-                };
-                
-                // Mirror the webcam horizontally (more natural for users)
-                this.ctx.scale(-1, 1);
-                
-                // Adjust bounds for mirrored drawing
-                const mirroredBounds = {
-                  ...originalBounds,
-                  x: -(originalBounds.x + originalBounds.width),
-                  centerX: -(originalBounds.centerX)
-                };
-                
-                // Apply webcam styling with masking that preserves video aspect ratio
-                this.webcamStyleService.applyStyle(
-                  this.ctx,
-                  this.webcamVideo,
-                  this.currentWebcamStyle,
-                  mirroredBounds
-                );
-                
-                this.ctx.restore();
-                
-                // Log success on first few webcam draws
-                if (frameCount <= 5 && frameCount % 5 === 0) {
-                  console.log('✅ Styled webcam video drawn to canvas:', this.currentWebcamStyle.shape);
-                }
-              } catch (drawError) {
-                console.warn('⚠️ Webcam draw error (continuing):', drawError);
-              }
-            } else if (frameCount <= 10) {
-              // Only log webcam not ready for first 10 frames
-              console.log(`🎥 Frame ${frameCount} - Webcam not ready:`, {
-                readyState: this.webcamVideo.readyState,
-                videoWidth: this.webcamVideo.videoWidth,
-                videoHeight: this.webcamVideo.videoHeight,
-                hasSrcObject: !!this.webcamVideo.srcObject
-              });
-            }
-          }
+          // Note: Webcam is now handled by floating window - no need to composite here
+          // The floating window will be captured by screen recording automatically
 
           frameCount++;
           lastFrameTime = currentTime;
@@ -619,7 +549,7 @@ export class ComposedRecordingService {
   /**
    * Setup recording UI overlays
    */
-  private async setupRecordingUI(webcamStream: MediaStream | null): Promise<void> {
+  private async setupRecordingUI(): Promise<void> {
     if (!this.windowManagerBridge) {
       console.warn('⚠️ WindowManagerBridge not available for UI setup');
       return;
@@ -632,7 +562,7 @@ export class ComposedRecordingService {
       await this.windowManagerBridge.createRecordingOverlay();
 
       // Always create webcam position preview during recording (regardless of webcam enabled)
-      await this.windowManagerBridge.createWebcamPreview(webcamStream);
+      await this.windowManagerBridge.createWebcamPreview(); // Let the preview window handle its own camera access
       
       // Sync current webcam settings with the preview
       this.windowManagerBridge.updateWebcamPosition(this.currentWebcamPosition);
@@ -755,43 +685,15 @@ export class ComposedRecordingService {
       console.log('⚠️ Screen autoplay failed, but continuing:', error);
     }
 
+    // Note: Webcam stream will be handled by floating window, not composited here
     if (webcamStream) {
-      this.webcamVideo = document.createElement('video');
-      this.webcamVideo.srcObject = webcamStream;
-      this.webcamVideo.muted = true; // Mute to prevent feedback, audio handled separately
-      this.webcamVideo.playsInline = true;
-      this.webcamVideo.autoplay = true;
-      this.webcamVideo.volume = 0;
-      
-      // Add error handling for video element
-      this.webcamVideo.onerror = (error) => {
-        console.warn('⚠️ Webcam video element error:', error);
-      };
-      
-      // Force play to ensure video loads properly with timeout
-      try {
-        const playTimeout = new Promise((_, reject) => {
-          setTimeout(() => reject(new Error('Webcam play timeout')), 3000);
-        });
-        
-        await Promise.race([
-          this.webcamVideo.play(),
-          playTimeout
-        ]);
-        
-        console.log('🎥 Webcam video play initiated');
-      } catch (error) {
-        console.log('⚠️ Webcam autoplay failed or timed out, but continuing:', error);
-        // Don't throw error - continue without webcam if needed
-      }
+      console.log('📹 Webcam stream available - will be handled by floating window');
     }
 
     // Quick video readiness check with shorter timeout
     console.log('📺 Checking video sources...');
     console.log('📺 Screen video state:', this.screenVideo.readyState);
-    if (this.webcamVideo) {
-      console.log('📺 Webcam video state:', this.webcamVideo.readyState);
-    }
+    // Note: Webcam video is now handled by floating window
 
     // Wait briefly for videos to start loading, but don't block indefinitely
     const quickLoadTimeout = 2000; // Reduced to 2 seconds
@@ -817,17 +719,8 @@ export class ComposedRecordingService {
               }, { once: true });
             }
           }),
-          webcamStream ? new Promise<void>((resolve) => {
-            if (this.webcamVideo!.readyState >= 1) { // Changed from >= 2 to >= 1
-              console.log('✅ Webcam video ready');
-              resolve();
-            } else {
-              this.webcamVideo!.addEventListener('loadedmetadata', () => {
-                console.log('✅ Webcam video metadata loaded');
-                resolve();
-              }, { once: true });
-            }
-          }) : Promise.resolve()
+          // Webcam now handled by floating window, so always resolve
+          Promise.resolve()
         ])
       ]);
       
@@ -926,7 +819,7 @@ export class ComposedRecordingService {
     this.startCompositionLoop(config);
 
     // Setup recording UI overlays
-    await this.setupRecordingUI(webcamStream);
+    await this.setupRecordingUI();
 
     // Start monitoring and timers
     this.startRecordingTimer();
@@ -993,10 +886,7 @@ export class ComposedRecordingService {
       this.screenVideo = null;
     }
 
-    if (this.webcamVideo) {
-      this.webcamVideo.srcObject = null;
-      this.webcamVideo = null;
-    }
+    // Note: Webcam is now handled by floating window, no cleanup needed here
 
     // Clean up audio mixing components
     if (this.audioDestination) {

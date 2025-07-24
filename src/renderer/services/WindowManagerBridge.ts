@@ -64,7 +64,7 @@ export class WindowManagerBridge extends EventEmitter {
     throw new Error('Electron API not available');
   }
 
-  async createWebcamPreview(_webcamStream: MediaStream): Promise<void> {
+  async createWebcamPreview(): Promise<void> {
     if (window.electronAPI) {
       // Note: We can't send MediaStream directly over IPC, so we'll handle this differently
       // The overlay will request camera access directly

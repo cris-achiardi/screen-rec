@@ -1,7 +1,7 @@
 import { VideoQuality } from '../types';
 import { WebcamStyleService, DEFAULT_WEBCAM_STYLE, WebcamStyle } from './WebcamStyleService';
-import { WindowManager } from '../../services/WindowManager';
-import { AudioLevelMonitor } from '../../services/AudioLevelMonitor';
+import { WindowManagerBridge } from './WindowManagerBridge';
+import { AudioLevelMonitor } from './AudioLevelMonitor';
 import { RecordingStatus, WebcamPosition } from '../../types/RecordingUI';
 
 interface ComposedRecordingConfig {
@@ -36,7 +36,7 @@ export class ComposedRecordingService {
   private currentWebcamStyle: WebcamStyle = DEFAULT_WEBCAM_STYLE;
 
   // UI services
-  private windowManager: WindowManager | null = null;
+  private windowManagerBridge: WindowManagerBridge | null = null;
   private audioMonitor: AudioLevelMonitor | null = null;
   
   // Recording state
@@ -62,8 +62,8 @@ export class ComposedRecordingService {
   private initializeUIServices(): void {
     console.log('🎛️ Initializing UI services for recording');
     
-    // Initialize WindowManager
-    this.windowManager = new WindowManager();
+    // Initialize WindowManagerBridge
+    this.windowManagerBridge = WindowManagerBridge.getInstance();
     this.setupWindowManagerListeners();
 
     // Initialize AudioLevelMonitor
@@ -71,29 +71,29 @@ export class ComposedRecordingService {
   }
 
   private setupWindowManagerListeners(): void {
-    if (!this.windowManager) return;
+    if (!this.windowManagerBridge) return;
 
-    this.windowManager.on('recording-stop', () => {
+    this.windowManagerBridge.on('recording-stop', () => {
       console.log('🛑 Stop recording requested from overlay');
       this.stopComposedRecording().catch(console.error);
     });
 
-    this.windowManager.on('recording-pause', () => {
+    this.windowManagerBridge.on('recording-pause', () => {
       console.log('⏸️ Pause recording requested from overlay');
       this.togglePause();
     });
 
-    this.windowManager.on('audio-toggle', (audioType: 'mic' | 'system') => {
+    this.windowManagerBridge.on('audio-toggle', (audioType: 'mic' | 'system') => {
       console.log(`🔊 Toggle ${audioType} audio requested from overlay`);
       this.toggleAudioMute(audioType);
     });
 
-    this.windowManager.on('webcam-position-change', (position: WebcamPosition) => {
+    this.windowManagerBridge.on('webcam-position-change', (position: WebcamPosition) => {
       console.log(`📹 Webcam position change requested: ${position}`);
       this.updateWebcamPosition(position);
     });
 
-    this.windowManager.on('webcam-size-change', (size: 'small' | 'medium' | 'large') => {
+    this.windowManagerBridge.on('webcam-size-change', (size: 'small' | 'medium' | 'large') => {
       console.log(`📹 Webcam size change requested: ${size}`);
       this.updateWebcamSize(size);
     });
@@ -534,8 +534,8 @@ export class ComposedRecordingService {
     console.log(`📹 Webcam position updated to: ${position}`);
     
     // Notify preview window
-    if (this.windowManager) {
-      this.windowManager.updateWebcamPosition(position);
+    if (this.windowManagerBridge) {
+      this.windowManagerBridge.updateWebcamPosition(position);
     }
   }
 
@@ -551,7 +551,7 @@ export class ComposedRecordingService {
    * Update recording status and send to UI overlays
    */
   private updateRecordingStatus(): void {
-    if (!this.windowManager || !this.currentConfig) return;
+    if (!this.windowManagerBridge || !this.currentConfig) return;
 
     const elapsed = this.recordingStartTime > 0 ? 
       Math.floor((Date.now() - this.recordingStartTime) / 1000) : 0;
@@ -565,7 +565,7 @@ export class ComposedRecordingService {
       quality: this.currentConfig.quality
     };
 
-    this.windowManager.updateRecordingStatus(status);
+    this.windowManagerBridge.updateRecordingStatus(status);
   }
 
   /**
@@ -614,8 +614,8 @@ export class ComposedRecordingService {
    * Setup recording UI overlays
    */
   private async setupRecordingUI(webcamStream: MediaStream | null): Promise<void> {
-    if (!this.windowManager) {
-      console.warn('⚠️ WindowManager not available for UI setup');
+    if (!this.windowManagerBridge) {
+      console.warn('⚠️ WindowManagerBridge not available for UI setup');
       return;
     }
 
@@ -623,11 +623,11 @@ export class ComposedRecordingService {
       console.log('🎛️ Setting up recording UI overlays');
 
       // Create recording overlay with controls
-      await this.windowManager.createRecordingOverlay();
+      await this.windowManagerBridge.createRecordingOverlay();
 
       // Create webcam preview if webcam is enabled
       if (webcamStream) {
-        await this.windowManager.createWebcamPreview(webcamStream);
+        await this.windowManagerBridge.createWebcamPreview(webcamStream);
       }
 
       // Send initial recording status
@@ -655,8 +655,8 @@ export class ComposedRecordingService {
       this.audioMonitor.start(this.audioContext, this.systemGain, this.micGain);
       
       this.audioMonitor.on('levels-update', (levels) => {
-        if (this.windowManager) {
-          this.windowManager.updateAudioLevels(levels);
+        if (this.windowManagerBridge) {
+          this.windowManagerBridge.updateAudioLevels(levels);
         }
       });
 
@@ -682,8 +682,8 @@ export class ComposedRecordingService {
   private cleanupUIOverlays(): void {
     console.log('🧹 Cleaning up UI overlays');
     
-    if (this.windowManager) {
-      this.windowManager.closeAllOverlays();
+    if (this.windowManagerBridge) {
+      this.windowManagerBridge.closeAllOverlays();
     }
     
     if (this.audioMonitor) {

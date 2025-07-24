@@ -1,6 +1,6 @@
 import { BrowserWindow, screen, ipcMain } from 'electron';
 import { EventEmitter } from 'events';
-import { WindowConfig, RecordingArea, RecordingStatus, AudioLevels, WebcamPosition, PreviewPosition } from '../types/RecordingUI';
+import { WindowConfig, RecordingArea, RecordingStatus, AudioLevels, WebcamPosition, PreviewPosition } from '../../types/RecordingUI';
 
 export class WindowManager extends EventEmitter {
   private windows: Map<string, BrowserWindow> = new Map();
@@ -51,7 +51,7 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  async createWebcamPreview(webcamStream: MediaStream): Promise<BrowserWindow> {
+  async createWebcamPreview(webcamStream: MediaStream | null = null): Promise<BrowserWindow> {
     try {
       const previewWindow = new BrowserWindow({
         width: 300,
@@ -72,12 +72,14 @@ export class WindowManager extends EventEmitter {
       
       await previewWindow.loadFile('src/overlay/webcam-preview.html');
       
-      // Send webcam stream to preview window
-      previewWindow.webContents.once('dom-ready', () => {
-        previewWindow.webContents.send('setup-webcam-stream', {
-          streamId: webcamStream.id
+      // If webcam stream provided, send it to preview window
+      if (webcamStream) {
+        previewWindow.webContents.once('dom-ready', () => {
+          previewWindow.webContents.send('setup-webcam-stream', {
+            streamId: webcamStream.id
+          });
         });
-      });
+      }
 
       this.windows.set('webcam-preview', previewWindow);
       
@@ -119,31 +121,61 @@ export class WindowManager extends EventEmitter {
   }
 
   private setupIPCHandlers(): void {
-    // Recording controls
+    // IPC handlers for renderer process communication
+    ipcMain.handle('window-manager:create-recording-overlay', async () => {
+      return this.createRecordingOverlay();
+    });
+
+    ipcMain.handle('window-manager:create-webcam-preview', async () => {
+      return this.createWebcamPreview(null); // We'll handle stream setup differently
+    });
+
+    ipcMain.on('window-manager:update-recording-status', (event, status: RecordingStatus) => {
+      this.updateRecordingStatus(status);
+    });
+
+    ipcMain.on('window-manager:update-audio-levels', (event, levels: AudioLevels) => {
+      this.updateAudioLevels(levels);
+    });
+
+    ipcMain.on('window-manager:update-webcam-position', (event, position: WebcamPosition) => {
+      this.updateWebcamPosition(position);
+    });
+
+    ipcMain.on('window-manager:close-all-overlays', () => {
+      this.closeAllOverlays();
+    });
+
+    // Recording controls from overlay windows
     ipcMain.on('recording:stop', () => {
       console.log('🛑 Stop recording requested from overlay');
-      this.emit('recording-stop');
+      // Forward to renderer process
+      this.broadcastToRenderer('recording-controls:stop');
     });
 
     ipcMain.on('recording:pause', () => {
       console.log('⏸️ Pause recording requested from overlay');
-      this.emit('recording-pause');
+      // Forward to renderer process
+      this.broadcastToRenderer('recording-controls:pause');
     });
 
     ipcMain.on('recording:toggle-audio', (event, audioType: 'mic' | 'system') => {
       console.log(`🔊 Toggle ${audioType} audio requested from overlay`);
-      this.emit('audio-toggle', audioType);
+      // Forward to renderer process
+      this.broadcastToRenderer('recording-controls:audio-toggle', audioType);
     });
 
-    // Webcam controls
+    // Webcam controls from overlay windows
     ipcMain.on('webcam:change-position', (event, position: WebcamPosition) => {
       console.log(`📹 Webcam position change requested: ${position}`);
-      this.emit('webcam-position-change', position);
+      // Forward to renderer process
+      this.broadcastToRenderer('recording-controls:webcam-position-change', position);
     });
 
     ipcMain.on('webcam:change-size', (event, size: 'small' | 'medium' | 'large') => {
       console.log(`📹 Webcam size change requested: ${size}`);
-      this.emit('webcam-size-change', size);
+      // Forward to renderer process  
+      this.broadcastToRenderer('recording-controls:webcam-size-change', size);
     });
 
     // Preview position updates
@@ -152,6 +184,20 @@ export class WindowManager extends EventEmitter {
       const previewWindow = this.windows.get('webcam-preview');
       if (previewWindow) {
         this.repositionPreview(previewWindow, position);
+      }
+    });
+  }
+
+  private broadcastToRenderer(channel: string, ...args: any[]): void {
+    // Send message to all renderer processes (usually main window)
+    const allWindows = BrowserWindow.getAllWindows();
+    allWindows.forEach(window => {
+      if (!window.isDestroyed() && window.webContents) {
+        try {
+          window.webContents.send(channel, ...args);
+        } catch (error) {
+          console.warn(`⚠️ Failed to send message to renderer: ${error}`);
+        }
       }
     });
   }

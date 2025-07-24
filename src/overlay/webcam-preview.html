@@ -45,6 +45,24 @@
       height: 100%;
       object-fit: cover;
       background: #1a1a1a;
+      transition: border-radius 0.3s ease;
+    }
+
+    /* Shape styles */
+    .preview-container.shape-rounded-square #webcam-video {
+      border-radius: 16px; /* 15% of default 300px width for professional look */
+    }
+
+    .preview-container.shape-circle #webcam-video {
+      border-radius: 50%;
+      /* Ensure 1:1 aspect ratio for perfect circle */
+      aspect-ratio: 1;
+      object-position: center;
+    }
+
+    .preview-container.shape-circle {
+      /* Force container to be square for circle shape */
+      aspect-ratio: 1;
     }
 
     .preview-overlay {
@@ -157,32 +175,6 @@
       opacity: 1;
     }
 
-    .position-indicator {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 122, 255, 0.2);
-      border: 2px dashed rgba(0, 122, 255, 0.6);
-      border-radius: 8px;
-    }
-
-    .indicator-content {
-      text-align: center;
-      color: rgba(0, 122, 255, 0.9);
-    }
-
-    .indicator-text {
-      font-size: 14px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .indicator-size {
-      font-size: 12px;
-      opacity: 0.8;
-    }
 
     .no-video-placeholder {
       display: flex;
@@ -197,17 +189,20 @@
   </style>
 </head>
 <body>
-  <div class="preview-container">
-    <!-- Show position indicator instead of video -->
-    <div id="position-indicator" class="position-indicator">
-      <div class="indicator-content">
+  <div class="preview-container shape-rounded-square">
+    <!-- Live webcam feed -->
+    <video id="webcam-video" autoplay muted playsinline></video>
+    
+    <!-- Fallback when no camera -->
+    <div id="no-camera-placeholder" class="no-video-placeholder" style="display: none;">
+      <div>
         <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style="margin-bottom: 8px;">
-          <path d="M9 2l3 3 3-3v2.5L9 11 3 4.5V2h6zm0 8.5L15 19.5V22H3v-2.5l6-8.5zM17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+          <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
         </svg>
-        <div class="indicator-text">Webcam Area</div>
-        <div class="indicator-size" id="indicator-size">Medium</div>
+        <div>Camera Not Available</div>
       </div>
     </div>
+    
     <div class="preview-overlay"></div>
     <div class="recording-indicator" id="recording-indicator" style="display: none;"></div>
   </div>
@@ -217,7 +212,8 @@
 
     let previewState = {
       position: 'top-right',
-      isRecording: false
+      isRecording: false,
+      shape: 'rounded-square'
     };
 
     function initializePreview() {
@@ -256,6 +252,13 @@
         console.log('📍 Webcam position update:', position);
         previewState.position = position;
       });
+
+      // Shape updates
+      ipcRenderer.on('webcam-shape-update', (event, shape) => {
+        console.log('🎨 Webcam shape update:', shape);
+        previewState.shape = shape;
+        updateShapeStyle();
+      });
     }
 
     function updateSizeIndicator(size) {
@@ -289,9 +292,22 @@
       indicator.style.display = previewState.isRecording ? 'block' : 'none';
     }
 
+    function updateShapeStyle() {
+      const container = document.querySelector('.preview-container');
+      
+      // Remove existing shape classes
+      container.classList.remove('shape-rounded-square', 'shape-circle');
+      
+      // Add current shape class
+      container.classList.add(`shape-${previewState.shape}`);
+      
+      console.log(`🎨 Applied shape style: ${previewState.shape}`);
+    }
+
     function updateUI() {
       updatePositionButtons();
       updateRecordingIndicator();
+      updateShapeStyle();
     }
 
     function showVideoError() {
@@ -311,12 +327,66 @@
       `;
     }
 
+    // Camera stream management
+    let currentStream = null;
+
+    async function initializeCameraStream() {
+      const video = document.getElementById('webcam-video');
+      const placeholder = document.getElementById('no-camera-placeholder');
+      
+      try {
+        console.log('🎥 Requesting camera access for preview...');
+        
+        // Request camera access
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: 'user'
+          },
+          audio: false 
+        });
+        
+        currentStream = stream;
+        video.srcObject = stream;
+        video.style.display = 'block';
+        placeholder.style.display = 'none';
+        
+        console.log('✅ Camera stream initialized for preview');
+        
+        // Handle stream ended
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          console.log('📹 Camera stream ended');
+          showVideoError();
+        });
+        
+      } catch (error) {
+        console.error('❌ Failed to access camera for preview:', error);
+        showVideoError();
+      }
+    }
+
+    function stopCameraStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => {
+          track.stop();
+        });
+        currentStream = null;
+        console.log('🛑 Camera stream stopped');
+      }
+    }
+
     // Initialize when DOM is ready
-    document.addEventListener('DOMContentLoaded', initializePreview);
+    document.addEventListener('DOMContentLoaded', () => {
+      initializePreview();
+      // Initialize camera stream for live preview
+      initializeCameraStream();
+    });
 
     // Handle window close
     window.addEventListener('beforeunload', () => {
       console.log('🚪 Webcam preview closing');
+      stopCameraStream();
     });
 
     // Handle video errors

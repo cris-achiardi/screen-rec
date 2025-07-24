@@ -97,6 +97,12 @@ export class ComposedRecordingService {
       console.log(`📹 Webcam size change requested: ${size}`);
       this.updateWebcamSize(size);
     });
+
+    this.windowManagerBridge.on('webcam-shape-change', (shape: 'rounded-square' | 'circle') => {
+      console.log(`🎨 Webcam shape change requested: ${shape}`);
+      // Update the current webcam style with the new shape
+      this.currentWebcamStyle = { ...this.currentWebcamStyle, shape };
+    });
   }
 
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {

@@ -29,6 +29,9 @@ const electronAPI = {
   updateWebcamPosition: (position: any) => ipcRenderer.send('window-manager:update-webcam-position', position),
   closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
   
+  // Direct IPC for webcam changes (from overlay windows)
+  sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => ipcRenderer.send('webcam:change-shape', shape),
+  
   // IPC event listeners
   onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
   onRecordingControlsPause: (callback: () => void) => ipcRenderer.on('recording-controls:pause', callback),
@@ -38,6 +41,8 @@ const electronAPI = {
     ipcRenderer.on('recording-controls:webcam-position-change', callback),
   onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => 
     ipcRenderer.on('recording-controls:webcam-size-change', callback),
+  onRecordingControlsWebcamShapeChange: (callback: (event: any, shape: 'rounded-square' | 'circle') => void) => 
+    ipcRenderer.on('recording-controls:webcam-shape-change', callback),
 };
 
 // Expose APIs to renderer process - handle both context isolation modes
@@ -78,12 +83,16 @@ declare global {
       updateWebcamPosition: (position: any) => void;
       closeAllOverlays: () => void;
       
+      // Direct IPC for webcam changes
+      sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;
+      
       // IPC event listeners
       onRecordingControlsStop: (callback: () => void) => void;
       onRecordingControlsPause: (callback: () => void) => void;
       onRecordingControlsAudioToggle: (callback: (event: any, audioType: 'mic' | 'system') => void) => void;
       onRecordingControlsWebcamPositionChange: (callback: (event: any, position: any) => void) => void;
       onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => void;
+      onRecordingControlsWebcamShapeChange: (callback: (event: any, shape: 'rounded-square' | 'circle') => void) => void;
     };
   }
 }

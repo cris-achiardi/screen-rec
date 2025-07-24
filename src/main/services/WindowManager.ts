@@ -9,6 +9,7 @@ export class WindowManager extends EventEmitter {
   // Track current webcam settings for preview positioning
   private currentWebcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' = 'top-right';
   private currentWebcamSize: 'small' | 'medium' | 'large' = 'medium';
+  private currentWebcamShape: 'rounded-square' | 'circle' = 'rounded-square';
 
   constructor() {
     super();
@@ -129,9 +130,10 @@ export class WindowManager extends EventEmitter {
       // Position the preview correctly based on current settings
       this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
       
-      // Send initial size to preview window
+      // Send initial size and shape to preview window
       previewWindow.webContents.once('dom-ready', () => {
         previewWindow.webContents.send('webcam-size-update', this.currentWebcamSize);
+        previewWindow.webContents.send('webcam-shape-update', this.currentWebcamShape);
       });
       
       // Handle window events
@@ -291,6 +293,18 @@ export class WindowManager extends EventEmitter {
       const previewWindow = this.windows.get('webcam-preview');
       if (previewWindow && !previewWindow.isDestroyed()) {
         previewWindow.webContents.send('webcam-size-update', size);
+      }
+    });
+
+    ipcMain.on('webcam:change-shape', (_event, shape: 'rounded-square' | 'circle') => {
+      console.log(`🎨 Webcam shape change requested: ${shape}`);
+      this.currentWebcamShape = shape;
+      // Forward to renderer process
+      this.broadcastToRenderer('recording-controls:webcam-shape-change', shape);
+      // Send shape update to preview window
+      const previewWindow = this.windows.get('webcam-preview');
+      if (previewWindow && !previewWindow.isDestroyed()) {
+        previewWindow.webContents.send('webcam-shape-update', shape);
       }
     });
 
@@ -488,6 +502,7 @@ export class WindowManager extends EventEmitter {
     ipcMain.removeAllListeners('recording:toggle-audio');
     ipcMain.removeAllListeners('webcam:change-position');
     ipcMain.removeAllListeners('webcam:change-size');
+    ipcMain.removeAllListeners('webcam:change-shape');
     ipcMain.removeAllListeners('preview:change-position');
     
     // Close all windows

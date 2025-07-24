@@ -43,6 +43,10 @@ export class WindowManagerBridge extends EventEmitter {
         window.electronAPI.onRecordingControlsWebcamSizeChange((event: any, size: 'small' | 'medium' | 'large') => {
           this.emit('webcam-size-change', size);
         });
+
+        window.electronAPI.onRecordingControlsWebcamShapeChange((event: any, shape: 'rounded-square' | 'circle') => {
+          this.emit('webcam-shape-change', shape);
+        });
         
         console.log('✅ WindowManagerBridge IPC listeners setup');
       } else {

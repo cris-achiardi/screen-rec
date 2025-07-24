@@ -104,7 +104,13 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     const currentIndex = styles.findIndex(style => style === webcamStyle.shape);
     const nextIndex = (currentIndex + 1) % styles.length;
     const nextStyleKey = styles[nextIndex];
-    setWebcamStyle(WEBCAM_STYLE_PRESETS[nextStyleKey]);
+    const newStyle = WEBCAM_STYLE_PRESETS[nextStyleKey];
+    setWebcamStyle(newStyle);
+    
+    // Notify WindowManager about shape change for preview window
+    if (window.electronAPI?.sendWebcamShapeChange) {
+      window.electronAPI.sendWebcamShapeChange(newStyle.shape);
+    }
   };
 
   const getStyleDisplay = () => {

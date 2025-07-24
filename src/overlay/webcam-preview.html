@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <title>Webcam Preview</title>
   <style>
+    :root {
+      --webcam-size: 200px;
+      --border-radius-square: 12px;
+      --border-radius-circle: 50%;
+      --custom-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -15,54 +22,69 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       user-select: none;
       overflow: hidden;
+      /* Force exact dimensions */
+      width: var(--webcam-size);
+      height: var(--webcam-size);
     }
 
     .preview-container {
       position: relative;
-      width: 100%;
-      height: 100%;
+      width: var(--webcam-size);
+      height: var(--webcam-size);
       background: transparent;
-    }
-
-    @keyframes scaleInFade {
-      from {
-        opacity: 0;
-        transform: scale(0.9);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
+      /* Perfect 1:1 aspect ratio enforcement */
+      aspect-ratio: 1 / 1;
     }
 
     #webcam-video {
-      width: 100%;
-      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--webcam-size);
+      height: var(--webcam-size);
+      /* Force 1:1 aspect ratio with cover */
       object-fit: cover;
       object-position: center;
       background: #1a1a1a;
-      transition: all 0.3s ease;
-      /* Mirror horizontally like the canvas composition did */  
+      /* Mirror horizontally for natural preview */
       transform: scaleX(-1);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
-      /* Force the video to fill the entire square container */
-      min-width: 100%;
-      min-height: 100%;
+      /* Custom drop shadow instead of OS shadow */
+      filter: drop-shadow(var(--custom-shadow));
+      /* Perfect square enforcement */
+      aspect-ratio: 1 / 1;
+      /* Smooth playback optimization */
+      image-rendering: optimizeQuality;
+      will-change: transform;
     }
 
-    /* Shape styles - Simple approach: window is always square, CSS handles the visual shape */
+    /* Shape switching with CSS custom properties */
     .preview-container.shape-rounded-square #webcam-video {
-      /* 15% border radius for rounded square */
-      border-radius: 15%;
-      /* Slight scale to ensure complete coverage of square area */
-      transform: scaleX(-1) scale(1.1);
+      border-radius: var(--border-radius-square);
     }
 
     .preview-container.shape-circle #webcam-video {
-      /* Perfect circle */
-      border-radius: 50%;
-      /* Slight scale to ensure complete coverage of circular area */
-      transform: scaleX(-1) scale(1.1);
+      border-radius: var(--border-radius-circle);
+    }
+
+    /* Custom border overlay for clean edges */
+    .preview-container::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--webcam-size);
+      height: var(--webcam-size);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .preview-container.shape-rounded-square::after {
+      border-radius: var(--border-radius-square);
+    }
+
+    .preview-container.shape-circle::after {
+      border-radius: var(--border-radius-circle);
     }
 
     .preview-overlay {
@@ -242,10 +264,21 @@
         large: 'Large'
       };
       
+      // Update CSS custom property for dynamic sizing
+      const sizeMap = {
+        small: '160px',
+        medium: '200px',
+        large: '240px'
+      };
+      
+      document.documentElement.style.setProperty('--webcam-size', sizeMap[size] || '200px');
+      
       const indicatorSize = document.getElementById('indicator-size');
       if (indicatorSize) {
         indicatorSize.textContent = sizeText[size] || 'Medium';
       }
+      
+      console.log(`📏 Updated webcam size to ${size} (${sizeMap[size]})`);
     }
 
     function updatePreviewPosition(position) {
@@ -305,24 +338,38 @@
       const placeholder = document.getElementById('no-camera-placeholder');
       
       try {
-        console.log('🎥 Requesting camera access for preview...');
+        console.log('🎥 Requesting 1:1 aspect ratio camera for perfect preview...');
         
-        // Request camera access
+        // Request camera with 1:1 aspect ratio preference
         const stream = await navigator.mediaDevices.getUserMedia({ 
           video: { 
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            facingMode: 'user'
+            width: { ideal: 640, min: 480 },
+            height: { ideal: 640, min: 480 }, // Request square aspect ratio
+            aspectRatio: { ideal: 1.0 }, // Force 1:1 aspect ratio
+            facingMode: 'user',
+            frameRate: { ideal: 30, min: 24 } // Smooth playback
           },
           audio: false 
         });
         
         currentStream = stream;
         video.srcObject = stream;
-        video.style.display = 'block';
-        placeholder.style.display = 'none';
         
-        console.log('✅ Camera stream initialized for preview');
+        // Handle loadedmetadata for proper sizing
+        video.addEventListener('loadedmetadata', () => {
+          console.log(`📹 Video metadata loaded: ${video.videoWidth}x${video.videoHeight}`);
+          
+          // Adjust if camera doesn't provide square aspect ratio
+          if (video.videoWidth !== video.videoHeight) {
+            console.log('⚙️ Adjusting for non-square video stream');
+            // The CSS object-fit: cover will handle the cropping to 1:1
+          }
+          
+          video.style.display = 'block';
+          placeholder.style.display = 'none';
+          
+          console.log('✅ Perfect 1:1 camera preview initialized');
+        });
         
         // Handle stream ended
         stream.getVideoTracks()[0].addEventListener('ended', () => {

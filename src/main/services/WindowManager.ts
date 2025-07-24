@@ -88,11 +88,11 @@ export class WindowManager extends EventEmitter {
 
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
-      // Always create a square window - CSS will handle the shape
-      const size = 300; // Default medium size, will be resized by repositionWebcamPreview
+      // Force exact 1:1 aspect ratio - 200x200px for perfect square
+      const exactSize = 200;
       const previewWindow = new BrowserWindow({
-        width: size,
-        height: size, // Square aspect ratio
+        width: exactSize,
+        height: exactSize, // Perfect 1:1 aspect ratio
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
@@ -101,9 +101,13 @@ export class WindowManager extends EventEmitter {
         movable: false,
         minimizable: false,
         maximizable: false,
+        hasShadow: false, // Eliminate OS shadow - use custom CSS shadow instead
+        vibrancy: undefined, // Disable macOS vibrancy effects
+        visualEffectState: 'inactive', // Disable visual effects
         webPreferences: {
           nodeIntegration: true,
-          contextIsolation: false
+          contextIsolation: false,
+          backgroundThrottling: false // Prevent video throttling
         }
       });
 
@@ -207,18 +211,18 @@ export class WindowManager extends EventEmitter {
     
     const margin = 20;
     
-    // Calculate size based on recording settings
-    const sizeFactors = {
-      small: 0.16,   // 16% of screen width
-      medium: 0.20,  // 20% of screen width  
-      large: 0.24    // 24% of screen width
+    // Force exact 1:1 dimensions for perfect aspect ratio
+    const exactSizes = {
+      small: 160,   // 160x160px
+      medium: 200,  // 200x200px  
+      large: 240    // 240x240px
     };
     
-    const webcamWidth = screenWidth * sizeFactors[size];
+    const exactSize = exactSizes[size];
     
-    // Always use square aspect ratio (1:1) - let CSS handle the shape
-    // This ensures the video covers the entire window regardless of shape
-    const webcamHeight = webcamWidth;
+    // Always perfect 1:1 aspect ratio
+    const webcamWidth = exactSize;
+    const webcamHeight = exactSize;
     
     let x: number, y: number;
     
@@ -241,12 +245,11 @@ export class WindowManager extends EventEmitter {
         break;
     }
 
-    // Resize and reposition the preview window (always square)
-    const squareSize = Math.round(webcamWidth); // webcamWidth and webcamHeight are now the same
-    previewWindow.setSize(squareSize, squareSize);
+    // Resize and reposition with exact 1:1 dimensions
+    previewWindow.setSize(exactSize, exactSize);
     previewWindow.setPosition(Math.round(x), Math.round(y));
     
-    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${squareSize}x${squareSize} (square)`);
+    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${exactSize}x${exactSize} (perfect 1:1)`);
   }
 
   private setupIPCHandlers(): void {

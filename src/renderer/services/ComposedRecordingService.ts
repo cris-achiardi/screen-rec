@@ -316,27 +316,27 @@ export class ComposedRecordingService {
               try {
                 this.ctx.save();
                 
-                // Create bounds for styling with 1:1 aspect ratio enforcement
+                // Create bounds for styling (original bounds - service will handle masking)
                 const originalBounds = {
                   x: webcamPosition.x,
                   y: webcamPosition.y,
                   width: webcamDimensions.width,
-                  height: webcamDimensions.height
+                  height: webcamDimensions.height,
+                  centerX: webcamPosition.x + webcamDimensions.width / 2,
+                  centerY: webcamPosition.y + webcamDimensions.height / 2
                 };
-                
-                const styleBounds = this.webcamStyleService.enforceSquareAspectRatio(originalBounds);
                 
                 // Mirror the webcam horizontally (more natural for users)
                 this.ctx.scale(-1, 1);
                 
                 // Adjust bounds for mirrored drawing
                 const mirroredBounds = {
-                  ...styleBounds,
-                  x: -(styleBounds.x + styleBounds.width),
-                  centerX: -(styleBounds.centerX)
+                  ...originalBounds,
+                  x: -(originalBounds.x + originalBounds.width),
+                  centerX: -(originalBounds.centerX)
                 };
                 
-                // Apply webcam styling with clipping and shadow
+                // Apply webcam styling with masking that preserves video aspect ratio
                 this.webcamStyleService.applyStyle(
                   this.ctx,
                   this.webcamVideo,

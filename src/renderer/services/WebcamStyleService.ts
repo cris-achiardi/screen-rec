@@ -47,7 +47,7 @@ export class WebcamStyleService {
    * @param ctx Canvas rendering context
    * @param video Webcam video element
    * @param style Style configuration
-   * @param bounds Webcam position and dimensions
+   * @param bounds Webcam position and dimensions (original, not square)
    */
   applyStyle(
     ctx: CanvasRenderingContext2D, 
@@ -57,21 +57,33 @@ export class WebcamStyleService {
   ): void {
     ctx.save();
     
-    // 1. Setup shadow first (must be before clipping path)
+    // 1. Calculate mask bounds (square) centered within the original bounds
+    const maskBounds = this.calculateMaskBounds(bounds);
+    
+    // 2. Calculate video draw area to fill the mask while preserving aspect ratio
+    const videoBounds = this.calculateVideoBounds(video, maskBounds);
+    
+    // 3. Setup shadow first (must be before clipping path)
     ctx.shadowColor = style.shadow.color;
     ctx.shadowBlur = style.shadow.blur;
     ctx.shadowOffsetX = style.shadow.offsetX;
     ctx.shadowOffsetY = style.shadow.offsetY;
     
-    // 2. Create clipping path for shape
-    const path = this.createShapePath(style.shape, bounds);
+    // 4. Create clipping path for shape (using mask bounds)
+    const path = this.createShapePath(style.shape, maskBounds);
     ctx.clip(path);
     
-    // 3. Apply opacity
+    // 5. Apply opacity
     ctx.globalAlpha = style.opacity;
     
-    // 4. Draw video within clipped shape
-    ctx.drawImage(video, bounds.x, bounds.y, bounds.width, bounds.height);
+    // 6. Draw video at calculated position/size to fill mask while preserving aspect ratio
+    ctx.drawImage(
+      video, 
+      videoBounds.x, 
+      videoBounds.y, 
+      videoBounds.width, 
+      videoBounds.height
+    );
     
     ctx.restore();
   }
@@ -144,15 +156,73 @@ export class WebcamStyleService {
   }
   
   /**
+   * Calculate mask bounds (square area for the shape)
+   * @param originalBounds Original webcam position and size
+   * @returns Rectangle representing the square mask area
+   */
+  private calculateMaskBounds(originalBounds: Rectangle): Rectangle {
+    // Use smaller dimension to create perfect square mask
+    const size = Math.min(originalBounds.width, originalBounds.height);
+    
+    // Center the square mask within original bounds
+    const x = originalBounds.x + (originalBounds.width - size) / 2;
+    const y = originalBounds.y + (originalBounds.height - size) / 2;
+    
+    return {
+      x,
+      y,
+      width: size,
+      height: size,
+      centerX: x + size / 2,
+      centerY: y + size / 2
+    };
+  }
+
+  /**
+   * Calculate video drawing bounds to fill mask while preserving aspect ratio
+   * @param video Video element to get natural dimensions
+   * @param maskBounds Square mask bounds
+   * @returns Rectangle for drawing video to fill mask
+   */
+  private calculateVideoBounds(video: HTMLVideoElement, maskBounds: Rectangle): Rectangle {
+    const videoAspectRatio = video.videoWidth / video.videoHeight;
+    const maskSize = maskBounds.width; // Square mask
+    
+    let videoWidth: number;
+    let videoHeight: number;
+    
+    if (videoAspectRatio >= 1) {
+      // Video is wider or square - fit height to mask, crop width
+      videoHeight = maskSize;
+      videoWidth = videoHeight * videoAspectRatio;
+    } else {
+      // Video is taller - fit width to mask, crop height  
+      videoWidth = maskSize;
+      videoHeight = videoWidth / videoAspectRatio;
+    }
+    
+    // Center the video within the mask
+    const x = maskBounds.centerX - videoWidth / 2;
+    const y = maskBounds.centerY - videoHeight / 2;
+    
+    return {
+      x,
+      y,
+      width: videoWidth,
+      height: videoHeight,
+      centerX: x + videoWidth / 2,
+      centerY: y + videoHeight / 2
+    };
+  }
+
+  /**
    * Calculate webcam bounds with 1:1 aspect ratio enforcement
+   * @deprecated Use calculateMaskBounds instead - keeping for compatibility
    * @param originalBounds Original webcam position and size
    * @returns Rectangle with enforced square dimensions
    */
   enforceSquareAspectRatio(originalBounds: { x: number; y: number; width: number; height: number }): Rectangle {
-    // Use smaller dimension to create perfect square (no distortion)
     const size = Math.min(originalBounds.width, originalBounds.height);
-    
-    // Center the square within original bounds
     const x = originalBounds.x + (originalBounds.width - size) / 2;
     const y = originalBounds.y + (originalBounds.height - size) / 2;
     

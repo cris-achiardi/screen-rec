@@ -69,6 +69,15 @@ export class WindowManager extends EventEmitter {
       // Handle window events
       this.setupWindowEventHandlers(overlayWindow, 'recording-overlay');
       
+      // Send initial webcam settings to recording overlay when ready
+      overlayWindow.webContents.once('dom-ready', () => {
+        overlayWindow.webContents.send('initial-webcam-settings', {
+          position: this.currentWebcamPosition,
+          size: this.currentWebcamSize,
+          shape: this.currentWebcamShape
+        });
+      });
+      
       console.log('✅ Recording overlay created successfully');
       return overlayWindow;
     } catch (error) {
@@ -79,15 +88,19 @@ export class WindowManager extends EventEmitter {
 
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
+      // Always create a square window - CSS will handle the shape
+      const size = 300; // Default medium size, will be resized by repositionWebcamPreview
       const previewWindow = new BrowserWindow({
-        width: 300,
-        height: 225,
+        width: size,
+        height: size, // Square aspect ratio
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
         frame: false,
         resizable: false,
         movable: false,
+        minimizable: false,
+        maximizable: false,
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
@@ -102,15 +115,27 @@ export class WindowManager extends EventEmitter {
           // Make this window visible but at a level that shows webcam position
           const win = previewWindow as any;
           if (win.setWindowLevel) {
-            // Set at normal overlay level so it's visible during recording
-            win.setWindowLevel(3); // kCGNormalWindowLevel + 1
+            // Use floating window level to stay above Mission Control
+            win.setWindowLevel(8); // kCGFloatingWindowLevel - prevents Mission Control shrinking
           }
           
-          console.log('✅ Webcam position preview window configured');
+          // Additional macOS specific settings to prevent Mission Control interference
+          if (win.setIgnoreMouseEvents) {
+            // Make window ignore mouse events to prevent interference
+            win.setIgnoreMouseEvents(true, { forward: true });
+          }
+          
+          console.log('✅ Webcam preview window configured for Mission Control immunity');
         } catch (error) {
           console.warn('⚠️ Could not configure webcam preview window:', error);
         }
       }
+
+      // Force window to be visible and ensure it's not hidden
+      previewWindow.show();
+      previewWindow.focus();
+      
+      console.log(`📹 Webcam preview window created: ${previewWindow.getSize()} at ${previewWindow.getPosition()}`);
 
       this.positionOverlay(previewWindow, 'webcam-preview');
       
@@ -190,7 +215,10 @@ export class WindowManager extends EventEmitter {
     };
     
     const webcamWidth = screenWidth * sizeFactors[size];
-    const webcamHeight = webcamWidth * (9/16); // Assume 16:9 aspect ratio
+    
+    // Always use square aspect ratio (1:1) - let CSS handle the shape
+    // This ensures the video covers the entire window regardless of shape
+    const webcamHeight = webcamWidth;
     
     let x: number, y: number;
     
@@ -213,16 +241,24 @@ export class WindowManager extends EventEmitter {
         break;
     }
 
-    // Resize and reposition the preview window to match exact webcam overlay size
-    previewWindow.setSize(Math.round(webcamWidth), Math.round(webcamHeight));
+    // Resize and reposition the preview window (always square)
+    const squareSize = Math.round(webcamWidth); // webcamWidth and webcamHeight are now the same
+    previewWindow.setSize(squareSize, squareSize);
     previewWindow.setPosition(Math.round(x), Math.round(y));
     
-    console.log(`📹 Repositioned webcam preview to ${position} (${size}): ${Math.round(x)}, ${Math.round(y)} - ${Math.round(webcamWidth)}x${Math.round(webcamHeight)}`);
+    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${squareSize}x${squareSize} (square)`);
   }
 
   private setupIPCHandlers(): void {
     // IPC handlers for renderer process communication
-    ipcMain.handle('window-manager:create-recording-overlay', async () => {
+    ipcMain.handle('window-manager:create-recording-overlay', async (_, webcamSettings) => {
+      // Update current webcam settings if provided
+      if (webcamSettings) {
+        this.currentWebcamPosition = webcamSettings.position || this.currentWebcamPosition;
+        this.currentWebcamSize = webcamSettings.size || this.currentWebcamSize;
+        this.currentWebcamShape = webcamSettings.shape || this.currentWebcamShape;
+        console.log('🎛️ Updated webcam settings from renderer:', webcamSettings);
+      }
       await this.createRecordingOverlay();
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
@@ -230,6 +266,10 @@ export class WindowManager extends EventEmitter {
     ipcMain.handle('window-manager:create-webcam-preview', async () => {
       await this.createWebcamPreview();
       return { success: true }; // Return serializable object instead of BrowserWindow
+    });
+
+    ipcMain.handle('window-manager:has-webcam-preview', () => {
+      return { exists: this.hasWindow('webcam-preview') };
     });
 
     ipcMain.on('window-manager:update-recording-status', (event, status: RecordingStatus) => {
@@ -242,6 +282,10 @@ export class WindowManager extends EventEmitter {
 
     ipcMain.on('window-manager:update-webcam-position', (event, position: WebcamPosition) => {
       this.updateWebcamPosition(position);
+    });
+
+    ipcMain.on('window-manager:close-webcam-preview', () => {
+      this.closeWebcamPreview();
     });
 
     ipcMain.on('window-manager:close-all-overlays', () => {
@@ -448,6 +492,21 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  closeWebcamPreview(): void {
+    console.log('🚪 Closing webcam preview window');
+    
+    const webcamWindow = this.windows.get('webcam-preview');
+    if (webcamWindow && !webcamWindow.isDestroyed()) {
+      try {
+        webcamWindow.close();
+        this.windows.delete('webcam-preview');
+        console.log('✅ Webcam preview window closed');
+      } catch (error) {
+        console.warn('⚠️ Error closing webcam preview window:', error);
+      }
+    }
+  }
+
   closeAllOverlays(): void {
     console.log('🚪 Closing all overlay windows');
     
@@ -473,6 +532,11 @@ export class WindowManager extends EventEmitter {
 
   getWindow(type: string): BrowserWindow | undefined {
     return this.windows.get(type);
+  }
+
+  hasWindow(type: string): boolean {
+    const window = this.windows.get(type);
+    return window != null && !window.isDestroyed();
   }
 
   private async ensureOverlayDirectory(): Promise<void> {

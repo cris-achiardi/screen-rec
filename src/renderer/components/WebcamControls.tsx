@@ -77,7 +77,7 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         
         // Close floating webcam preview window
         try {
-          windowManagerBridge.closeAllOverlays();
+          windowManagerBridge.closeWebcamPreview();
           console.log('✅ Floating webcam preview closed');
         } catch (closeError) {
           console.warn('⚠️ Could not close webcam preview:', closeError);
@@ -101,14 +101,26 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
       ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
     const currentIndex = positions.indexOf(webcamPosition);
     const nextIndex = (currentIndex + 1) % positions.length;
-    setWebcamPosition(positions[nextIndex]);
+    const newPosition = positions[nextIndex];
+    setWebcamPosition(newPosition);
+    
+    // Notify WindowManager about position change for preview window
+    if (window.electronAPI?.sendWebcamPositionChange) {
+      window.electronAPI.sendWebcamPositionChange(newPosition);
+    }
   };
 
   const cycleSize = () => {
     const sizes: Array<'small' | 'medium' | 'large'> = ['small', 'medium', 'large'];
     const currentIndex = sizes.indexOf(webcamSize);
     const nextIndex = (currentIndex + 1) % sizes.length;
-    setWebcamSize(sizes[nextIndex]);
+    const newSize = sizes[nextIndex];
+    setWebcamSize(newSize);
+    
+    // Notify WindowManager about size change for preview window
+    if (window.electronAPI?.sendWebcamSizeChange) {
+      window.electronAPI.sendWebcamSizeChange(newSize);
+    }
   };
 
   const getPositionDisplay = () => {

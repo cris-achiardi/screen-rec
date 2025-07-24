@@ -57,9 +57,9 @@ export class WindowManagerBridge extends EventEmitter {
     }
   }
 
-  async createRecordingOverlay(): Promise<void> {
+  async createRecordingOverlay(webcamSettings?: { position?: string, size?: string, shape?: string }): Promise<void> {
     if (window.electronAPI) {
-      return window.electronAPI.createRecordingOverlay();
+      return window.electronAPI.createRecordingOverlay(webcamSettings);
     }
     throw new Error('Electron API not available');
   }
@@ -71,6 +71,14 @@ export class WindowManagerBridge extends EventEmitter {
       return window.electronAPI.createWebcamPreview();
     }
     throw new Error('Electron API not available');
+  }
+
+  async hasWebcamPreview(): Promise<boolean> {
+    if (window.electronAPI) {
+      const result = await window.electronAPI.hasWebcamPreview();
+      return result.exists;
+    }
+    return false;
   }
 
   updateRecordingStatus(status: RecordingStatus): void {
@@ -94,6 +102,14 @@ export class WindowManagerBridge extends EventEmitter {
       window.electronAPI.updateWebcamPosition(position);
     } else {
       console.warn('⚠️ Could not send webcam position update: electronAPI not available');
+    }
+  }
+
+  closeWebcamPreview(): void {
+    if (window.electronAPI) {
+      window.electronAPI.closeWebcamPreview();
+    } else {
+      console.warn('⚠️ Could not close webcam preview: electronAPI not available');
     }
   }
 

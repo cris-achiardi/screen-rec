@@ -558,11 +558,21 @@ export class ComposedRecordingService {
     try {
       console.log('🎛️ Setting up recording UI overlays');
 
-      // Create recording overlay with controls
-      await this.windowManagerBridge.createRecordingOverlay();
+      // Create recording overlay with controls, passing current webcam settings
+      await this.windowManagerBridge.createRecordingOverlay({
+        position: this.currentWebcamPosition,
+        size: this.currentWebcamSize,
+        shape: this.currentWebcamStyle.shape
+      });
 
-      // Always create webcam position preview during recording (regardless of webcam enabled)
-      await this.windowManagerBridge.createWebcamPreview(); // Let the preview window handle its own camera access
+      // Only create webcam preview if it doesn't already exist (to prevent duplication)
+      const hasExistingPreview = await this.windowManagerBridge.hasWebcamPreview();
+      if (!hasExistingPreview) {
+        console.log('📹 Creating webcam preview for recording');
+        await this.windowManagerBridge.createWebcamPreview();
+      } else {
+        console.log('📹 Using existing webcam preview window');
+      }
       
       // Sync current webcam settings with the preview
       this.windowManagerBridge.updateWebcamPosition(this.currentWebcamPosition);

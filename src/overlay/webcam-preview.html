@@ -19,10 +19,9 @@
 
     .preview-container {
       position: relative;
-      width: 300px;
-      height: 225px;
+      width: 100%;
+      height: 100%;
       background: transparent;
-      /* Remove container styling - let the video handle all visual aspects */
     }
 
     @keyframes scaleInFade {
@@ -40,34 +39,30 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
       background: #1a1a1a;
       transition: all 0.3s ease;
-      /* Mirror horizontally like the canvas composition did */
+      /* Mirror horizontally like the canvas composition did */  
       transform: scaleX(-1);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
+      /* Force the video to fill the entire square container */
+      min-width: 100%;
+      min-height: 100%;
     }
 
-    /* Shape styles matching WebcamStyleService exactly */
+    /* Shape styles - Simple approach: window is always square, CSS handles the visual shape */
     .preview-container.shape-rounded-square #webcam-video {
-      /* 15% corner radius of container size for professional look */
-      border-radius: 45px; /* 15% of 300px */
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
+      /* 15% border radius for rounded square */
+      border-radius: 15%;
+      /* Slight scale to ensure complete coverage of square area */
+      transform: scaleX(-1) scale(1.1);
     }
 
     .preview-container.shape-circle #webcam-video {
+      /* Perfect circle */
       border-radius: 50%;
-      /* Ensure perfect circle - use smaller dimension */
-      width: 225px;  /* Use height as width for perfect circle */
-      height: 225px;
-      object-fit: cover;
-      object-position: center;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
-      margin: 0 auto; /* Center the circle */
-    }
-
-    .preview-container.shape-circle {
-      /* Force container to be square for circle shape */
-      width: 225px;
-      height: 225px;
+      /* Slight scale to ensure complete coverage of circular area */
+      transform: scaleX(-1) scale(1.1);
     }
 
     .preview-overlay {
@@ -353,9 +348,15 @@
 
     // Initialize when DOM is ready
     document.addEventListener('DOMContentLoaded', () => {
+      console.log('🎥 DOM Content Loaded - starting webcam preview initialization');
+      
       initializePreview();
-      // Initialize camera stream for live preview
-      initializeCameraStream();
+      
+      // Initialize camera stream for live preview with a small delay
+      setTimeout(() => {
+        console.log('🎥 Starting camera stream initialization...');
+        initializeCameraStream();
+      }, 500);
     });
 
     // Handle window close

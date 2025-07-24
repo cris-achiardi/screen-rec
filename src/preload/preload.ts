@@ -22,15 +22,19 @@ const electronAPI = {
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
   
   // WindowManager APIs
-  createRecordingOverlay: () => ipcRenderer.invoke('window-manager:create-recording-overlay'),
+  createRecordingOverlay: (webcamSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-overlay', webcamSettings),
   createWebcamPreview: () => ipcRenderer.invoke('window-manager:create-webcam-preview'),
+  hasWebcamPreview: () => ipcRenderer.invoke('window-manager:has-webcam-preview'),
   updateRecordingStatus: (status: any) => ipcRenderer.send('window-manager:update-recording-status', status),
   updateAudioLevels: (levels: any) => ipcRenderer.send('window-manager:update-audio-levels', levels),
   updateWebcamPosition: (position: any) => ipcRenderer.send('window-manager:update-webcam-position', position),
+  closeWebcamPreview: () => ipcRenderer.send('window-manager:close-webcam-preview'),
   closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
   
   // Direct IPC for webcam changes (from overlay windows)
   sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => ipcRenderer.send('webcam:change-shape', shape),
+  sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => ipcRenderer.send('webcam:change-position', position),
+  sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => ipcRenderer.send('webcam:change-size', size),
   
   // IPC event listeners
   onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
@@ -76,15 +80,19 @@ declare global {
       }>;
       
       // WindowManager APIs
-      createRecordingOverlay: () => Promise<void>;
+      createRecordingOverlay: (webcamSettings?: any) => Promise<void>;
       createWebcamPreview: () => Promise<void>;
+      hasWebcamPreview: () => Promise<{ exists: boolean }>;
       updateRecordingStatus: (status: any) => void;
       updateAudioLevels: (levels: any) => void;
       updateWebcamPosition: (position: any) => void;
+      closeWebcamPreview: () => void;
       closeAllOverlays: () => void;
       
       // Direct IPC for webcam changes
       sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;
+      sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
+      sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => void;
       
       // IPC event listeners
       onRecordingControlsStop: (callback: () => void) => void;

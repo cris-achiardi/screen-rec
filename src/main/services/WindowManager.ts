@@ -126,6 +126,14 @@ export class WindowManager extends EventEmitter {
 
       this.windows.set('webcam-preview', previewWindow);
       
+      // Position the preview correctly based on current settings
+      this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
+      
+      // Send initial size to preview window
+      previewWindow.webContents.once('dom-ready', () => {
+        previewWindow.webContents.send('webcam-size-update', this.currentWebcamSize);
+      });
+      
       // Handle window events
       this.setupWindowEventHandlers(previewWindow, 'webcam-preview');
       
@@ -166,11 +174,16 @@ export class WindowManager extends EventEmitter {
   // New method to position webcam preview based on current webcam settings
   repositionWebcamPreview(position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left', size: 'small' | 'medium' | 'large'): void {
     const previewWindow = this.windows.get('webcam-preview');
-    if (!previewWindow) return;
+    if (!previewWindow) {
+      console.warn('⚠️ Cannot reposition webcam preview - window not found');
+      return;
+    }
 
     const displays = screen.getAllDisplays();
     const primaryDisplay = displays[0];
     const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+    
+    console.log(`📐 Screen dimensions: ${screenWidth}x${screenHeight}`);
     
     const margin = 20;
     

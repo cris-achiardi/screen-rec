@@ -625,14 +625,13 @@ export class ComposedRecordingService {
       // Create recording overlay with controls
       await this.windowManagerBridge.createRecordingOverlay();
 
-      // Create webcam preview if webcam is enabled
-      if (webcamStream) {
-        await this.windowManagerBridge.createWebcamPreview(webcamStream);
-        
-        // Send webcam stream info to preview window via main process
-        console.log('📹 Setting up webcam preview with stream:', webcamStream.id);
-        // We'll need to handle this differently since we can't send MediaStream over IPC
-      }
+      // Always create webcam position preview during recording (regardless of webcam enabled)
+      await this.windowManagerBridge.createWebcamPreview(webcamStream);
+      
+      // Sync current webcam settings with the preview
+      this.windowManagerBridge.updateWebcamPosition(this.currentWebcamPosition);
+      
+      console.log('📹 Created webcam position preview to show recording area');
 
       // Send initial recording status
       this.updateRecordingStatus();

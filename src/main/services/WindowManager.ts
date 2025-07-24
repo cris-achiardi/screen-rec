@@ -88,7 +88,7 @@ export class WindowManager extends EventEmitter {
 
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
-      // Force exact 1:1 aspect ratio - 200x200px for perfect square
+      // Force exact 1:1 aspect ratio - 200x200px for perfect square (default small size)
       const exactSize = 200;
       const previewWindow = new BrowserWindow({
         width: exactSize,
@@ -149,13 +149,16 @@ export class WindowManager extends EventEmitter {
 
       this.windows.set('webcam-preview', previewWindow);
       
-      // Position the preview correctly based on current settings
-      this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
-      
-      // Send initial size and shape to preview window
+      // Send initial size and shape to preview window when DOM is ready
       previewWindow.webContents.once('dom-ready', () => {
+        // Position the preview correctly based on current settings AFTER DOM is ready
+        this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
+        
+        // Send size and shape updates to sync CSS custom properties
         previewWindow.webContents.send('webcam-size-update', this.currentWebcamSize);
         previewWindow.webContents.send('webcam-shape-update', this.currentWebcamShape);
+        
+        console.log(`📹 Synced preview window with size: ${this.currentWebcamSize}, shape: ${this.currentWebcamShape}`);
       });
       
       // Handle window events
@@ -213,9 +216,9 @@ export class WindowManager extends EventEmitter {
     
     // Force exact 1:1 dimensions for perfect aspect ratio
     const exactSizes = {
-      small: 160,   // 160x160px
-      medium: 200,  // 200x200px  
-      large: 240    // 240x240px
+      small: 200,   // 200x200px
+      medium: 240,  // 240x240px  
+      large: 280    // 280x280px
     };
     
     const exactSize = exactSizes[size];
@@ -224,32 +227,38 @@ export class WindowManager extends EventEmitter {
     const webcamWidth = exactSize;
     const webcamHeight = exactSize;
     
+    // Calculate position for each corner based on the target size
+    // This ensures the window is always anchored to the correct corner regardless of size changes
     let x: number, y: number;
     
     switch (position) {
-      case 'top-right':
-        x = screenWidth - webcamWidth - margin;
-        y = margin;
-        break;
       case 'top-left':
+        // Anchor to top-left: always at margin from top-left corner
         x = margin;
         y = margin;
         break;
-      case 'bottom-right':
-        x = screenWidth - webcamWidth - margin;
-        y = screenHeight - webcamHeight - margin;
+      case 'top-right':
+        // Anchor to top-right: right edge stays at margin from right edge
+        x = screenWidth - exactSize - margin;
+        y = margin;
         break;
       case 'bottom-left':
+        // Anchor to bottom-left: bottom edge stays at margin from bottom edge
         x = margin;
-        y = screenHeight - webcamHeight - margin;
+        y = screenHeight - exactSize - margin;
+        break;
+      case 'bottom-right':
+        // Anchor to bottom-right: both right and bottom edges stay at margin
+        x = screenWidth - exactSize - margin;
+        y = screenHeight - exactSize - margin;
         break;
     }
-
-    // Resize and reposition with exact 1:1 dimensions
+    
+    // Resize and reposition to maintain corner anchoring
     previewWindow.setSize(exactSize, exactSize);
     previewWindow.setPosition(Math.round(x), Math.round(y));
     
-    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${exactSize}x${exactSize} (perfect 1:1)`);
+    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${exactSize}x${exactSize} (anchored to ${position})`);
   }
 
   private setupIPCHandlers(): void {
@@ -331,10 +340,14 @@ export class WindowManager extends EventEmitter {
       this.broadcastToRenderer('recording-controls:webcam-size-change', size);
       // Update the preview window size immediately
       this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
-      // Send size update to preview window
+      // Send size update to preview window AFTER repositioning
       const previewWindow = this.windows.get('webcam-preview');
       if (previewWindow && !previewWindow.isDestroyed()) {
-        previewWindow.webContents.send('webcam-size-update', size);
+        // Use shorter delay for smoother transitions
+        setTimeout(() => {
+          previewWindow.webContents.send('webcam-size-update', size);
+          console.log(`📏 Sent size update: ${size} to preview window`);
+        }, 16); // ~1 frame at 60fps for smoother transition
       }
     });
 

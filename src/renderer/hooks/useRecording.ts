@@ -21,6 +21,7 @@ export const useRecording = () => {
     webcamEnabled,
     webcamPosition,
     webcamSize,
+    webcamStyle,
     screenStream,
     webcamStream,
     setRecordingState,
@@ -85,7 +86,8 @@ export const useRecording = () => {
         {
           quality: effectiveQuality,
           webcamPosition,
-          webcamSize
+          webcamSize,
+          webcamStyle
         }
       );
       
@@ -197,15 +199,26 @@ export const useRecording = () => {
   }, []);
   
   const updateCompositionSettings = useCallback(() => {
-    // Separate recording strategy doesn't need real-time composition settings updates
-    // Settings are applied during offline composition after recording stops
-    console.log('📝 Composition settings updated (will apply during offline composition):', {
-      quality: currentQuality,
-      webcamPosition,
-      webcamSize,
-      webcamEnabled
-    });
-  }, [isRecording, webcamEnabled, currentQuality, webcamPosition, webcamSize]);
+    // For real-time composed recording, update settings immediately
+    if (isRecording && composedRecordingService.isCurrentlyRecording()) {
+      console.log('📝 Updating real-time composition settings:', {
+        webcamPosition,
+        webcamSize,
+        webcamStyle: webcamStyle.shape
+      });
+      
+      // Update webcam style in real-time during recording
+      composedRecordingService.updateWebcamStyle(webcamStyle);
+    }
+  }, [isRecording, webcamPosition, webcamSize, webcamStyle, composedRecordingService]);
+
+  // Real-time webcam style update function
+  const updateWebcamStyleDuringRecording = useCallback((newStyle) => {
+    if (isRecording && composedRecordingService.isCurrentlyRecording()) {
+      composedRecordingService.updateWebcamStyle(newStyle);
+      console.log('🎨 Webcam style updated during recording:', newStyle.shape);
+    }
+  }, [isRecording, composedRecordingService]);
   
   return {
     // State
@@ -222,6 +235,7 @@ export const useRecording = () => {
     checkPermissions,
     clearError,
     updateCompositionSettings,
+    updateWebcamStyleDuringRecording,
     
     // Utils
     formatFileSize: fileService.formatFileSize,

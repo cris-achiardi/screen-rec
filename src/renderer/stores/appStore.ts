@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { VideoQuality, RecordingConfig, HardwareInfo } from '../types';
+import { WebcamStyle, DEFAULT_WEBCAM_STYLE } from '../services/WebcamStyleService';
 
 interface AppState {
   // Recording state
@@ -15,6 +16,7 @@ interface AppState {
   webcamEnabled: boolean;
   webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
   webcamSize: 'small' | 'medium' | 'large';
+  webcamStyle: WebcamStyle;
   
   // Audio settings
   microphoneEnabled: boolean;
@@ -35,6 +37,7 @@ interface AppState {
   setWebcamEnabled: (enabled: boolean) => void;
   setWebcamPosition: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
   setWebcamSize: (size: 'small' | 'medium' | 'large') => void;
+  setWebcamStyle: (style: WebcamStyle) => void;
   
   // Audio actions
   setMicrophoneEnabled: (enabled: boolean) => void;
@@ -64,6 +67,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   webcamEnabled: false,
   webcamPosition: 'top-right',
   webcamSize: 'medium',
+  webcamStyle: DEFAULT_WEBCAM_STYLE,
   
   // Audio initial state
   microphoneEnabled: true, // Enable microphone by default
@@ -106,6 +110,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   
   setWebcamSize: (webcamSize: 'small' | 'medium' | 'large') => set({ webcamSize }),
+  
+  setWebcamStyle: (webcamStyle: WebcamStyle) => set({ webcamStyle }),
   
   // Audio actions
   setMicrophoneEnabled: (microphoneEnabled: boolean) => set({ microphoneEnabled }),

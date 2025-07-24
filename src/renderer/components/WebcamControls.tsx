@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { CaptureService } from '../services/CaptureService';
-import { Video, VideoOff, Move, RotateCcw } from 'lucide-react';
+import { WEBCAM_STYLE_PRESETS } from '../services/WebcamStyleService';
+import { Video, VideoOff, Move, RotateCcw, Square, Circle } from 'lucide-react';
 
 interface WebcamControlsProps {
   className?: string;
@@ -12,11 +13,13 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     webcamEnabled,
     webcamPosition,
     webcamSize,
+    webcamStyle,
     webcamStream,
     isRecording,
     setWebcamEnabled,
     setWebcamPosition,
     setWebcamSize,
+    setWebcamStyle,
     setWebcamStream
   } = useAppStore();
 
@@ -96,6 +99,22 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     return webcamSize.charAt(0).toUpperCase() + webcamSize.slice(1);
   };
 
+  const cycleStyle = () => {
+    const styles = Object.keys(WEBCAM_STYLE_PRESETS) as Array<keyof typeof WEBCAM_STYLE_PRESETS>;
+    const currentIndex = styles.findIndex(style => style === webcamStyle.shape);
+    const nextIndex = (currentIndex + 1) % styles.length;
+    const nextStyleKey = styles[nextIndex];
+    setWebcamStyle(WEBCAM_STYLE_PRESETS[nextStyleKey]);
+  };
+
+  const getStyleDisplay = () => {
+    return webcamStyle.shape === 'rounded-square' ? 'Square' : 'Circle';
+  };
+
+  const getStyleIcon = () => {
+    return webcamStyle.shape === 'rounded-square' ? Square : Circle;
+  };
+
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Webcam Toggle */}
@@ -131,14 +150,14 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         
         {webcamEnabled && (
           <span className="text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
-            {getPositionDisplay()} • {getSizeDisplay()}
+            {getPositionDisplay()} • {getSizeDisplay()} • {getStyleDisplay()}
           </span>
         )}
       </div>
 
-      {/* Webcam Position & Size Controls - Only show when webcam is enabled and not recording */}
+      {/* Webcam Position, Size & Style Controls - Only show when webcam is enabled and not recording */}
       {webcamEnabled && !isRecording && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-2">
           {/* Position Control */}
           <button
             onClick={cyclePosition}
@@ -155,6 +174,15 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
           >
             <RotateCcw size={14} />
             <span>{getSizeDisplay()}</span>
+          </button>
+
+          {/* Style Control */}
+          <button
+            onClick={cycleStyle}
+            className="flex items-center justify-center space-x-2 px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-sm"
+          >
+            {React.createElement(getStyleIcon(), { size: 14 })}
+            <span>{getStyleDisplay()}</span>
           </button>
         </div>
       )}

@@ -20,6 +20,24 @@ const electronAPI = {
   
   // System info
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
+  
+  // WindowManager APIs
+  createRecordingOverlay: () => ipcRenderer.invoke('window-manager:create-recording-overlay'),
+  createWebcamPreview: () => ipcRenderer.invoke('window-manager:create-webcam-preview'),
+  updateRecordingStatus: (status: any) => ipcRenderer.send('window-manager:update-recording-status', status),
+  updateAudioLevels: (levels: any) => ipcRenderer.send('window-manager:update-audio-levels', levels),
+  updateWebcamPosition: (position: any) => ipcRenderer.send('window-manager:update-webcam-position', position),
+  closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
+  
+  // IPC event listeners
+  onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
+  onRecordingControlsPause: (callback: () => void) => ipcRenderer.on('recording-controls:pause', callback),
+  onRecordingControlsAudioToggle: (callback: (event: any, audioType: 'mic' | 'system') => void) => 
+    ipcRenderer.on('recording-controls:audio-toggle', callback),
+  onRecordingControlsWebcamPositionChange: (callback: (event: any, position: any) => void) => 
+    ipcRenderer.on('recording-controls:webcam-position-change', callback),
+  onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => 
+    ipcRenderer.on('recording-controls:webcam-size-change', callback),
 };
 
 // Expose APIs to renderer process - handle both context isolation modes
@@ -51,6 +69,21 @@ declare global {
         arch: string;
         version: string;
       }>;
+      
+      // WindowManager APIs
+      createRecordingOverlay: () => Promise<void>;
+      createWebcamPreview: () => Promise<void>;
+      updateRecordingStatus: (status: any) => void;
+      updateAudioLevels: (levels: any) => void;
+      updateWebcamPosition: (position: any) => void;
+      closeAllOverlays: () => void;
+      
+      // IPC event listeners
+      onRecordingControlsStop: (callback: () => void) => void;
+      onRecordingControlsPause: (callback: () => void) => void;
+      onRecordingControlsAudioToggle: (callback: (event: any, audioType: 'mic' | 'system') => void) => void;
+      onRecordingControlsWebcamPositionChange: (callback: (event: any, position: any) => void) => void;
+      onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => void;
     };
   }
 }

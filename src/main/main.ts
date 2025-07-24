@@ -8,6 +8,9 @@ import { WindowManager } from './services/WindowManager';
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
+// Global WindowManager instance
+let windowManager: WindowManager | null = null;
+
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
@@ -72,7 +75,7 @@ app.on('ready', async () => {
   setupIPC();
   
   // Initialize WindowManager for UI overlays
-  const windowManager = new WindowManager();
+  windowManager = new WindowManager();
   console.log('✅ WindowManager initialized in main process');
 });
 

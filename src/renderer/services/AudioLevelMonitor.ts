@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { AudioLevels } from '../types/RecordingUI';
+import { AudioLevels } from '../../types/RecordingUI';
 
 export class AudioLevelMonitor extends EventEmitter {
   private analyserMic: AnalyserNode | null = null;

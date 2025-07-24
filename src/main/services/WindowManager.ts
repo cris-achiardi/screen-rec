@@ -239,9 +239,9 @@ export class WindowManager extends EventEmitter {
       this.handleWindowClosed(window);
     });
 
-    // Handle crashes
-    window.webContents.on('crashed', (_event: Electron.Event) => {
-      console.error(`💥 ${type} window crashed`);
+    // Handle crashes - use 'render-process-gone' instead of deprecated 'crashed'
+    window.webContents.on('render-process-gone', (_event, details) => {
+      console.error(`💥 ${type} window render process gone:`, details.reason);
       this.handleWindowCrash(window, type);
     });
 

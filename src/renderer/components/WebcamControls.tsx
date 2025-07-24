@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { CaptureService } from '../services/CaptureService';
 import { WEBCAM_STYLE_PRESETS } from '../services/WebcamStyleService';
+import { WindowManagerBridge } from '../services/WindowManagerBridge';
 import { Video, VideoOff, Move, RotateCcw, Square, Circle } from 'lucide-react';
 
 interface WebcamControlsProps {
@@ -26,6 +27,7 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
   const [isToggling, setIsToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const captureService = CaptureService.getInstance();
+  const windowManagerBridge = WindowManagerBridge.getInstance();
 
   const handleWebcamToggle = async (enabled: boolean) => {
     if (isRecording) return; // Don't allow toggle during recording
@@ -53,6 +55,16 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         const stream = await captureService.startWebcamCapture();
         setWebcamStream(stream);
         setWebcamEnabled(true);
+        
+        // Create floating webcam preview window
+        try {
+          await windowManagerBridge.createWebcamPreview();
+          console.log('✅ Floating webcam preview created');
+        } catch (previewError) {
+          console.warn('⚠️ Could not create webcam preview:', previewError);
+          // Continue anyway - this is not critical
+        }
+        
         console.log('✅ Webcam permissions granted and stream started');
       } else {
         console.log('🎥 Disabling webcam...');
@@ -62,6 +74,16 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         }
         setWebcamStream(null);
         setWebcamEnabled(false);
+        
+        // Close floating webcam preview window
+        try {
+          windowManagerBridge.closeAllOverlays();
+          console.log('✅ Floating webcam preview closed');
+        } catch (closeError) {
+          console.warn('⚠️ Could not close webcam preview:', closeError);
+          // Continue anyway - this is not critical
+        }
+        
         console.log('✅ Webcam disabled and stream stopped');
       }
     } catch (error) {

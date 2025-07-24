@@ -21,12 +21,8 @@
       position: relative;
       width: 300px;
       height: 225px;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-      border: 2px solid rgba(255, 255, 255, 0.15);
-      background: #1a1a1a;
-      animation: scaleInFade 0.5s ease-out;
+      background: transparent;
+      /* Remove container styling - let the video handle all visual aspects */
     }
 
     @keyframes scaleInFade {
@@ -45,24 +41,33 @@
       height: 100%;
       object-fit: cover;
       background: #1a1a1a;
-      transition: border-radius 0.3s ease;
+      transition: all 0.3s ease;
+      /* Mirror horizontally like the canvas composition did */
+      transform: scaleX(-1);
     }
 
-    /* Shape styles */
+    /* Shape styles matching WebcamStyleService exactly */
     .preview-container.shape-rounded-square #webcam-video {
-      border-radius: 16px; /* 15% of default 300px width for professional look */
+      /* 15% corner radius of container size for professional look */
+      border-radius: 45px; /* 15% of 300px */
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
     }
 
     .preview-container.shape-circle #webcam-video {
       border-radius: 50%;
-      /* Ensure 1:1 aspect ratio for perfect circle */
-      aspect-ratio: 1;
+      /* Ensure perfect circle - use smaller dimension */
+      width: 225px;  /* Use height as width for perfect circle */
+      height: 225px;
+      object-fit: cover;
       object-position: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8);
+      margin: 0 auto; /* Center the circle */
     }
 
     .preview-container.shape-circle {
       /* Force container to be square for circle shape */
-      aspect-ratio: 1;
+      width: 225px;
+      height: 225px;
     }
 
     .preview-overlay {
@@ -82,28 +87,7 @@
       pointer-events: none;
     }
 
-    .recording-indicator {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 10px;
-      height: 10px;
-      background: #ff4444;
-      border-radius: 50%;
-      box-shadow: 0 0 0 2px rgba(255, 68, 68, 0.3);
-      animation: recording-pulse 1.5s ease-in-out infinite;
-    }
-
-    @keyframes recording-pulse {
-      0%, 100% { 
-        opacity: 1; 
-        transform: scale(1);
-      }
-      50% { 
-        opacity: 0.6; 
-        transform: scale(1.1);
-      }
-    }
+    /* Recording indicator removed - not needed for floating webcam */
 
     .position-controls {
       position: absolute;
@@ -204,7 +188,7 @@
     </div>
     
     <div class="preview-overlay"></div>
-    <div class="recording-indicator" id="recording-indicator" style="display: none;"></div>
+    <!-- Recording indicator removed - not needed for floating webcam -->
   </div>
 
   <script>
@@ -212,7 +196,6 @@
 
     let previewState = {
       position: 'top-right',
-      isRecording: false,
       shape: 'rounded-square'
     };
 
@@ -234,12 +217,8 @@
     }
 
     function setupIPCListeners() {
-      // Recording status updates
-      ipcRenderer.on('recording-status-update', (event, status) => {
-        console.log('📊 Recording status update:', status);
-        previewState.isRecording = status.isRecording;
-        updateRecordingIndicator();
-      });
+      // Recording status updates (not needed for floating webcam)
+      // Removed recording status tracking
 
       // Size updates from controls
       ipcRenderer.on('webcam-size-update', (event, size) => {
@@ -287,10 +266,7 @@
       });
     }
 
-    function updateRecordingIndicator() {
-      const indicator = document.getElementById('recording-indicator');
-      indicator.style.display = previewState.isRecording ? 'block' : 'none';
-    }
+    // Recording indicator function removed - not needed for floating webcam
 
     function updateShapeStyle() {
       const container = document.querySelector('.preview-container');
@@ -306,7 +282,6 @@
 
     function updateUI() {
       updatePositionButtons();
-      updateRecordingIndicator();
       updateShapeStyle();
     }
 

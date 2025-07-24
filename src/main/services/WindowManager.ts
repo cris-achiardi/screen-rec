@@ -223,11 +223,13 @@ export class WindowManager extends EventEmitter {
   private setupIPCHandlers(): void {
     // IPC handlers for renderer process communication
     ipcMain.handle('window-manager:create-recording-overlay', async () => {
-      return this.createRecordingOverlay();
+      await this.createRecordingOverlay();
+      return { success: true }; // Return serializable object instead of BrowserWindow
     });
 
     ipcMain.handle('window-manager:create-webcam-preview', async () => {
-      return this.createWebcamPreview();
+      await this.createWebcamPreview();
+      return { success: true }; // Return serializable object instead of BrowserWindow
     });
 
     ipcMain.on('window-manager:update-recording-status', (event, status: RecordingStatus) => {

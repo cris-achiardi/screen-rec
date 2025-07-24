@@ -8,6 +8,7 @@ import { FileService } from '../services/FileService';
 // import { SeparateRecordingService } from '../services/SeparateRecordingService';
 // import { OfflineCompositionService } from '../services/OfflineCompositionService';
 import { ComposedRecordingService } from '../services/ComposedRecordingService';
+import { WebcamStyle } from '../services/WebcamStyleService';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -224,7 +225,7 @@ export const useRecording = () => {
   }, [isRecording, isPaused, isInitializing, error, composedRecordingService]);
 
   // Real-time webcam style update function
-  const updateWebcamStyleDuringRecording = useCallback((newStyle) => {
+  const updateWebcamStyleDuringRecording = useCallback((newStyle: WebcamStyle) => {
     if (isRecording && composedRecordingService.isCurrentlyRecording()) {
       composedRecordingService.updateWebcamStyle(newStyle);
       console.log('🎨 Webcam style updated during recording:', newStyle.shape);

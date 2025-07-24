@@ -24,8 +24,7 @@ export class WindowManager extends EventEmitter {
         movable: true,
         webPreferences: {
           nodeIntegration: true,
-          contextIsolation: false,
-          enableRemoteModule: true
+          contextIsolation: false
         }
       });
 
@@ -241,7 +240,7 @@ export class WindowManager extends EventEmitter {
     });
 
     // Handle crashes
-    window.webContents.on('crashed', () => {
+    window.webContents.on('crashed', (_event: Electron.Event) => {
       console.error(`💥 ${type} window crashed`);
       this.handleWindowCrash(window, type);
     });

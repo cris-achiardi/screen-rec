@@ -5,6 +5,10 @@ import { WindowConfig, RecordingArea, RecordingStatus, AudioLevels, WebcamPositi
 export class WindowManager extends EventEmitter {
   private windows: Map<string, BrowserWindow> = new Map();
   private recordingArea: RecordingArea | null = null;
+  
+  // Track current webcam settings for preview positioning
+  private currentWebcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' = 'top-right';
+  private currentWebcamSize: 'small' | 'medium' | 'large' = 'medium';
 
   constructor() {
     super();
@@ -31,15 +35,22 @@ export class WindowManager extends EventEmitter {
       // Set window to exclude from screen capture on macOS
       if (process.platform === 'darwin') {
         overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-        // Additional macOS settings to exclude from screen capture
+        
+        // Try multiple approaches to exclude from screen capture
         try {
-          // This is a workaround - set the window level high to avoid capture
+          // Method 1: Content protection (prevents screenshots of window content)
+          overlayWindow.setContentProtection(true);
+          
+          // Method 2: Try to set as overlay window type
           const win = overlayWindow as any;
           if (win.setWindowLevel) {
-            win.setWindowLevel(25); // Above normal windows but below dock
+            // Use floating window level (above most windows)
+            win.setWindowLevel(8); // kCGFloatingWindowLevel
           }
+          
+          console.log('✅ Overlay window configured for screen capture exclusion');
         } catch (error) {
-          console.warn('⚠️ Could not set window level:', error);
+          console.warn('⚠️ Could not fully configure screen capture exclusion:', error);
         }
       }
 
@@ -82,18 +93,21 @@ export class WindowManager extends EventEmitter {
         }
       });
 
-      // Set window to exclude from screen capture on macOS
+      // Set window to show webcam position preview (should be visible but not interfere)
       if (process.platform === 'darwin') {
         previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-        // Additional macOS settings to exclude from screen capture
+        
         try {
-          // This is a workaround - set the window level high to avoid capture
+          // Make this window visible but at a level that shows webcam position
           const win = previewWindow as any;
           if (win.setWindowLevel) {
-            win.setWindowLevel(25); // Above normal windows but below dock
+            // Set at normal overlay level so it's visible during recording
+            win.setWindowLevel(3); // kCGNormalWindowLevel + 1
           }
+          
+          console.log('✅ Webcam position preview window configured');
         } catch (error) {
-          console.warn('⚠️ Could not set window level:', error);
+          console.warn('⚠️ Could not configure webcam preview window:', error);
         }
       }
 
@@ -139,7 +153,7 @@ export class WindowManager extends EventEmitter {
         break;
         
       case 'webcam-preview':
-        // Top right corner by default
+        // Position where webcam will appear in final video (default: top-right)
         x = screenWidth - 300 - margin;
         y = margin;
         break;
@@ -147,6 +161,55 @@ export class WindowManager extends EventEmitter {
 
     window.setPosition(x, y);
     console.log(`📍 Positioned ${type} at (${x}, ${y})`);
+  }
+
+  // New method to position webcam preview based on current webcam settings
+  repositionWebcamPreview(position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left', size: 'small' | 'medium' | 'large'): void {
+    const previewWindow = this.windows.get('webcam-preview');
+    if (!previewWindow) return;
+
+    const displays = screen.getAllDisplays();
+    const primaryDisplay = displays[0];
+    const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+    
+    const margin = 20;
+    
+    // Calculate size based on recording settings
+    const sizeFactors = {
+      small: 0.16,   // 16% of screen width
+      medium: 0.20,  // 20% of screen width  
+      large: 0.24    // 24% of screen width
+    };
+    
+    const webcamWidth = screenWidth * sizeFactors[size];
+    const webcamHeight = webcamWidth * (9/16); // Assume 16:9 aspect ratio
+    
+    let x: number, y: number;
+    
+    switch (position) {
+      case 'top-right':
+        x = screenWidth - webcamWidth - margin;
+        y = margin;
+        break;
+      case 'top-left':
+        x = margin;
+        y = margin;
+        break;
+      case 'bottom-right':
+        x = screenWidth - webcamWidth - margin;
+        y = screenHeight - webcamHeight - margin;
+        break;
+      case 'bottom-left':
+        x = margin;
+        y = screenHeight - webcamHeight - margin;
+        break;
+    }
+
+    // Resize and reposition the preview window to match exact webcam overlay size
+    previewWindow.setSize(Math.round(webcamWidth), Math.round(webcamHeight));
+    previewWindow.setPosition(Math.round(x), Math.round(y));
+    
+    console.log(`📹 Repositioned webcam preview to ${position} (${size}): ${Math.round(x)}, ${Math.round(y)} - ${Math.round(webcamWidth)}x${Math.round(webcamHeight)}`);
   }
 
   private setupIPCHandlers(): void {
@@ -195,16 +258,27 @@ export class WindowManager extends EventEmitter {
     });
 
     // Webcam controls from overlay windows
-    ipcMain.on('webcam:change-position', (event, position: WebcamPosition) => {
+    ipcMain.on('webcam:change-position', (_event, position: WebcamPosition) => {
       console.log(`📹 Webcam position change requested: ${position}`);
+      this.currentWebcamPosition = position;
       // Forward to renderer process
       this.broadcastToRenderer('recording-controls:webcam-position-change', position);
+      // Update the preview window position immediately
+      this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
     });
 
-    ipcMain.on('webcam:change-size', (event, size: 'small' | 'medium' | 'large') => {
+    ipcMain.on('webcam:change-size', (_event, size: 'small' | 'medium' | 'large') => {
       console.log(`📹 Webcam size change requested: ${size}`);
+      this.currentWebcamSize = size;
       // Forward to renderer process  
       this.broadcastToRenderer('recording-controls:webcam-size-change', size);
+      // Update the preview window size immediately
+      this.repositionWebcamPreview(this.currentWebcamPosition, this.currentWebcamSize);
+      // Send size update to preview window
+      const previewWindow = this.windows.get('webcam-preview');
+      if (previewWindow && !previewWindow.isDestroyed()) {
+        previewWindow.webContents.send('webcam-size-update', size);
+      }
     });
 
     // Preview position updates

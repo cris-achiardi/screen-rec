@@ -89,7 +89,10 @@ export class WindowManager extends EventEmitter {
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
       // Force exact 1:1 aspect ratio - 200x200px for perfect square (default small size)
-      const exactSize = 200;
+      // Add 16px (8px padding on each side) for drop shadow space
+      const contentSize = 200;
+      const shadowPadding = 16;
+      const exactSize = contentSize + shadowPadding;
       const previewWindow = new BrowserWindow({
         width: exactSize,
         height: exactSize, // Perfect 1:1 aspect ratio
@@ -101,7 +104,7 @@ export class WindowManager extends EventEmitter {
         movable: false,
         minimizable: false,
         maximizable: false,
-        hasShadow: false, // Eliminate OS shadow - use custom CSS shadow instead
+        hasShadow: false, // Disable OS shadow - using advanced CSS shadow system
         vibrancy: undefined, // Disable macOS vibrancy effects
         visualEffectState: 'inactive', // Disable visual effects
         webPreferences: {
@@ -236,13 +239,16 @@ export class WindowManager extends EventEmitter {
     const margin = 30;
     
     // Force exact 1:1 dimensions for perfect aspect ratio
-    const exactSizes = {
-      small: 200,   // 200x200px
-      medium: 240,  // 240x240px  
-      large: 280    // 280x280px
+    // Add shadow padding to window size but keep content size consistent
+    const contentSizes = {
+      small: 200,   // 200x200px content
+      medium: 240,  // 240x240px content
+      large: 280    // 280x280px content
     };
+    const shadowPadding = 16; // 8px padding on each side for drop shadow
     
-    const exactSize = exactSizes[size];
+    const contentSize = contentSizes[size];
+    const exactSize = contentSize + shadowPadding; // Window size includes shadow padding
     
     // Always perfect 1:1 aspect ratio
     // Note: exactSize used for both width and height to maintain 1:1

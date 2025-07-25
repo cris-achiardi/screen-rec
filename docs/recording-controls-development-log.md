@@ -199,33 +199,6 @@ The recording controls operate as a completely separate overlay system from the 
 - Consistent color system throughout all controls
 - Smooth transitions and hover effects
 
-#### January 25, 2025 - Enable Controls Visibility During Recording (Temporary)
-- 🔧 **TESTING**: Made controls visible during recording for design iteration
-- 📝 **DOCUMENTED**: Saved original hiding code for restoration later
-
-**🔒 ORIGINAL UI HIDING CODE (TO RESTORE LATER):**
-```css
-/* In WebcamControls.tsx - Line 199 */
-{webcamEnabled && !isRecording && (
-  <div className="grid grid-cols-3 gap-2">
-    /* Position, Size, Style Controls */
-  </div>
-)}
-
-/* In recording-overlay.html - Window Manager */
-// Controls are rendered in separate overlay window, excluded from screen capture via:
-// setContentProtection(true) - prevents window from appearing in screen recordings
-// skipTaskbar: true - keeps window out of system UI
-// alwaysOnTop: true - maintains visibility during recording
-```
-
-**Current Status:** Controls temporarily visible during recording for design testing purposes
-
-**📋 TO RESTORE LATER:**
-- Uncomment the `!isRecording` condition on line 199
-- Uncomment the recording locked message on lines 252-256  
-- Remove the temporary comments
-
 **🎯 IMMEDIATE PRIORITIES (Updated):**
 1. **FIX CRITICAL**: Window sizing issue - controls positioned incorrectly (20% top, left-offset)
 2. **DEBUG**: Investigate actual vs expected window size with red background test

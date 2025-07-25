@@ -195,8 +195,8 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         )}
       </div>
 
-      {/* Webcam Position, Size & Style Controls - TEMPORARY: Show during recording for design testing */}
-      {webcamEnabled && (
+      {/* Webcam Position, Size & Style Controls - Only show when webcam is enabled and not recording */}
+      {webcamEnabled && !isRecording && (
         <div className="grid grid-cols-3 gap-2">
           {/* Position Control */}
           <button
@@ -248,12 +248,12 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         </p>
       )}
 
-      {/* Recording Disabled Message - TEMPORARY: Removed for design testing */}
-      {/* {webcamEnabled && isRecording && (
+      {/* Recording Disabled Message */}
+      {webcamEnabled && isRecording && (
         <p className="text-xs text-yellow-400 italic">
           Webcam settings locked during recording
         </p>
-      )} */}
+      )}
     </div>
   );
 };

@@ -5,10 +5,10 @@
   <title>Webcam Preview</title>
   <style>
     :root {
-      --webcam-size: 216px; /* Default: 200px content + 16px shadow padding */
-      --border-radius-square: 58px; /* 58px for 200px content (29% ratio), scales to 70px for 240px medium */
+      --content-size: 200px; /* Default content size (small) */
+      --border-radius-square: 58px; /* 58px for 200px (29% ratio), scales to 70px for 240px medium */
       --border-radius-circle: 50%;
-      /* Using advanced CSS drop shadow system */
+      --margin: 20px; /* Margin from screen edges */
     }
 
     * {
@@ -22,28 +22,65 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       user-select: none;
       overflow: hidden;
-      /* Add padding for drop shadow */
-      width: var(--webcam-size);
-      height: var(--webcam-size);
-      padding: 8px;
+      /* Fullscreen body covers entire recording area */
+      width: 100vw;
+      height: 100vh;
       margin: 0;
-      box-sizing: border-box;
+      padding: 0;
+      position: relative;
     }
 
     .preview-container {
-      position: relative;
-      width: calc(100% - 16px); /* Account for shadow padding */
-      height: calc(100% - 16px);
+      position: absolute;
+      /* Dynamic content size - positioned absolutely within fullscreen window */
+      width: var(--content-size);
+      height: var(--content-size);
       /* Perfect 1:1 aspect ratio enforcement */
       aspect-ratio: 1 / 1;
-      /* Advanced drop shadow system */
-      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.3)) 
-              drop-shadow(0 4px 8px rgba(0, 0, 0, 0.15))
-              drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+      /* Beautiful drop shadow with generous space */
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 
+                  0 6px 16px rgba(0, 0, 0, 0.2),
+                  0 2px 6px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(20px);
+      /* Ensure transparent background for proper shape masking */
+      background: transparent;
       /* Clean container - no borders or outlines */
       border: none;
       outline: none;
-      /* No transitions for instant resize to avoid top-left window resize artifacts */
+      /* Force the container to match the video shape */
+      overflow: hidden;
+      /* Smooth transitions for size changes and corner positioning */
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  right 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Corner-anchored positioning - container positioned absolutely within fullscreen window */
+    .preview-container.position-top-left {
+      top: var(--margin);
+      left: var(--margin);
+      transform-origin: top left;
+    }
+
+    .preview-container.position-top-right {
+      top: var(--margin);
+      right: var(--margin);
+      transform-origin: top right;
+    }
+
+    .preview-container.position-bottom-left {
+      bottom: var(--margin);
+      left: var(--margin);
+      transform-origin: bottom left;
+    }
+
+    .preview-container.position-bottom-right {
+      bottom: var(--margin);
+      right: var(--margin);
+      transform-origin: bottom right;
     }
 
     #webcam-video {
@@ -69,17 +106,29 @@
       /* Remove any default video controls styling */
       -webkit-appearance: none;
       appearance: none;
-      /* No transitions for instant resize - prevents OS window resize artifacts */
+      /* Smooth transitions for size changes */
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                  height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    /* Shape switching with CSS custom properties */
+    /* Shape switching with CSS custom properties - apply to BOTH container and video */
+    .preview-container.shape-rounded-square {
+      border-radius: var(--border-radius-square);
+    }
+    
     .preview-container.shape-rounded-square #webcam-video {
       border-radius: var(--border-radius-square);
+    }
+
+    .preview-container.shape-circle {
+      border-radius: var(--border-radius-circle);
     }
 
     .preview-container.shape-circle #webcam-video {
       border-radius: var(--border-radius-circle);
     }
+
+    /* Video inherits transform-origin from container for natural corner resizing */
 
     /* Remove border overlay - it was causing conflicts with OS styling */
 
@@ -89,17 +138,15 @@
       left: 0;
       right: 0;
       bottom: 0;
-      /* Subtle inner highlight for depth */
+      /* Subtle border like recording controls */
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      /* Minimal highlight effect */
       background: linear-gradient(
         135deg,
-        rgba(255, 255, 255, 0.08) 0%,
-        transparent 30%,
-        transparent 70%,
-        rgba(255, 255, 255, 0.04) 100%
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.02) 100%
       );
-      /* Add subtle inner shadow for clean edges */
-      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.15),
-                  inset 0 0 0 0.5px rgba(255, 255, 255, 0.05);
       pointer-events: none;
       z-index: 1;
     }
@@ -256,6 +303,7 @@
       ipcRenderer.on('webcam-position-update', (event, position) => {
         console.log('📍 Webcam position update:', position);
         previewState.position = position;
+        updatePositionStyle(); // Update corner anchoring
       });
 
       // Shape updates
@@ -273,28 +321,28 @@
         large: 'Large'
       };
       
-      // Update CSS custom property for dynamic sizing (content size + shadow padding)
-      const sizeMap = {
-        small: '216px',  // 200px content + 16px shadow padding  
-        medium: '256px', // 240px content + 16px shadow padding
-        large: '296px'   // 280px content + 16px shadow padding
+      // Update content size within fixed window (window size never changes)
+      const contentSizeMap = {
+        small: '200px',  // 200x200px content
+        medium: '240px', // 240x240px content
+        large: '280px'   // 280x280px content
       };
       
-      // Calculate proportional border radius (29% of content size, not window size)
+      // Calculate proportional border radius (29% of content size)
       const borderRadiusMap = {
-        small: '58px',   // 29% of 200px content
-        medium: '70px',  // 29% of 240px content (target: ~70px)
-        large: '81px'    // 29% of 280px content
+        small: '58px',   // 29% of 200px
+        medium: '70px',  // 29% of 240px (target: ~70px)
+        large: '81px'    // 29% of 280px
       };
       
       // Update CSS custom properties in a single batch to prevent layout thrashing
       const root = document.documentElement;
-      const newSize = sizeMap[size] || '216px'; // Default includes shadow padding
+      const newContentSize = contentSizeMap[size] || '200px'; // Default content size
       const newRadius = borderRadiusMap[size] || '58px';
       
       // Use requestAnimationFrame for smooth updates
       requestAnimationFrame(() => {
-        root.style.setProperty('--webcam-size', newSize);
+        root.style.setProperty('--content-size', newContentSize);
         root.style.setProperty('--border-radius-square', newRadius);
       });
       
@@ -303,7 +351,7 @@
         indicatorSize.textContent = sizeText[size] || 'Medium';
       }
       
-      console.log(`📏 Updated webcam size to ${size} (${newSize}) with border radius ${newRadius})`);
+      console.log(`📏 Updated webcam size to ${size} (${newContentSize}) with border radius ${newRadius}`);
     }
 
     function updatePreviewPosition(position) {
@@ -333,9 +381,22 @@
       console.log(`🎨 Applied shape style: ${previewState.shape}`);
     }
 
+    function updatePositionStyle() {
+      const container = document.querySelector('.preview-container');
+      
+      // Remove existing position classes
+      container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
+      
+      // Add current position class for corner-anchored resizing
+      container.classList.add(`position-${previewState.position}`);
+      
+      console.log(`📍 Applied position style: ${previewState.position}`);
+    }
+
     function updateUI() {
       updatePositionButtons();
       updateShapeStyle();
+      updatePositionStyle();
       // Size will be updated via IPC from WindowManager
     }
 

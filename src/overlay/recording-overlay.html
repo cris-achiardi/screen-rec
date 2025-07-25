@@ -61,12 +61,13 @@
 
     .size-selector {
       display: flex;
-      gap: 4px;
+      gap: 12px;
       align-items: center;
+      padding: 4px;
     }
 
     .size-dot {
-      background: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.4);
       border: none;
       border-radius: 50%;
       cursor: pointer;
@@ -76,8 +77,8 @@
     }
 
     .size-dot:hover {
-      background: rgba(255, 255, 255, 0.5);
-      transform: scale(1.1);
+      background: rgba(255, 255, 255, 0.6);
+      transform: scale(1.05);
     }
 
     .size-dot:active {
@@ -85,60 +86,112 @@
     }
 
     .size-dot:focus {
-      outline: 2px solid #007AFF;
-      outline-offset: 2px;
+      outline: none;
     }
 
     .size-dot.active {
-      background: #007AFF;
-      box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.3);
+      background: rgba(255, 255, 255, 1.0);
     }
 
-    .size-dot.small { width: 8px; height: 8px; }
-    .size-dot.medium { width: 12px; height: 12px; }
-    .size-dot.large { width: 16px; height: 16px; }
+    .size-dot.small { width: 16px; height: 16px; }
+    .size-dot.medium { width: 20px; height: 20px; }
+    .size-dot.large { width: 24px; height: 24px; }
 
     .position-grid {
-      position: relative;
-      width: 32px;
-      height: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.05);
+      display: grid;
+      grid-template-columns: 24px 24px;
+      grid-template-rows: 24px 24px;
+      gap: 4px;
+      width: 52px;
+      height: 52px;
     }
 
     .position-dot {
-      position: absolute;
-      width: 4px;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.5);
+      width: 24px;
+      height: 24px;
+      background: transparent;
       border: none;
-      border-radius: 50%;
       cursor: pointer;
       transition: all 0.2s ease;
-      transform-origin: center;
-      will-change: transform, background-color;
+      position: relative;
+      display: flex;
     }
 
-    .position-dot:hover {
-      background: rgba(255, 255, 255, 0.8);
-      transform: scale(1.2);
+    .position-dot:hover .position-circle {
+      background: transparent;
     }
 
     .position-dot:focus {
-      outline: 2px solid #007AFF;
-      outline-offset: 2px;
+      outline: none;
     }
 
-    .position-dot.active {
-      background: #007AFF;
-      box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.5);
+    .position-dot.active .position-circle {
+      background: rgba(255, 255, 255, 1.0);
     }
 
-    .position-dot.top-left { top: 3px; left: 3px; }
-    .position-dot.top-right { top: 3px; right: 3px; }
-    .position-dot.bottom-left { bottom: 3px; left: 3px; }
-    .position-dot.bottom-right { bottom: 3px; right: 3px; }
+    .position-circle {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+
+    .position-dot.top-left { 
+      grid-area: 1 / 1;
+      border-top: 4px solid rgba(255, 255, 255, 0.4);
+      border-left: 4px solid rgba(255, 255, 255, 0.4);
+      border-top-left-radius: 8px;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+
+    .position-dot.top-left.active {
+      border-top-color: rgba(255, 255, 255, 1.0);
+      border-left-color: rgba(255, 255, 255, 1.0);
+    }
+
+    .position-dot.top-right { 
+      grid-area: 1 / 2;
+      border-top: 4px solid rgba(255, 255, 255, 0.4);
+      border-right: 4px solid rgba(255, 255, 255, 0.4);
+      border-top-right-radius: 8px;
+      align-items: flex-end;
+      justify-content: flex-start;
+    }
+
+    .position-dot.top-right.active {
+      border-top-color: rgba(255, 255, 255, 1.0);
+      border-right-color: rgba(255, 255, 255, 1.0);
+    }
+
+    .position-dot.bottom-left { 
+      grid-area: 2 / 1;
+      border-bottom: 4px solid rgba(255, 255, 255, 0.4);
+      border-left: 4px solid rgba(255, 255, 255, 0.4);
+      border-bottom-left-radius: 8px;
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+
+    .position-dot.bottom-left.active {
+      border-bottom-color: rgba(255, 255, 255, 1.0);
+      border-left-color: rgba(255, 255, 255, 1.0);
+    }
+
+    .position-dot.bottom-right { 
+      grid-area: 2 / 2;
+      border-bottom: 4px solid rgba(255, 255, 255, 0.4);
+      border-right: 4px solid rgba(255, 255, 255, 0.4);
+      border-bottom-right-radius: 8px;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    .position-dot.bottom-right.active {
+      border-bottom-color: rgba(255, 255, 255, 1.0);
+      border-right-color: rgba(255, 255, 255, 1.0);
+    }
 
     .recording-controls {
       display: flex;
@@ -178,8 +231,7 @@
     }
 
     .audio-btn:focus {
-      outline: 2px solid #007AFF;
-      outline-offset: 2px;
+      outline: none;
     }
 
     .audio-btn.muted {
@@ -237,8 +289,7 @@
     }
 
     .control-btn:focus {
-      outline: 2px solid #007AFF;
-      outline-offset: 2px;
+      outline: none;
     }
 
     .control-btn.stop {
@@ -285,10 +336,18 @@
 
       <!-- Position Grid -->
       <div class="position-grid">
-        <button class="position-dot top-left" data-position="top-left"></button>
-        <button class="position-dot top-right active" data-position="top-right"></button>
-        <button class="position-dot bottom-left" data-position="bottom-left"></button>
-        <button class="position-dot bottom-right" data-position="bottom-right"></button>
+        <button class="position-dot top-left" data-position="top-left">
+          <div class="position-circle"></div>
+        </button>
+        <button class="position-dot top-right active" data-position="top-right">
+          <div class="position-circle"></div>
+        </button>
+        <button class="position-dot bottom-left" data-position="bottom-left">
+          <div class="position-circle"></div>
+        </button>
+        <button class="position-dot bottom-right" data-position="bottom-right">
+          <div class="position-circle"></div>
+        </button>
       </div>
     </div>
 
@@ -384,8 +443,11 @@
       // Webcam position controls
       document.querySelectorAll('.position-dot').forEach(dot => {
         dot.addEventListener('click', (e) => {
-          const position = e.target.dataset.position;
-          updateWebcamPosition(position);
+          const position = e.target.closest('.position-dot').dataset.position;
+          // Only update if clicking on a different position
+          if (position !== recordingState.webcamPosition) {
+            updateWebcamPosition(position);
+          }
         });
       });
 

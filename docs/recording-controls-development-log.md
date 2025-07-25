@@ -199,6 +199,33 @@ The recording controls operate as a completely separate overlay system from the 
 - Consistent color system throughout all controls
 - Smooth transitions and hover effects
 
+#### January 25, 2025 - Enable Controls in Final Video Output
+- 🎥 **CHANGED**: Recording controls now visible in final video for design testing
+- 📝 **DOCUMENTED**: Original screen capture exclusion code for restoration
+
+**🔒 ORIGINAL SCREEN CAPTURE EXCLUSION CODE (TO RESTORE LATER):**
+```javascript
+// In WindowManager.ts - createRecordingOverlay() method around line 47
+// Replace this section:
+// REMOVED: setContentProtection(true) - now allows screen capture
+
+// With this original code:
+// Method 1: Content protection (prevents screenshots of window content)
+overlayWindow.setContentProtection(true);
+
+// Also update the console log from:
+console.log('✅ Overlay window configured to be visible in screen capture');
+// Back to:
+console.log('✅ Overlay window configured for screen capture exclusion');
+```
+
+**📋 TO RESTORE SCREEN CAPTURE EXCLUSION:**
+1. Add back `overlayWindow.setContentProtection(true);` after line 47
+2. Update console log message to mention "exclusion" instead of "visible"
+3. Update comment to mention "exclude from screen capture" instead of "include"
+
+**Current Status:** Recording controls overlay now appears in final video output for design validation
+
 **🎯 IMMEDIATE PRIORITIES (Updated):**
 1. **FIX CRITICAL**: Window sizing issue - controls positioned incorrectly (20% top, left-offset)
 2. **DEBUG**: Investigate actual vs expected window size with red background test

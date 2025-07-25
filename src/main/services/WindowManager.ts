@@ -38,25 +38,24 @@ export class WindowManager extends EventEmitter {
         }
       });
 
-      // Set window to exclude from screen capture on macOS
+      // Set window to be visible on all workspaces but INCLUDE in screen capture
       if (process.platform === 'darwin') {
         overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         
-        // Try multiple approaches to exclude from screen capture
+        // Configure window to be visible in screen recordings
         try {
-          // Method 1: Content protection (prevents screenshots of window content)
-          overlayWindow.setContentProtection(true);
+          // REMOVED: setContentProtection(true) - now allows screen capture
           
-          // Method 2: Try to set as overlay window type
+          // Set window level to stay above other windows but be capturable
           const win = overlayWindow as any;
           if (win.setWindowLevel) {
             // Use floating window level (above most windows)
             win.setWindowLevel(8); // kCGFloatingWindowLevel
           }
           
-          console.log('✅ Overlay window configured for screen capture exclusion');
+          console.log('✅ Overlay window configured to be visible in screen capture');
         } catch (error) {
-          console.warn('⚠️ Could not fully configure screen capture exclusion:', error);
+          console.warn('⚠️ Could not configure overlay window:', error);
         }
       }
 

@@ -93,23 +93,93 @@ The recording controls operate as a completely separate overlay system from the 
    - ❌ **Audio mute controls**: Mic and system audio mute buttons not functioning
    - ❌ **Pause/Stop buttons**: Breaking the recording instead of proper control
 
-**🎯 IMMEDIATE PRIORITIES (Revised):**
-1. **FIX CRITICAL**: Pause/Stop button functionality (breaks recording)
-2. **FIX CRITICAL**: Audio mute controls not working
-3. **UI ENHANCEMENT**: Increase position button sizes for usability
-4. **LAYOUT FIX**: Proper window sizing to contain all elements and shadows
-5. **CONSIDER**: Fullscreen approach similar to webcam window
+#### January 25, 2025 - Auto-Sizing Implementation & New Issues
+- ✅ **IMPLEMENTED**: Auto-sizing window (removed fixed 380x160px dimensions)
+- ✅ **FIXED**: Stop button now fully visible
+- ✅ **FIXED**: All controls properly contained within window bounds
+- ❌ **NEW ISSUE**: Auto-sizing breaks controls positioning - windows to bottom/right impossible to click
 
-**What Worked:**
-- Webcam size and position controls function correctly
-- Overall IPC communication architecture is solid
-- Screen capture exclusion working properly
+**🔧 AUTO-SIZING CHANGES MADE:**
+- WindowManager: Removed fixed width/height, added min/max constraints (300-800px width)
+- CSS: Changed to `width: fit-content` with proper constraints
+- Positioning: Moved to after DOM loads for accurate centering
 
-**What Didn't Work:**
-- Fixed window sizing approach - causes layout and shadow issues
-- Current button sizing for position controls - accessibility failure
-- Audio control implementation - not properly connected
-- Recording control implementation - breaking instead of controlling
+**What Worked This Round:**
+- Auto-sizing successfully contains all elements and shadows
+- Stop button visibility issue resolved
+- Window properly adjusts to content
+
+**What Didn't Work This Round:**
+- Auto-sizing breaks positioning logic - controls in bottom/right corners become unclickable
+- Need to investigate positioning calculation with dynamic window sizes
+
+#### January 25, 2025 - Positioning Fix Attempt & New Issues
+- ✅ **ATTEMPTED**: Enhanced positioning logic with bounds checking and timing delay
+- ❌ **NEW ISSUE**: Controls rendering at 20% top of screen and left-offset
+- 🔍 **INVESTIGATING**: Window size may be rendering bigger than needed
+- 🛠️ **DEBUG**: Added red background to visualize actual window bounds
+
+**🔧 POSITIONING FIX CHANGES MADE:**
+- Added Math.max/Math.min bounds checking for positioning
+- Added 100ms delay to ensure size determination after content render
+- Added debug logging for positioning calculations
+
+**Current Issue Analysis:**
+- Controls appear at wrong position (20% from top, left-offset) instead of bottom-center
+- **CONFIRMED**: Window size is 800x600px instead of content size (~400x160px)
+- Auto-sizing with min/max constraints defaulting to maxWidth/maxHeight instead of fitting content
+
+#### January 25, 2025 - Window Sizing Fix Implementation
+- 🔍 **IDENTIFIED**: Window is 800x600px when content should be ~400x160px
+- 🔧 **IMPLEMENTING**: Proper content-based sizing with JavaScript measurement
+- 📏 **APPROACH**: Use executeJavaScript to measure actual content dimensions, then resize window
+
+**🔧 NEW SIZING APPROACH:**
+- Start with small window (100x100px) and `show: false`
+- After DOM ready, measure actual content size with getBoundingClientRect()
+- Resize window to content size + padding for shadows
+- Position and show window only after proper sizing
+
+#### January 25, 2025 - Controls Disappeared Issue
+- ❌ **NEW ISSUE**: Controls completely disappeared after implementing content-based sizing
+- 🔍 **LIKELY CAUSES**: 
+  - JavaScript execution error in content measurement
+  - Window not showing due to `show: false` + error in show logic
+  - Content measurement returning invalid dimensions
+  - Positioning calculation placing window off-screen
+
+#### January 25, 2025 - Timing Fix Attempt Results
+- ✅ **FIXED**: Controls now appear (no longer disappeared)
+- ❌ **REVERTED ISSUE**: Back to 400x162px window cutting stop button in half
+- 🔍 **ROOT CAUSE**: Content measurement is not working - falling back to hardcoded 400x160px
+- 📊 **EVIDENCE**: Window size is 400x162px instead of measured content size
+
+**Issue Analysis:**
+- ready-to-show event firing but content measurement failing
+- Falling back to hardcoded size instead of measured content size
+- Need to investigate why `.recording-overlay` element measurement is not working
+
+#### January 25, 2025 - Window Size Optimization
+- ✅ **OPTIMIZED**: Set window to 624x80px to match Figma design specifications
+- ✅ **CENTERED**: Controls properly centered within window bounds
+- 📐 **DESIGN ALIGNMENT**: Window size now matches intended design dimensions
+
+**Window Size Evolution:**
+- Original: Fixed 380x160px (cutting off stop button)
+- Auto-size attempt: 800x600px (too large)
+- Content measurement fallback: 400x160px (still cutting stop button)
+- Increased fallback: 500x180px → 500x72px
+- **Final**: 624x80px (Figma design specifications)
+- **Actual measured**: 344x114px (content measurement working but inaccurate)
+- **Actual controls size**: 400x70px (visual inspection)
+- **Forced to Figma size**: 624x80px (temporarily bypassing measurement)
+
+**🎯 IMMEDIATE PRIORITIES (Updated):**
+1. **FIX CRITICAL**: Window sizing issue - controls positioned incorrectly (20% top, left-offset)
+2. **DEBUG**: Investigate actual vs expected window size with red background test
+3. **FIX CRITICAL**: Pause/Stop button functionality (breaks recording)
+4. **FIX CRITICAL**: Audio mute controls not working
+5. **UI ENHANCEMENT**: Increase position button sizes for usability
 
 ---
 

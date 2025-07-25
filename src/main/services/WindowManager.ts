@@ -22,14 +22,16 @@ export class WindowManager extends EventEmitter {
   async createRecordingOverlay(): Promise<BrowserWindow> {
     try {
       const overlayWindow = new BrowserWindow({
-        width: 380,
-        height: 160,
+        // Set initial small size, will resize to content after load
+        width: 100,
+        height: 100,
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
         frame: false,
         resizable: false,
         movable: true,
+        show: false, // Don't show until positioned correctly
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false
@@ -58,9 +60,6 @@ export class WindowManager extends EventEmitter {
         }
       }
 
-      // Intelligent positioning based on recording area
-      this.positionOverlay(overlayWindow, 'recording-controls');
-      
       // Create overlay directory if it doesn't exist
       await this.ensureOverlayDirectory();
       
@@ -72,8 +71,73 @@ export class WindowManager extends EventEmitter {
       // Handle window events
       this.setupWindowEventHandlers(overlayWindow, 'recording-overlay');
       
-      // Send initial webcam settings to recording overlay when ready
+      // Use ready-to-show event instead of dom-ready for more reliable timing
+      overlayWindow.once('ready-to-show', async () => {
+        console.log('🎛️ Overlay window ready-to-show event fired');
+        
+        // Small delay to ensure content is fully rendered
+        setTimeout(async () => {
+          try {
+            console.log('🔍 Starting content size measurement...');
+            
+            // Get content dimensions by evaluating in renderer
+            const contentSize = await overlayWindow.webContents.executeJavaScript(`
+              (() => {
+                console.log('🔍 Measuring content size...');
+                const overlay = document.querySelector('.recording-overlay');
+                console.log('📦 Overlay element:', overlay);
+                if (overlay) {
+                  const rect = overlay.getBoundingClientRect();
+                  console.log('📏 Overlay rect:', rect);
+                  console.log('📏 Overlay actual width/height:', rect.width, rect.height);
+                  
+                  // For now, force the target Figma design size instead of measuring
+                  // TODO: Fix measurement discrepancy later
+                  const size = {
+                    width: 624,
+                    height: 80
+                  };
+                  console.log('📐 Using Figma design size:', size);
+                  return size;
+                }
+                console.log('⚠️ Using fallback size');
+                return { width: 624, height: 80 }; // Figma design size
+              })()
+            `);
+            
+            console.log(`📏 Content size determined: ${contentSize.width}x${contentSize.height}`);
+            
+            // Validate content size
+            if (contentSize.width > 0 && contentSize.height > 0) {
+              // Resize window to content size
+              overlayWindow.setSize(contentSize.width, contentSize.height);
+              console.log(`📐 Window resized to: ${contentSize.width}x${contentSize.height}`);
+            } else {
+              console.warn('⚠️ Invalid content size, using fallback');
+              overlayWindow.setSize(624, 80);
+            }
+            
+            // Position window
+            this.positionOverlay(overlayWindow, 'recording-controls');
+            
+            // Now show the window
+            overlayWindow.show();
+            console.log('✅ Recording overlay positioned and shown');
+            
+          } catch (error) {
+            console.error('❌ Error sizing/positioning overlay:', error);
+            // Fallback: use default size and show anyway
+            overlayWindow.setSize(624, 80);
+            this.positionOverlay(overlayWindow, 'recording-controls');
+            overlayWindow.show();
+            console.log('✅ Recording overlay shown with fallback sizing');
+          }
+        }, 200); // Increased delay
+      });
+      
+      // Also send initial settings on dom-ready
       overlayWindow.webContents.once('dom-ready', () => {
+        console.log('🎛️ Overlay DOM ready, sending initial settings');
         overlayWindow.webContents.send('initial-webcam-settings', {
           position: this.currentWebcamPosition,
           size: this.currentWebcamSize,
@@ -204,9 +268,14 @@ export class WindowManager extends EventEmitter {
 
     switch (type) {
       case 'recording-controls':
-        // Bottom center of screen
-        x = (screenWidth - 380) / 2;
-        y = screenHeight - 160 - margin;
+        // Bottom center of screen - get actual window size after content loads
+        const [windowWidth, windowHeight] = window.getSize();
+        
+        // Ensure window stays within screen bounds
+        x = Math.max(margin, Math.min((screenWidth - windowWidth) / 2, screenWidth - windowWidth - margin));
+        y = Math.max(margin, Math.min(screenHeight - windowHeight - margin, screenHeight - windowHeight - margin));
+        
+        console.log(`📍 Positioning overlay: screen(${screenWidth}x${screenHeight}) window(${windowWidth}x${windowHeight}) at (${x}, ${y})`);
         break;
         
       case 'webcam-preview':
@@ -242,6 +311,7 @@ export class WindowManager extends EventEmitter {
   private setupIPCHandlers(): void {
     // IPC handlers for renderer process communication
     ipcMain.handle('window-manager:create-recording-overlay', async (_, webcamSettings) => {
+      console.log('🎛️ Received create-recording-overlay IPC call with settings:', webcamSettings);
       // Update current webcam settings if provided
       if (webcamSettings) {
         this.currentWebcamPosition = webcamSettings.position || this.currentWebcamPosition;
@@ -249,7 +319,9 @@ export class WindowManager extends EventEmitter {
         this.currentWebcamShape = webcamSettings.shape || this.currentWebcamShape;
         console.log('🎛️ Updated webcam settings from renderer:', webcamSettings);
       }
+      console.log('🎛️ About to call createRecordingOverlay()');
       await this.createRecordingOverlay();
+      console.log('✅ createRecordingOverlay() completed successfully');
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
 

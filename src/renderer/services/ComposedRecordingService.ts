@@ -670,6 +670,20 @@ export class ComposedRecordingService {
       console.log('🎨 Applied webcam style from config:', config.webcamStyle.shape);
     }
 
+    // Set recording area for webcam positioning (default to full screen if no specific area provided)
+    // This ensures webcam positioning is relative to the recording area, not the entire screen
+    if (this.windowManagerBridge) {
+      const displays = window.screen;
+      const recordingArea = {
+        x: 0,
+        y: 0,
+        width: displays.width,
+        height: displays.height
+      };
+      this.windowManagerBridge.setRecordingArea(recordingArea);
+      console.log('📏 Set recording area for webcam positioning:', recordingArea);
+    }
+
     // Create canvas for composition
     this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d')!;

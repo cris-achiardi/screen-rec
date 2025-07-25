@@ -206,13 +206,34 @@ export class WindowManager extends EventEmitter {
       return;
     }
 
-    const displays = screen.getAllDisplays();
-    const primaryDisplay = displays[0];
-    const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+    // Use recording area if available, otherwise fall back to screen area
+    let areaWidth: number, areaHeight: number, areaX: number, areaY: number;
     
-    console.log(`📐 Screen dimensions: ${screenWidth}x${screenHeight}`);
+    if (this.recordingArea) {
+      // Position relative to recording area (for window recording or future recording areas)
+      areaWidth = this.recordingArea.width;
+      areaHeight = this.recordingArea.height;
+      areaX = this.recordingArea.x;
+      areaY = this.recordingArea.y;
+      
+      console.log(`📐 Using recording area: ${areaWidth}x${areaHeight} at (${areaX}, ${areaY})`);
+    } else {
+      // Fallback to screen work area (for full screen recording)
+      const displays = screen.getAllDisplays();
+      const primaryDisplay = displays[0];
+      const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+      const { x: screenX, y: screenY } = primaryDisplay.workArea;
+      
+      areaWidth = screenWidth;
+      areaHeight = screenHeight;
+      areaX = screenX;
+      areaY = screenY;
+      
+      console.log(`📐 Using screen work area (fallback): ${areaWidth}x${areaHeight} at (${areaX}, ${areaY})`);
+    }
     
-    const margin = 20;
+    // Use larger margin for better visual balance and account for recording area edges
+    const margin = 30;
     
     // Force exact 1:1 dimensions for perfect aspect ratio
     const exactSizes = {
@@ -224,41 +245,41 @@ export class WindowManager extends EventEmitter {
     const exactSize = exactSizes[size];
     
     // Always perfect 1:1 aspect ratio
-    const webcamWidth = exactSize;
-    const webcamHeight = exactSize;
+    // Note: exactSize used for both width and height to maintain 1:1
     
-    // Calculate position for each corner based on the target size
-    // This ensures the window is always anchored to the correct corner regardless of size changes
+    // Calculate position for each corner based on the recording area (not screen)
+    // This ensures the webcam stays within the recorded video bounds
     let x: number, y: number;
     
     switch (position) {
       case 'top-left':
-        // Anchor to top-left: always at margin from top-left corner
-        x = margin;
-        y = margin;
+        // Anchor to top-left of recording area
+        x = areaX + margin;
+        y = areaY + margin;
         break;
       case 'top-right':
-        // Anchor to top-right: right edge stays at margin from right edge
-        x = screenWidth - exactSize - margin;
-        y = margin;
+        // Anchor to top-right of recording area
+        x = areaX + areaWidth - exactSize - margin;
+        y = areaY + margin;
         break;
       case 'bottom-left':
-        // Anchor to bottom-left: bottom edge stays at margin from bottom edge
-        x = margin;
-        y = screenHeight - exactSize - margin;
+        // Anchor to bottom-left of recording area
+        x = areaX + margin;
+        y = areaY + areaHeight - exactSize - margin;
         break;
       case 'bottom-right':
-        // Anchor to bottom-right: both right and bottom edges stay at margin
-        x = screenWidth - exactSize - margin;
-        y = screenHeight - exactSize - margin;
+        // Anchor to bottom-right of recording area
+        x = areaX + areaWidth - exactSize - margin;
+        y = areaY + areaHeight - exactSize - margin;
         break;
     }
     
-    // Resize and reposition to maintain corner anchoring
+    // Resize and reposition to maintain corner anchoring within recording bounds
     previewWindow.setSize(exactSize, exactSize);
     previewWindow.setPosition(Math.round(x), Math.round(y));
     
-    console.log(`📹 Repositioned webcam preview to ${position} (${size}, ${this.currentWebcamShape}): ${Math.round(x)}, ${Math.round(y)} - ${exactSize}x${exactSize} (anchored to ${position})`);
+    const areaType = this.recordingArea ? 'recording area' : 'screen area';
+    console.log(`📹 Positioned webcam preview at ${position} (${size}) relative to ${areaType}: (${Math.round(x)}, ${Math.round(y)}) - ${exactSize}x${exactSize} with ${margin}px margin`);
   }
 
   private setupIPCHandlers(): void {
@@ -370,6 +391,12 @@ export class WindowManager extends EventEmitter {
       if (previewWindow) {
         this.repositionPreview(previewWindow, position);
       }
+    });
+
+    // Recording area updates
+    ipcMain.on('window-manager:set-recording-area', (event, area: RecordingArea) => {
+      console.log(`📏 Recording area set:`, area);
+      this.setRecordingArea(area);
     });
   }
 
@@ -556,12 +583,12 @@ export class WindowManager extends EventEmitter {
   }
 
   private async ensureOverlayDirectory(): Promise<void> {
-    const fs = require('fs').promises;
-    const path = require('path');
+    const fs = await import('fs');
+    const path = await import('path');
     
     try {
       const overlayDir = path.join(__dirname, '..', 'overlay');
-      await fs.mkdir(overlayDir, { recursive: true });
+      await fs.promises.mkdir(overlayDir, { recursive: true });
     } catch (error) {
       console.warn('⚠️ Could not create overlay directory:', error);
     }

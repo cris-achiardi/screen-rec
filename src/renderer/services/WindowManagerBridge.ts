@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { RecordingStatus, AudioLevels, WebcamPosition } from '../../types/RecordingUI';
+import { RecordingStatus, AudioLevels, WebcamPosition, RecordingArea } from '../../types/RecordingUI';
 
 /**
  * Bridge service to communicate with WindowManager in main process via IPC
@@ -118,6 +118,14 @@ export class WindowManagerBridge extends EventEmitter {
       window.electronAPI.closeAllOverlays();
     } else {
       console.warn('⚠️ Could not close overlays: electronAPI not available');
+    }
+  }
+
+  setRecordingArea(area: RecordingArea): void {
+    if (window.electronAPI) {
+      window.electronAPI.setRecordingArea(area);
+    } else {
+      console.warn('⚠️ Could not set recording area: electronAPI not available');
     }
   }
 

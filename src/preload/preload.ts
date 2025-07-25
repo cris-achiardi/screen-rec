@@ -30,6 +30,7 @@ const electronAPI = {
   updateWebcamPosition: (position: any) => ipcRenderer.send('window-manager:update-webcam-position', position),
   closeWebcamPreview: () => ipcRenderer.send('window-manager:close-webcam-preview'),
   closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
+  setRecordingArea: (area: any) => ipcRenderer.send('window-manager:set-recording-area', area),
   
   // Direct IPC for webcam changes (from overlay windows)
   sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => ipcRenderer.send('webcam:change-shape', shape),
@@ -88,6 +89,7 @@ declare global {
       updateWebcamPosition: (position: any) => void;
       closeWebcamPreview: () => void;
       closeAllOverlays: () => void;
+      setRecordingArea: (area: any) => void;
       
       // Direct IPC for webcam changes
       sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;

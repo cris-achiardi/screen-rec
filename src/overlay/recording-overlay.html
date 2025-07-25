@@ -51,17 +51,9 @@
       }
     }
 
-    .webcam-controls {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding-right: 16px;
-      border-right: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
     .size-selector {
       display: flex;
-      gap: 12px;
+      gap: 8px;
       align-items: center;
       padding: 4px;
     }
@@ -93,22 +85,22 @@
       background: rgba(255, 255, 255, 1.0);
     }
 
-    .size-dot.small { width: 16px; height: 16px; }
-    .size-dot.medium { width: 20px; height: 20px; }
-    .size-dot.large { width: 24px; height: 24px; }
+    .size-dot.small { width: 12px; height: 12px; }
+    .size-dot.medium { width: 16px; height: 16px; }
+    .size-dot.large { width: 20px; height: 20px; }
 
     .position-grid {
       display: grid;
-      grid-template-columns: 24px 24px;
-      grid-template-rows: 24px 24px;
+      grid-template-columns: 16px 16px;
+      grid-template-rows: 16px 16px;
       gap: 4px;
-      width: 52px;
-      height: 52px;
+      width: 36px;
+      height: 36px;
     }
 
     .position-dot {
-      width: 24px;
-      height: 24px;
+      width: 16px;
+      height: 16px;
       background: transparent;
       border: none;
       cursor: pointer;
@@ -130,8 +122,8 @@
     }
 
     .position-circle {
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: transparent;
       transition: all 0.2s ease;
@@ -139,8 +131,8 @@
 
     .position-dot.top-left { 
       grid-area: 1 / 1;
-      border-top: 4px solid rgba(255, 255, 255, 0.4);
-      border-left: 4px solid rgba(255, 255, 255, 0.4);
+      border-top: 3px solid rgba(255, 255, 255, 0.4);
+      border-left: 3px solid rgba(255, 255, 255, 0.4);
       border-top-left-radius: 8px;
       align-items: flex-end;
       justify-content: flex-end;
@@ -153,8 +145,8 @@
 
     .position-dot.top-right { 
       grid-area: 1 / 2;
-      border-top: 4px solid rgba(255, 255, 255, 0.4);
-      border-right: 4px solid rgba(255, 255, 255, 0.4);
+      border-top: 3px solid rgba(255, 255, 255, 0.4);
+      border-right: 3px solid rgba(255, 255, 255, 0.4);
       border-top-right-radius: 8px;
       align-items: flex-end;
       justify-content: flex-start;
@@ -167,8 +159,8 @@
 
     .position-dot.bottom-left { 
       grid-area: 2 / 1;
-      border-bottom: 4px solid rgba(255, 255, 255, 0.4);
-      border-left: 4px solid rgba(255, 255, 255, 0.4);
+      border-bottom: 3px solid rgba(255, 255, 255, 0.4);
+      border-left: 3px solid rgba(255, 255, 255, 0.4);
       border-bottom-left-radius: 8px;
       align-items: flex-start;
       justify-content: flex-end;
@@ -181,8 +173,8 @@
 
     .position-dot.bottom-right { 
       grid-area: 2 / 2;
-      border-bottom: 4px solid rgba(255, 255, 255, 0.4);
-      border-right: 4px solid rgba(255, 255, 255, 0.4);
+      border-bottom: 3px solid rgba(255, 255, 255, 0.4);
+      border-right: 3px solid rgba(255, 255, 255, 0.4);
       border-bottom-right-radius: 8px;
       align-items: flex-start;
       justify-content: flex-start;
@@ -193,11 +185,6 @@
       border-right-color: rgba(255, 255, 255, 1.0);
     }
 
-    .recording-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
 
     .audio-control {
       display: flex;
@@ -325,87 +312,81 @@
 </head>
 <body>
   <div class="recording-overlay">
-    <!-- Webcam Controls -->
-    <div class="webcam-controls">
-      <!-- Size Selector -->
-      <div class="size-selector">
-        <button class="size-dot small" data-size="small"></button>
-        <button class="size-dot medium active" data-size="medium"></button>
-        <button class="size-dot large" data-size="large"></button>
-      </div>
+    <!-- Size Selector -->
+    <div class="size-selector">
+      <button class="size-dot small" data-size="small"></button>
+      <button class="size-dot medium active" data-size="medium"></button>
+      <button class="size-dot large" data-size="large"></button>
+    </div>
 
-      <!-- Position Grid -->
-      <div class="position-grid">
-        <button class="position-dot top-left" data-position="top-left">
-          <div class="position-circle"></div>
-        </button>
-        <button class="position-dot top-right active" data-position="top-right">
-          <div class="position-circle"></div>
-        </button>
-        <button class="position-dot bottom-left" data-position="bottom-left">
-          <div class="position-circle"></div>
-        </button>
-        <button class="position-dot bottom-right" data-position="bottom-right">
-          <div class="position-circle"></div>
-        </button>
+    <!-- Position Grid -->
+    <div class="position-grid">
+      <button class="position-dot top-left" data-position="top-left">
+        <div class="position-circle"></div>
+      </button>
+      <button class="position-dot top-right active" data-position="top-right">
+        <div class="position-circle"></div>
+      </button>
+      <button class="position-dot bottom-left" data-position="bottom-left">
+        <div class="position-circle"></div>
+      </button>
+      <button class="position-dot bottom-right" data-position="bottom-right">
+        <div class="position-circle"></div>
+      </button>
+    </div>
+
+    <!-- Mic Control -->
+    <div class="audio-control">
+      <button class="audio-btn" id="mic-btn" data-audio="mic" title="Toggle Microphone">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+          <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+        </svg>
+      </button>
+      <div class="audio-wave" id="mic-wave">
+        <div class="wave-bar" style="height: 4px;"></div>
+        <div class="wave-bar" style="height: 8px;"></div>
+        <div class="wave-bar" style="height: 12px;"></div>
+        <div class="wave-bar" style="height: 8px;"></div>
+        <div class="wave-bar" style="height: 4px;"></div>
       </div>
     </div>
 
-    <!-- Recording Controls -->
-    <div class="recording-controls">
-      <!-- Timer with recording indicator -->
-      <div style="display: flex; align-items: center;">
-        <div class="recording-dot"></div>
-        <div class="timer" id="timer">00:00</div>
-      </div>
-
-      <!-- Mic Control -->
-      <div class="audio-control">
-        <button class="audio-btn" id="mic-btn" data-audio="mic" title="Toggle Microphone">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
-            <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
-          </svg>
-        </button>
-        <div class="audio-wave" id="mic-wave">
-          <div class="wave-bar" style="height: 4px;"></div>
-          <div class="wave-bar" style="height: 8px;"></div>
-          <div class="wave-bar" style="height: 12px;"></div>
-          <div class="wave-bar" style="height: 8px;"></div>
-          <div class="wave-bar" style="height: 4px;"></div>
-        </div>
-      </div>
-
-      <!-- System Audio Control -->
-      <div class="audio-control">
-        <button class="audio-btn" id="system-btn" data-audio="system" title="Toggle System Audio">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-          </svg>
-        </button>
-        <div class="audio-wave" id="system-wave">
-          <div class="wave-bar" style="height: 4px;"></div>
-          <div class="wave-bar" style="height: 8px;"></div>
-          <div class="wave-bar" style="height: 12px;"></div>
-          <div class="wave-bar" style="height: 8px;"></div>
-          <div class="wave-bar" style="height: 4px;"></div>
-        </div>
-      </div>
-
-      <!-- Pause Button -->
-      <button class="control-btn" id="pause-btn" title="Pause Recording">
+    <!-- System Audio Control -->
+    <div class="audio-control">
+      <button class="audio-btn" id="system-btn" data-audio="system" title="Toggle System Audio">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
         </svg>
       </button>
-
-      <!-- Stop Button -->
-      <button class="control-btn stop" id="stop-btn" title="Stop Recording">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <rect x="6" y="6" width="12" height="12"/>
-        </svg>
-      </button>
+      <div class="audio-wave" id="system-wave">
+        <div class="wave-bar" style="height: 4px;"></div>
+        <div class="wave-bar" style="height: 8px;"></div>
+        <div class="wave-bar" style="height: 12px;"></div>
+        <div class="wave-bar" style="height: 8px;"></div>
+        <div class="wave-bar" style="height: 4px;"></div>
+      </div>
     </div>
+
+    <!-- Timer with recording indicator -->
+    <div style="display: flex; align-items: center;">
+      <div class="recording-dot"></div>
+      <div class="timer" id="timer">00:00</div>
+    </div>
+
+    <!-- Pause Button -->
+    <button class="control-btn" id="pause-btn" title="Pause Recording">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+      </svg>
+    </button>
+
+    <!-- Stop Button -->
+    <button class="control-btn stop" id="stop-btn" title="Stop Recording">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="6" width="12" height="12"/>
+      </svg>
+    </button>
   </div>
 
   <script>

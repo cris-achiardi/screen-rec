@@ -27,6 +27,7 @@ interface AppState {
   // Streams
   screenStream?: MediaStream;
   webcamStream?: MediaStream;
+  microphoneStream?: MediaStream;
   
   // Actions
   setRecordingState: (isRecording: boolean, isPaused?: boolean) => void;
@@ -44,6 +45,7 @@ interface AppState {
   setHardwareInfo: (info: HardwareInfo) => void;
   setScreenStream: (stream?: MediaStream) => void;
   setWebcamStream: (stream?: MediaStream) => void;
+  setMicrophoneStream: (stream?: MediaStream) => void;
   resetStreams: () => void;
 }
 
@@ -122,8 +124,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   
   setWebcamStream: (webcamStream?: MediaStream) => set({ webcamStream }),
   
+  setMicrophoneStream: (microphoneStream?: MediaStream) => set({ microphoneStream }),
+  
   resetStreams: () => {
-    const { screenStream, webcamStream } = get();
+    const { screenStream, webcamStream, microphoneStream } = get();
     
     // Stop existing streams
     if (screenStream) {
@@ -132,7 +136,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (webcamStream) {
       webcamStream.getTracks().forEach(track => track.stop());
     }
+    if (microphoneStream) {
+      microphoneStream.getTracks().forEach(track => track.stop());
+    }
     
-    set({ screenStream: undefined, webcamStream: undefined });
+    set({ screenStream: undefined, webcamStream: undefined, microphoneStream: undefined });
   }
 }));

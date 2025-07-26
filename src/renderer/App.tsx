@@ -21,7 +21,8 @@ const App: React.FC = () => {
     stopRecording,
     pauseRecording,
     resumeRecording,
-    clearError
+    clearError,
+    toggleAudioMute
   } = useRecording();
 
   // Clear error after 5 seconds
@@ -31,6 +32,57 @@ const App: React.FC = () => {
       return () => clearTimeout(timer);
     }
   }, [error, clearError]);
+
+  // Setup IPC listeners for recording controls from overlay
+  useEffect(() => {
+    const { ipcRenderer } = window.require('electron');
+
+    const handleOverlayStop = () => {
+      console.log('🛑 Stop recording requested from recording overlay');
+      stopRecording();
+    };
+
+    const handleOverlayPause = () => {
+      console.log('⏸️ Pause/Resume recording requested from recording overlay');
+      if (isPaused) {
+        resumeRecording();
+      } else {
+        pauseRecording();
+      }
+    };
+
+    const handleOverlayAudioToggle = (event: any, audioType: 'mic' | 'system') => {
+      console.log(`🔊 Audio toggle requested from overlay: ${audioType} - ignoring (handled by overlay)`);
+      // Don't call toggleAudioMute here - it's already handled by the overlay
+      // This prevents double-toggling
+    };
+
+    const handleWebcamPositionChange = (event: any, position: string) => {
+      console.log(`📹 Webcam position change from overlay: ${position}`);
+      // This is already handled by the store and WebcamControls
+    };
+
+    const handleWebcamSizeChange = (event: any, size: string) => {
+      console.log(`📹 Webcam size change from overlay: ${size}`);
+      // This is already handled by the store and WebcamControls  
+    };
+
+    // Register IPC listeners
+    ipcRenderer.on('recording-controls:stop', handleOverlayStop);
+    ipcRenderer.on('recording-controls:pause', handleOverlayPause);
+    ipcRenderer.on('recording-controls:audio-toggle', handleOverlayAudioToggle);
+    ipcRenderer.on('recording-controls:webcam-position-change', handleWebcamPositionChange);
+    ipcRenderer.on('recording-controls:webcam-size-change', handleWebcamSizeChange);
+
+    // Cleanup IPC listeners on unmount
+    return () => {
+      ipcRenderer.removeListener('recording-controls:stop', handleOverlayStop);
+      ipcRenderer.removeListener('recording-controls:pause', handleOverlayPause);
+      ipcRenderer.removeListener('recording-controls:audio-toggle', handleOverlayAudioToggle);
+      ipcRenderer.removeListener('recording-controls:webcam-position-change', handleWebcamPositionChange);
+      ipcRenderer.removeListener('recording-controls:webcam-size-change', handleWebcamSizeChange);
+    };
+  }, [stopRecording, pauseRecording, resumeRecording, isPaused, toggleAudioMute]);
 
   const handleStartStop = () => {
     if (isRecording) {

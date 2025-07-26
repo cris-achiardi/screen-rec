@@ -30,6 +30,10 @@ export class ComposedRecordingService {
   private audioDestination: MediaStreamAudioDestinationNode | null = null;
   private systemGain: GainNode | null = null;
   private micGain: GainNode | null = null;
+  
+  // Audio mute state tracking
+  private isMicMuted: boolean = false;
+  private isSystemMuted: boolean = false;
 
   // Webcam styling service
   private webcamStyleService = new WebcamStyleService();
@@ -255,12 +259,12 @@ export class ComposedRecordingService {
    */
   private async createMixedAudioStream(
     screenStream: MediaStream,
-    webcamStream: MediaStream | null
+    microphoneStream: MediaStream | null
   ): Promise<MediaStream | null> {
     const screenAudioTracks = screenStream.getAudioTracks();
-    const webcamAudioTracks = webcamStream?.getAudioTracks() || [];
+    const microphoneAudioTracks = microphoneStream?.getAudioTracks() || [];
 
-    if (screenAudioTracks.length === 0 && webcamAudioTracks.length === 0) {
+    if (screenAudioTracks.length === 0 && microphoneAudioTracks.length === 0) {
       console.log('🔇 No audio tracks to mix');
       return null;
     }
@@ -312,8 +316,8 @@ export class ComposedRecordingService {
       }
 
       // Mix microphone audio (if available)
-      if (webcamAudioTracks.length > 0) {
-        const micAudioStream = new MediaStream(webcamAudioTracks);
+      if (microphoneAudioTracks.length > 0) {
+        const micAudioStream = new MediaStream(microphoneAudioTracks);
         const micSource = this.audioContext.createMediaStreamSource(micAudioStream);
         
         // Create gain node for microphone (100% volume - user's voice should be prominent)
@@ -330,7 +334,7 @@ export class ComposedRecordingService {
       
       console.log('✅ Audio mixing completed:', {
         systemTracks: screenAudioTracks.length,
-        microphoneTracks: webcamAudioTracks.length,
+        microphoneTracks: microphoneAudioTracks.length,
         outputTracks: mixedStream.getAudioTracks().length,
         sampleRate: this.audioContext.sampleRate
       });
@@ -450,15 +454,39 @@ export class ComposedRecordingService {
   /**
    * Toggle audio mute for system or microphone
    */
-  private toggleAudioMute(audioType: 'mic' | 'system'): void {
+  public toggleAudioMute(audioType: 'mic' | 'system'): void {
     if (audioType === 'mic' && this.micGain) {
-      const currentGain = this.micGain.gain.value;
-      this.micGain.gain.value = currentGain > 0 ? 0 : 1;
-      console.log(`🎤 Microphone ${currentGain > 0 ? 'muted' : 'unmuted'}`);
+      this.isMicMuted = !this.isMicMuted;
+      this.micGain.gain.value = this.isMicMuted ? 0 : 1;
+      console.log(`🎤 Microphone ${this.isMicMuted ? 'muted' : 'unmuted'}`);
     } else if (audioType === 'system' && this.systemGain) {
-      const currentGain = this.systemGain.gain.value;
-      this.systemGain.gain.value = currentGain > 0 ? 0 : 0.8;
-      console.log(`🔊 System audio ${currentGain > 0 ? 'muted' : 'unmuted'}`);
+      this.isSystemMuted = !this.isSystemMuted;
+      this.systemGain.gain.value = this.isSystemMuted ? 0 : 0.8;
+      console.log(`🔊 System audio ${this.isSystemMuted ? 'muted' : 'unmuted'}`);
+    }
+    
+    // Manually send muted state update since audio monitor doesn't know about our mute state
+    this.sendMutedStateUpdate();
+  }
+
+  /**
+   * Send current muted state to UI immediately (for mute button feedback)
+   */
+  private sendMutedStateUpdate(): void {
+    if (!this.windowManagerBridge || !this.audioMonitor) return;
+    
+    // Get current audio levels but override with our muted state
+    const currentLevels = this.audioMonitor.getCurrentLevels();
+    if (currentLevels) {
+      const levelsWithCorrectMuteState = {
+        mic: currentLevels.mic,
+        system: currentLevels.system,
+        micMuted: this.isMicMuted,
+        systemMuted: this.isSystemMuted
+      };
+      
+      this.windowManagerBridge.updateAudioLevels(levelsWithCorrectMuteState);
+      console.log(`📊 Updated muted state - Mic: ${this.isMicMuted}, System: ${this.isSystemMuted}`);
     }
   }
 
@@ -607,7 +635,13 @@ export class ComposedRecordingService {
     try {
       console.log('🎵 Starting audio level monitoring');
       
-      this.audioMonitor.start(this.audioContext, this.systemGain, this.micGain);
+      // Pass muted state callback to audio monitor
+      const getMutedState = () => ({
+        micMuted: this.isMicMuted,
+        systemMuted: this.isSystemMuted
+      });
+      
+      this.audioMonitor.start(this.audioContext, this.systemGain, this.micGain, getMutedState);
       
       this.audioMonitor.on('levels-update', (levels) => {
         if (this.windowManagerBridge) {
@@ -657,7 +691,8 @@ export class ComposedRecordingService {
   async startComposedRecording(
     screenStream: MediaStream,
     webcamStream: MediaStream | null,
-    config: ComposedRecordingConfig
+    config: ComposedRecordingConfig,
+    microphoneStream?: MediaStream | null
   ): Promise<void> {
     if (this.isRecording) {
       throw new Error('Composed recording already in progress');
@@ -807,7 +842,7 @@ export class ComposedRecordingService {
       });
       
       mixedAudioStream = await Promise.race([
-        this.createMixedAudioStream(screenStream, webcamStream),
+        this.createMixedAudioStream(screenStream, microphoneStream),
         audioTimeout
       ]);
     } catch (error) {
@@ -844,6 +879,10 @@ export class ComposedRecordingService {
     // Start recording
     this.recorder.start(1000); // Collect data every second
     this.isRecording = true;
+    
+    // Reset muted state for new recording
+    this.isMicMuted = false;
+    this.isSystemMuted = false;
 
     // Start composition loop
     this.startCompositionLoop(config);

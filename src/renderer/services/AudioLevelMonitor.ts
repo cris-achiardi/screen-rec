@@ -7,12 +7,18 @@ export class AudioLevelMonitor extends EventEmitter {
   private animationFrame: number | null = null;
   private isMonitoring = false;
   private lastLevels: AudioLevels | null = null;
+  private getMutedStateCallback: (() => { micMuted: boolean; systemMuted: boolean }) | null = null;
   
   // Performance optimization constants
   private readonly UPDATE_INTERVAL = 1000 / 30; // 30 FPS
   private lastUpdateTime = 0;
 
-  start(audioContext: AudioContext, systemGain: GainNode, micGain: GainNode): void {
+  start(
+    audioContext: AudioContext, 
+    systemGain: GainNode, 
+    micGain: GainNode, 
+    getMutedStateCallback?: () => { micMuted: boolean; systemMuted: boolean }
+  ): void {
     if (this.isMonitoring) {
       console.warn('⚠️ AudioLevelMonitor already monitoring');
       return;
@@ -20,6 +26,9 @@ export class AudioLevelMonitor extends EventEmitter {
 
     try {
       console.log('🎛️ Starting audio level monitoring');
+
+      // Store the muted state callback
+      this.getMutedStateCallback = getMutedStateCallback || null;
 
       // Create analysers for audio level monitoring
       this.analyserMic = audioContext.createAnalyser();
@@ -57,11 +66,16 @@ export class AudioLevelMonitor extends EventEmitter {
 
           // Only emit if levels changed significantly
           if (this.shouldUpdateLevels(micLevel, systemLevel)) {
+            // Get muted state from callback if available, otherwise fallback to level-based detection
+            const mutedState = this.getMutedStateCallback ? 
+              this.getMutedStateCallback() : 
+              { micMuted: this.checkIfMuted(micLevel), systemMuted: this.checkIfMuted(systemLevel) };
+            
             const levels: AudioLevels = {
               mic: micLevel,
               system: systemLevel,
-              micMuted: this.checkIfMuted(micLevel),
-              systemMuted: this.checkIfMuted(systemLevel)
+              micMuted: mutedState.micMuted,
+              systemMuted: mutedState.systemMuted
             };
 
             this.emit('levels-update', levels);
@@ -148,6 +162,7 @@ export class AudioLevelMonitor extends EventEmitter {
 
     this.lastLevels = null;
     this.lastUpdateTime = 0;
+    this.getMutedStateCallback = null;
 
     console.log('✅ Audio level monitoring stopped');
   }
@@ -161,11 +176,16 @@ export class AudioLevelMonitor extends EventEmitter {
     const micLevel = this.getAudioLevel(this.analyserMic);
     const systemLevel = this.getAudioLevel(this.analyserSystem);
 
+    // Get muted state from callback if available, otherwise fallback to level-based detection
+    const mutedState = this.getMutedStateCallback ? 
+      this.getMutedStateCallback() : 
+      { micMuted: this.checkIfMuted(micLevel), systemMuted: this.checkIfMuted(systemLevel) };
+
     return {
       mic: micLevel,
       system: systemLevel,
-      micMuted: this.checkIfMuted(micLevel),
-      systemMuted: this.checkIfMuted(systemLevel)
+      micMuted: mutedState.micMuted,
+      systemMuted: mutedState.systemMuted
     };
   }
 
@@ -179,5 +199,6 @@ export class AudioLevelMonitor extends EventEmitter {
     console.log('🔄 Resetting audio level monitoring');
     this.stop();
     this.removeAllListeners();
+    this.getMutedStateCallback = null;
   }
 }

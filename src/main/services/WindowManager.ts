@@ -47,9 +47,9 @@ export class WindowManager extends EventEmitter {
       if (process.platform === 'darwin') {
         overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         
-        // Configure window to be visible in screen recordings
+        // Configure window to be visible in screen recordings (for testing)
         try {
-          // REMOVED: setContentProtection(true) - now allows screen capture
+          // REMOVED: setContentProtection(true) - now allows screen capture for testing
           
           // Set window level to stay above other windows but be capturable
           const win = overlayWindow as any;

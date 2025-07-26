@@ -329,12 +329,19 @@ export class CaptureService {
     }
   }
   
-  stopAllCaptures(screenStream?: MediaStream, webcamStream?: MediaStream): void {
+  stopAllCaptures(screenStream?: MediaStream, webcamStream?: MediaStream, microphoneStream?: MediaStream): void {
     if (screenStream) {
       this.stopScreenCapture(screenStream);
     }
     if (webcamStream) {
       this.stopWebcamCapture(webcamStream);
+    }
+    if (microphoneStream) {
+      console.log('Stopping microphone capture');
+      microphoneStream.getTracks().forEach(track => {
+        track.stop();
+        console.log(`Stopped microphone ${track.kind} track`);
+      });
     }
   }
   

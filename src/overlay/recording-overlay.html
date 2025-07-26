@@ -460,9 +460,11 @@
       });
 
       ipcRenderer.on('audio-levels-update', (event, levels) => {
+        console.log('🎛️ Audio levels update received:', levels);
         updateAudioWaves(levels);
         recordingState.micMuted = levels.micMuted;
         recordingState.systemMuted = levels.systemMuted;
+        console.log('🎛️ Updated recording state:', { micMuted: recordingState.micMuted, systemMuted: recordingState.systemMuted });
         updateUI();
       });
     }
@@ -514,8 +516,18 @@
       });
 
       // Update audio buttons
-      document.getElementById('mic-btn').classList.toggle('muted', recordingState.micMuted);
-      document.getElementById('system-btn').classList.toggle('muted', recordingState.systemMuted);
+      const micBtn = document.getElementById('mic-btn');
+      const systemBtn = document.getElementById('system-btn');
+      
+      micBtn.classList.toggle('muted', recordingState.micMuted);
+      systemBtn.classList.toggle('muted', recordingState.systemMuted);
+      
+      console.log('🎛️ Applied muted classes:', { 
+        micMuted: recordingState.micMuted, 
+        systemMuted: recordingState.systemMuted,
+        micHasMutedClass: micBtn.classList.contains('muted'),
+        systemHasMutedClass: systemBtn.classList.contains('muted')
+      });
 
       // Update pause button icon
       const pauseBtn = document.getElementById('pause-btn');

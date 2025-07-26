@@ -25,9 +25,11 @@ export const useRecording = () => {
     webcamStyle,
     screenStream,
     webcamStream,
+    microphoneStream,
     setRecordingState,
     setScreenStream,
     setWebcamStream,
+    setMicrophoneStream,
     resetStreams
   } = useAppStore();
   
@@ -68,6 +70,17 @@ export const useRecording = () => {
       const stream = await captureService.startScreenCapture(effectiveQuality, sourceId);
       setScreenStream(stream);
       
+      // Capture microphone audio separately for mixing
+      let currentMicrophoneStream = null;
+      try {
+        currentMicrophoneStream = await captureService.startMicrophoneCapture();
+        setMicrophoneStream(currentMicrophoneStream);
+        console.log('🎤 Microphone capture started for recording');
+      } catch (error) {
+        console.warn('⚠️ Failed to capture microphone:', error.message);
+        // Continue without microphone - user might not have one or denied permission
+      }
+      
       // Use existing webcam stream if enabled (already started from toggle)
       let currentWebcamStream = null;
       if (webcamEnabled && webcamStream) {
@@ -89,7 +102,8 @@ export const useRecording = () => {
           webcamPosition,
           webcamSize,
           webcamStyle
-        }
+        },
+        currentMicrophoneStream
       );
       
       setRecordingState(true, false);
@@ -115,7 +129,7 @@ export const useRecording = () => {
     } finally {
       setIsInitializing(false);
     }
-  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamPosition, webcamSize, webcamStream, captureService, recordingService, composedRecordingService, setRecordingState, setScreenStream, setWebcamStream, resetStreams]);
+  }, [isRecording, currentQuality, recordingConfig, webcamEnabled, webcamPosition, webcamSize, webcamStream, captureService, recordingService, composedRecordingService, setRecordingState, setScreenStream, setWebcamStream, setMicrophoneStream, resetStreams]);
   
   const stopRecording = useCallback(async () => {
     if (!isRecording) {
@@ -139,7 +153,7 @@ export const useRecording = () => {
       console.log('✅ Combined recording saved:', savedFileName);
       
       // Stop all captures
-      captureService.stopAllCaptures(screenStream, webcamStream);
+      captureService.stopAllCaptures(screenStream, webcamStream, microphoneStream);
       resetStreams();
       setRecordingState(false, false);
       
@@ -151,7 +165,7 @@ export const useRecording = () => {
       console.error('Failed to stop recording:', errorMessage);
       setError(`Failed to stop recording: ${errorMessage}`);
     }
-  }, [isRecording, composedRecordingService, fileService, screenStream, webcamStream, captureService, resetStreams, setRecordingState]);
+  }, [isRecording, composedRecordingService, fileService, screenStream, webcamStream, microphoneStream, captureService, resetStreams, setRecordingState]);
   
   const pauseRecording = useCallback(() => {
     if (!isRecording || isPaused) {
@@ -198,6 +212,15 @@ export const useRecording = () => {
   const clearError = useCallback(() => {
     setError(null);
   }, []);
+  
+  const toggleAudioMute = useCallback((audioType: 'mic' | 'system') => {
+    if (isRecording && composedRecordingService.isCurrentlyRecording()) {
+      composedRecordingService.toggleAudioMute(audioType);
+      console.log(`🔊 Toggled ${audioType} mute`);
+    } else {
+      console.warn(`⚠️ Cannot toggle ${audioType} mute - not recording`);
+    }
+  }, [isRecording, composedRecordingService]);
   
   const updateCompositionSettings = useCallback(() => {
     // For real-time composed recording, update settings immediately
@@ -246,6 +269,7 @@ export const useRecording = () => {
     resumeRecording,
     checkPermissions,
     clearError,
+    toggleAudioMute,
     updateCompositionSettings,
     updateWebcamStyleDuringRecording,
     getRecordingStatus,

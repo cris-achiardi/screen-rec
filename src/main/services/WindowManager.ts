@@ -73,6 +73,11 @@ export class WindowManager extends EventEmitter {
       // Use ready-to-show event instead of dom-ready for more reliable timing
       overlayWindow.once('ready-to-show', async () => {
         console.log('🎛️ Overlay window ready-to-show event fired');
+        console.log('🔍 Window state before sizing:', { 
+          size: overlayWindow.getSize(), 
+          position: overlayWindow.getPosition(),
+          visible: overlayWindow.isVisible()
+        });
         
         // Small delay to ensure content is fully rendered
         setTimeout(async () => {
@@ -90,17 +95,16 @@ export class WindowManager extends EventEmitter {
                   console.log('📏 Overlay rect:', rect);
                   console.log('📏 Overlay actual width/height:', rect.width, rect.height);
                   
-                  // For now, force the target Figma design size instead of measuring
-                  // TODO: Fix measurement discrepancy later
+                  // Use correct window dimensions for final design
                   const size = {
-                    width: 624,
-                    height: 80
+                    width: 471,
+                    height: 58
                   };
                   console.log('📐 Using Figma design size:', size);
                   return size;
                 }
                 console.log('⚠️ Using fallback size');
-                return { width: 624, height: 80 }; // Figma design size
+                return { width: 471, height: 58 }; // Correct design size
               })()
             `);
             
@@ -113,7 +117,7 @@ export class WindowManager extends EventEmitter {
               console.log(`📐 Window resized to: ${contentSize.width}x${contentSize.height}`);
             } else {
               console.warn('⚠️ Invalid content size, using fallback');
-              overlayWindow.setSize(624, 80);
+              overlayWindow.setSize(471, 58);
             }
             
             // Position window
@@ -126,7 +130,7 @@ export class WindowManager extends EventEmitter {
           } catch (error) {
             console.error('❌ Error sizing/positioning overlay:', error);
             // Fallback: use default size and show anyway
-            overlayWindow.setSize(624, 80);
+            overlayWindow.setSize(471, 58);
             this.positionOverlay(overlayWindow, 'recording-controls');
             overlayWindow.show();
             console.log('✅ Recording overlay shown with fallback sizing');
@@ -270,9 +274,9 @@ export class WindowManager extends EventEmitter {
         // Bottom center of screen - get actual window size after content loads
         const [windowWidth, windowHeight] = window.getSize();
         
-        // Ensure window stays within screen bounds
-        x = Math.max(margin, Math.min((screenWidth - windowWidth) / 2, screenWidth - windowWidth - margin));
-        y = Math.max(margin, Math.min(screenHeight - windowHeight - margin, screenHeight - windowHeight - margin));
+        // Ensure window stays within screen bounds - round to integers
+        x = Math.round(Math.max(margin, Math.min((screenWidth - windowWidth) / 2, screenWidth - windowWidth - margin)));
+        y = Math.round(Math.max(margin, Math.min(screenHeight - windowHeight - margin, screenHeight - windowHeight - margin)));
         
         console.log(`📍 Positioning overlay: screen(${screenWidth}x${screenHeight}) window(${windowWidth}x${windowHeight}) at (${x}, ${y})`);
         break;

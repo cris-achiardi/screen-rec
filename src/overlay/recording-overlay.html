@@ -189,40 +189,40 @@
     .audio-control {
       display: flex;
       align-items: center;
-      gap: 6px;
-    }
-
-    .audio-btn {
-      width: 32px;
-      height: 32px;
-      border: none;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.1);
-      color: white;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid #111111;
+      border-radius: 12px;
+      background: transparent;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       transition: all 0.2s ease;
       transform-origin: center;
       will-change: transform, background-color;
     }
 
-    .audio-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-      transform: scale(1.05);
+    .audio-control:hover {
+      background: rgba(255, 255, 255, 0.05);
+      transform: scale(1.02);
     }
 
-    .audio-btn:active {
-      transform: scale(0.9);
+    .audio-control:active {
+      transform: scale(0.98);
     }
 
-    .audio-btn:focus {
+    .audio-control:focus {
       outline: none;
     }
 
-    .audio-btn.muted {
-      background: rgba(255, 70, 70, 0.8);
+    .audio-icon {
+      width: 20px;
+      height: 20px;
+      color: white;
+      flex-shrink: 0;
+      transition: color 0.2s ease;
+    }
+
+    .audio-control.muted .audio-icon {
+      color: #ff4646;
     }
 
     .audio-wave {
@@ -230,6 +230,7 @@
       gap: 1px;
       align-items: end;
       height: 16px;
+      width: 32px;
     }
 
     .wave-bar {
@@ -336,13 +337,11 @@
     </div>
 
     <!-- Mic Control -->
-    <div class="audio-control">
-      <button class="audio-btn" id="mic-btn" data-audio="mic" title="Toggle Microphone">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
-          <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
-        </svg>
-      </button>
+    <button class="audio-control" id="mic-btn" data-audio="mic" title="Toggle Microphone">
+      <svg class="audio-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+        <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+      </svg>
       <div class="audio-wave" id="mic-wave">
         <div class="wave-bar" style="height: 4px;"></div>
         <div class="wave-bar" style="height: 8px;"></div>
@@ -350,15 +349,13 @@
         <div class="wave-bar" style="height: 8px;"></div>
         <div class="wave-bar" style="height: 4px;"></div>
       </div>
-    </div>
+    </button>
 
     <!-- System Audio Control -->
-    <div class="audio-control">
-      <button class="audio-btn" id="system-btn" data-audio="system" title="Toggle System Audio">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-        </svg>
-      </button>
+    <button class="audio-control" id="system-btn" data-audio="system" title="Toggle System Audio">
+      <svg class="audio-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+      </svg>
       <div class="audio-wave" id="system-wave">
         <div class="wave-bar" style="height: 4px;"></div>
         <div class="wave-bar" style="height: 8px;"></div>
@@ -366,7 +363,7 @@
         <div class="wave-bar" style="height: 8px;"></div>
         <div class="wave-bar" style="height: 4px;"></div>
       </div>
-    </div>
+    </button>
 
     <!-- Timer with recording indicator -->
     <div style="display: flex; align-items: center;">
@@ -433,9 +430,9 @@
       });
 
       // Audio controls
-      document.querySelectorAll('.audio-btn').forEach(btn => {
+      document.querySelectorAll('.audio-control').forEach(btn => {
         btn.addEventListener('click', (e) => {
-          const audioType = e.target.closest('.audio-btn').dataset.audio;
+          const audioType = e.target.closest('.audio-control').dataset.audio;
           toggleAudio(audioType);
         });
       });

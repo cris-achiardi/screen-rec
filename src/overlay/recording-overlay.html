@@ -556,11 +556,30 @@
     function updateWave(waveId, level, active) {
       const wave = document.getElementById(waveId);
       const bars = wave.querySelectorAll('.wave-bar');
-      const activeBars = Math.ceil(level * bars.length);
-
+      
+      // Define the maximum heights for each bar (diamond pattern: 8, 16, 24, 16, 8)
+      const maxHeights = [8, 16, 24, 16, 8];
+      
       bars.forEach((bar, index) => {
-        const shouldBeActive = active && index < activeBars;
-        bar.classList.toggle('active', shouldBeActive);
+        const maxHeight = maxHeights[index] || 8;
+        
+        if (!active) {
+          // When muted, reset to minimal height
+          bar.style.height = '2px';
+          bar.style.transform = 'translateY(0)';
+          bar.classList.remove('active');
+          return;
+        }
+        
+        // Calculate current height based on audio level (minimum 2px, max = original height)
+        const currentHeight = Math.max(2, Math.floor(level * maxHeight));
+        
+        // Apply the dynamic height and center the bar (grows both up and down from center)
+        bar.style.height = `${currentHeight}px`;
+        // No transform needed - align-items: center handles the centering
+        
+        // Add active class for color change
+        bar.classList.toggle('active', level > 0.1);
       });
     }
 

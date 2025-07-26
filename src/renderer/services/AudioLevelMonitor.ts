@@ -103,7 +103,7 @@ export class AudioLevelMonitor extends EventEmitter {
       const dataArray = new Uint8Array(bufferLength);
       analyser.getByteFrequencyData(dataArray);
 
-      // Calculate RMS (Root Mean Square) for more accurate levels
+      // Calculate RMS (Root Mean Square) with sensitivity boost
       let sum = 0;
       for (let i = 0; i < bufferLength; i++) {
         const value = dataArray[i] / 255;
@@ -111,7 +111,13 @@ export class AudioLevelMonitor extends EventEmitter {
       }
 
       const rms = Math.sqrt(sum / bufferLength);
-      return Math.min(rms, 1); // Normalize to 0-1
+      
+      // Apply sensitivity boost and smoothing curve for better visualization
+      // This makes quiet sounds more visible while keeping loud sounds controlled
+      let sensitiveLevel = rms * 3; // 3x sensitivity boost
+      sensitiveLevel = Math.pow(sensitiveLevel, 0.6); // Compress dynamic range slightly
+      
+      return Math.min(sensitiveLevel, 1); // Normalize to 0-1
     } catch (error) {
       console.warn('⚠️ Error getting audio level:', error);
       return 0;

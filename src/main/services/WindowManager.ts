@@ -102,14 +102,14 @@ export class WindowManager extends EventEmitter {
                   
                   // Use correct window dimensions for final design
                   const size = {
-                    width: 471,
+                    width: 477,
                     height: 62
                   };
                   console.log('📐 Using Figma design size:', size);
                   return size;
                 }
                 console.log('⚠️ Using fallback size');
-                return { width: 471, height: 62 }; // Correct design size
+                return { width: 477, height: 62 }; // Correct design size
               })()
             `);
             
@@ -122,7 +122,7 @@ export class WindowManager extends EventEmitter {
               console.log(`📐 Window resized to: ${contentSize.width}x${contentSize.height}`);
             } else {
               console.warn('⚠️ Invalid content size, using fallback');
-              overlayWindow.setSize(471, 62);
+              overlayWindow.setSize(477, 62);
             }
             
             // Position window
@@ -135,7 +135,7 @@ export class WindowManager extends EventEmitter {
           } catch (error) {
             console.error('❌ Error sizing/positioning overlay:', error);
             // Fallback: use default size and show anyway
-            overlayWindow.setSize(471, 62);
+            overlayWindow.setSize(477, 62);
             this.positionOverlay(overlayWindow, 'recording-controls');
             overlayWindow.show();
             console.log('✅ Recording overlay shown with fallback sizing');

@@ -31,6 +31,11 @@ export class WindowManager extends EventEmitter {
         frame: false,
         resizable: false,
         movable: true,
+        roundedCorners: false, // Disable system rounded corners, let CSS handle it
+        focusable: false, // Prevent window from showing focus borders
+        hasShadow: false, // Disable window shadow
+        vibrancy: undefined, // Disable macOS vibrancy effects
+        visualEffectState: 'inactive', // Disable visual effects
         show: false, // Don't show until positioned correctly
         webPreferences: {
           nodeIntegration: true,
@@ -98,13 +103,13 @@ export class WindowManager extends EventEmitter {
                   // Use correct window dimensions for final design
                   const size = {
                     width: 471,
-                    height: 58
+                    height: 62
                   };
                   console.log('📐 Using Figma design size:', size);
                   return size;
                 }
                 console.log('⚠️ Using fallback size');
-                return { width: 471, height: 58 }; // Correct design size
+                return { width: 471, height: 62 }; // Correct design size
               })()
             `);
             
@@ -117,7 +122,7 @@ export class WindowManager extends EventEmitter {
               console.log(`📐 Window resized to: ${contentSize.width}x${contentSize.height}`);
             } else {
               console.warn('⚠️ Invalid content size, using fallback');
-              overlayWindow.setSize(471, 58);
+              overlayWindow.setSize(471, 62);
             }
             
             // Position window
@@ -130,7 +135,7 @@ export class WindowManager extends EventEmitter {
           } catch (error) {
             console.error('❌ Error sizing/positioning overlay:', error);
             // Fallback: use default size and show anyway
-            overlayWindow.setSize(471, 58);
+            overlayWindow.setSize(471, 62);
             this.positionOverlay(overlayWindow, 'recording-controls');
             overlayWindow.show();
             console.log('✅ Recording overlay shown with fallback sizing');

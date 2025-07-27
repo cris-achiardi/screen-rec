@@ -34,11 +34,11 @@ export class AudioLevelMonitor extends EventEmitter {
       this.analyserMic = audioContext.createAnalyser();
       this.analyserSystem = audioContext.createAnalyser();
 
-      // Configure analysers for better performance
+      // Configure analysers for responsive audio visualization
       this.analyserMic.fftSize = 256;
       this.analyserSystem.fftSize = 256;
-      this.analyserMic.smoothingTimeConstant = 0.8;
-      this.analyserSystem.smoothingTimeConstant = 0.8;
+      this.analyserMic.smoothingTimeConstant = 0.3; // More responsive - faster decay
+      this.analyserSystem.smoothingTimeConstant = 0.3; // More responsive - faster decay
 
       // Connect to gain nodes
       micGain.connect(this.analyserMic);
@@ -112,10 +112,13 @@ export class AudioLevelMonitor extends EventEmitter {
 
       const rms = Math.sqrt(sum / bufferLength);
       
-      // Apply sensitivity boost and smoothing curve for better visualization
-      // This makes quiet sounds more visible while keeping loud sounds controlled
+      // Apply noise gate and sensitivity boost for better visualization
+      // Filter out background noise at low volumes
+      if (rms < 0.06) return 0; // Very strong noise gate - eliminate background noise
+      
+      // Apply moderate sensitivity boost for better visualization
       let sensitiveLevel = rms * 3; // 3x sensitivity boost
-      sensitiveLevel = Math.pow(sensitiveLevel, 0.6); // Compress dynamic range slightly
+      sensitiveLevel = Math.pow(sensitiveLevel, 0.6); // Compression for smoother response
       
       return Math.min(sensitiveLevel, 1); // Normalize to 0-1
     } catch (error) {

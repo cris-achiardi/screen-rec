@@ -209,16 +209,27 @@ export class ComposedRecordingService {
     }
   }
 
-  private getBestMimeType(): string {
-    // Prioritize hardware-accelerated codecs
-    const types = [
+  private getBestMimeType(preferredFormat?: 'webm' | 'mp4'): string {
+    // Define codec preferences based on format
+    const webmTypes = [
       'video/webm;codecs=h264,opus',
-      'video/mp4;codecs=h264,aac',
       'video/webm;codecs=vp9,opus',
       'video/webm;codecs=vp8,opus',
-      'video/webm',
+      'video/webm'
+    ];
+    
+    const mp4Types = [
+      'video/mp4;codecs=h264,aac',
       'video/mp4'
     ];
+    
+    // Choose types based on preferred format
+    let types: string[];
+    if (preferredFormat === 'mp4') {
+      types = [...mp4Types, ...webmTypes]; // Prefer MP4, fallback to WebM
+    } else {
+      types = [...webmTypes, ...mp4Types]; // Prefer WebM, fallback to MP4
+    }
     
     for (const type of types) {
       if (MediaRecorder.isTypeSupported(type)) {
@@ -230,9 +241,9 @@ export class ComposedRecordingService {
     return 'video/webm'; // fallback
   }
 
-  private getRecordingOptions(config: ComposedRecordingConfig): MediaRecorderOptions {
+  private getRecordingOptions(config: ComposedRecordingConfig & { format?: 'webm' | 'mp4' }): MediaRecorderOptions {
     const options: MediaRecorderOptions = {
-      mimeType: this.getBestMimeType()
+      mimeType: this.getBestMimeType(config.format)
     };
     
     // Set bitrates based on quality  
@@ -691,7 +702,7 @@ export class ComposedRecordingService {
   async startComposedRecording(
     screenStream: MediaStream,
     webcamStream: MediaStream | null,
-    config: ComposedRecordingConfig,
+    config: ComposedRecordingConfig & { format?: 'webm' | 'mp4' },
     microphoneStream?: MediaStream | null
   ): Promise<void> {
     if (this.isRecording) {

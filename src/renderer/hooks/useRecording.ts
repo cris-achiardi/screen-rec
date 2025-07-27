@@ -18,6 +18,7 @@ export const useRecording = () => {
     isRecording,
     isPaused,
     currentQuality,
+    currentFormat,
     recordingConfig,
     webcamEnabled,
     webcamPosition,
@@ -101,7 +102,8 @@ export const useRecording = () => {
           quality: effectiveQuality,
           webcamPosition,
           webcamSize,
-          webcamStyle
+          webcamStyle,
+          format: currentFormat
         },
         currentMicrophoneStream
       );
@@ -145,8 +147,8 @@ export const useRecording = () => {
       // Stop composed recording and get the single combined blob
       const composedBlob = await composedRecordingService.stopComposedRecording();
       
-      // Generate base filename
-      const baseName = fileService.generateFileName('screenrec');
+      // Generate base filename with correct extension
+      const baseName = fileService.generateFileName('screenrec', currentFormat);
       
       // Save the single combined file (like Loom!)
       const savedFileName = await fileService.saveRecording(composedBlob, baseName);

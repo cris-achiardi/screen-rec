@@ -10,7 +10,7 @@ const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showSourceSelector, setShowSourceSelector] = useState(false);
   const [showWebcamPreview, setShowWebcamPreview] = useState(true);
-  const { currentQuality, setQuality, webcamEnabled } = useAppStore();
+  const { currentQuality, setQuality, currentFormat, setFormat, webcamEnabled } = useAppStore();
   
   const {
     isRecording,
@@ -209,6 +209,30 @@ const App: React.FC = () => {
                     }`}
                   >
                     {quality}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Format Selector - only show when not recording */}
+          {!isRecording && (
+            <div className="mt-8">
+              <label className="block text-sm font-medium text-gray-300 mb-3">
+                Video Format
+              </label>
+              <div className="flex space-x-2">
+                {['webm', 'mp4'].map((format) => (
+                  <button
+                    key={format}
+                    onClick={() => setFormat(format as any)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      currentFormat === format
+                        ? 'bg-green-600 text-white'
+                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                    }`}
+                  >
+                    {format.toUpperCase()}
                   </button>
                 ))}
               </div>

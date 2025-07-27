@@ -16,13 +16,13 @@ export class FileService {
     return FileService.instance;
   }
   
-  generateFileName(prefix: string = 'screenrec'): string {
+  generateFileName(prefix: string = 'screenrec', extension: string = 'webm'): string {
     const now = new Date();
     const timestamp = now.toISOString()
       .replace(/[:.]/g, '-')
       .slice(0, -5); // Remove milliseconds and Z
     
-    return `${prefix}_${timestamp}.webm`;
+    return `${prefix}_${timestamp}.${extension}`;
   }
   
   async saveRecording(blob: Blob, fileName?: string): Promise<string> {

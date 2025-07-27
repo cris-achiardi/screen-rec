@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { VideoQuality, RecordingConfig, HardwareInfo } from '../types';
+import { VideoQuality, VideoFormat, RecordingConfig, HardwareInfo } from '../types';
 import { WebcamStyle, DEFAULT_WEBCAM_STYLE } from '../services/WebcamStyleService';
 
 interface AppState {
@@ -10,6 +10,7 @@ interface AppState {
   
   // Configuration
   currentQuality: VideoQuality;
+  currentFormat: VideoFormat;
   recordingConfig: RecordingConfig;
   
   // Webcam settings
@@ -32,6 +33,7 @@ interface AppState {
   // Actions
   setRecordingState: (isRecording: boolean, isPaused?: boolean) => void;
   setQuality: (quality: VideoQuality) => void;
+  setFormat: (format: VideoFormat) => void;
   updateRecordingConfig: (config: Partial<RecordingConfig>) => void;
   
   // Webcam actions
@@ -63,6 +65,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isRecording: false,
   isPaused: false,
   currentQuality: '1080p',
+  currentFormat: 'webm',
   recordingConfig: defaultRecordingConfig,
   
   // Webcam initial state
@@ -91,6 +94,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     currentQuality: quality,
     recordingConfig: { ...get().recordingConfig, quality }
   }),
+  
+  setFormat: (format: VideoFormat) => set({ currentFormat: format }),
   
   updateRecordingConfig: (config: Partial<RecordingConfig>) => set({
     recordingConfig: { ...get().recordingConfig, ...config }

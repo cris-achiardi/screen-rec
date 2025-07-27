@@ -1,4 +1,5 @@
 export type VideoQuality = '1080p' | '2k' | '4k';
+export type VideoFormat = 'webm' | 'mp4';
 
 export interface RecordingConfig {
   quality: VideoQuality;

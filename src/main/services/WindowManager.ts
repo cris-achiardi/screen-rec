@@ -167,21 +167,21 @@ export class WindowManager extends EventEmitter {
       const displays = screen.getAllDisplays();
       const primaryDisplay = displays[0];
       
-      // Use bounds for window size (full screen including menu bar area)
-      const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.bounds;
-      
-      // Get work area (available desktop space excluding menu bar) for selection constraints
+      // Use work area for window size (available desktop space excluding menu bar)
       const { width: workWidth, height: workHeight, x: workX, y: workY } = primaryDisplay.workArea;
       
-      console.log(`📐 Creating fullscreen area selector: ${screenWidth}x${screenHeight} at (${screenX}, ${screenY})`);
-      console.log(`📐 Work area for selection: ${workWidth}x${workHeight} at (${workX}, ${workY})`);
+      // Get full bounds for reference
+      const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.bounds;
       
-      // Create fullscreen transparent window for area selection
+      console.log(`📐 Creating work area selector: ${workWidth}x${workHeight} at (${workX}, ${workY})`);
+      console.log(`📐 Full screen bounds: ${screenWidth}x${screenHeight} at (${screenX}, ${screenY})`);
+      
+      // Create window covering only work area (no menu bar area)
       const selectorWindow = new BrowserWindow({
-        width: screenWidth,
-        height: screenHeight,
-        x: screenX,
-        y: screenY,
+        width: workWidth,
+        height: workHeight,
+        x: workX,
+        y: workY,
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
@@ -229,7 +229,7 @@ export class WindowManager extends EventEmitter {
       // Send work area dimensions to constrain selection
       selectorWindow.webContents.once('dom-ready', () => {
         selectorWindow.webContents.send('area-selector:work-area', {
-          workArea: { x: workX, y: workY, width: workWidth, height: workHeight },
+          workArea: { x: 0, y: 0, width: workWidth, height: workHeight }, // Window coordinates start at 0,0
           fullScreen: { x: screenX, y: screenY, width: screenWidth, height: screenHeight }
         });
       });

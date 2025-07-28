@@ -394,7 +394,13 @@
             // Control buttons
             document.getElementById('closeBtn').addEventListener('click', handleCancel);
             document.getElementById('cancelBtn').addEventListener('click', handleCancel);
-            document.getElementById('confirmBtn').addEventListener('click', handleConfirm);
+            
+            const confirmBtn = document.getElementById('confirmBtn');
+            console.log('🔧 Setting up confirmBtn event listener:', confirmBtn);
+            confirmBtn.addEventListener('click', (e) => {
+                console.log('🖱️ CONFIRM BUTTON CLICKED - EVENT RECEIVED');
+                handleConfirm();
+            });
 
             // ESC key handling with multiple approaches
             document.addEventListener('keydown', handleKeyDown, true);
@@ -575,6 +581,12 @@
         function constrainSelectionToBounds() {
             // Ensure selection never goes outside work area bounds
             // This prevents coordinates that could extend into menu bar when converted
+            
+            // Safety check: ensure workArea is defined before using it
+            if (!workArea || !selectionArea) {
+                console.warn('⚠️ constrainSelectionToBounds called before workArea/selectionArea initialized');
+                return;
+            }
             
             const minX = workArea.x;
             const minY = workArea.y; 
@@ -1078,6 +1090,7 @@
         }
 
         function handleConfirm() {
+            console.log('🚀 HANDLECONFIRM FUNCTION CALLED - DEBUG CHECK');
             console.log('✅ Area selection confirmed (window coordinates):', selectionArea);
             
             // Convert window coordinates to screen coordinates for recording
@@ -1101,49 +1114,21 @@
                 console.warn('⚠️ No work area offset data available - coordinates may be incorrect');
             }
             
-            // CRITICAL FIX: Always work in absolute screen coordinates 
-            // Following ChatGPT suggestion: unify coordinate system to absolute screen coords
-            
-            // Step 1: Calculate offset between work area and full screen
-            const offset = {
-                x: screenX, // Usually 0
-                y: screenY  // Usually 38 on macOS (menu bar height)
-            };
-            
-            // Step 2: Convert selection area to absolute screen coordinates
-            const absoluteArea = {
-                x: selectionArea.x + offset.x,
-                y: selectionArea.y + offset.y,
-                width: selectionArea.width,
-                height: selectionArea.height
-            };
-            
-            // Step 3: CRITICAL CLAMP - ensure we never go into menu bar zone
-            // Selection area Y should never be less than work area start
-            if (absoluteArea.y < window.workAreaOffset.y) {
-                absoluteArea.y = window.workAreaOffset.y;
-                console.log(`🔒 Menu bar protection: Clamped Y from ${selectionArea.y + offset.y} to ${window.workAreaOffset.y}`);
-            }
-            
-            // Step 4: Additional safety - clamp to screen bounds
-            if (absoluteArea.x < 0) absoluteArea.x = 0;
-            if (absoluteArea.y < 0) absoluteArea.y = 0;
-            
             const areaData = {
-                x: absoluteArea.x,
-                y: absoluteArea.y,
-                width: absoluteArea.width,
-                height: absoluteArea.height,
+                x: selectionArea.x + screenX,
+                y: selectionArea.y + screenY,
+                width: selectionArea.width,
+                height: selectionArea.height,
                 aspectRatio: selectedPreset,
                 displayId: '0'
             };
             
-            console.log('📐 Final converted coordinates:');
-            console.log(`  - Window coords: (${selectionArea.x}, ${selectionArea.y})`);
-            console.log(`  - Offset: (${screenX}, ${screenY})`);
-            console.log(`  - Raw calculation: (${selectionArea.x + screenX}, ${selectionArea.y + screenY})`);
-            console.log(`  - Final screen coords: (${areaData.x}, ${areaData.y})`);
-            console.log(`  - Work area bounds: Y ${window.workAreaOffset?.y} to ${(window.workAreaOffset?.y || 0) + (window.workArea?.height || 0)}`);
+            console.log('📐 COORDINATE CONVERSION ANALYSIS:');
+            console.log(`  - Selection in window: (${selectionArea.x}, ${selectionArea.y}) ${selectionArea.width}×${selectionArea.height}`);
+            console.log(`  - Work area offset: (${screenX}, ${screenY})`);
+            console.log(`  - Expected screen coords: (${selectionArea.x + screenX}, ${selectionArea.y + screenY})`);
+            console.log(`  - Actual sent coords: (${areaData.x}, ${areaData.y})`);
+            console.log(`  - Offset applied correctly: ${areaData.x === selectionArea.x + screenX && areaData.y === selectionArea.y + screenY}`);
             
             ipcRenderer.send('area-selector:selection-complete', areaData);
         }

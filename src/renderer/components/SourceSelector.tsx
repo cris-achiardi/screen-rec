@@ -264,12 +264,12 @@ const SourceCard: React.FC<SourceCardProps> = ({ source, isSelected, onClick, ic
       onClick={onClick}
       className={`relative p-3 rounded-lg border-2 transition-all duration-200 text-left ${
         isSelected
-          ? 'border-blue-500 bg-blue-500/20'
-          : 'border-gray-600 bg-gray-700 hover:border-gray-500 hover:bg-gray-600'
+          ? 'border-blue-500 bg-blue-50'
+          : 'border-gray-300 bg-white hover:border-gray-400 hover:bg-gray-50'
       }`}
     >
       {/* Thumbnail */}
-      <div className="aspect-video bg-gray-800 rounded mb-2 overflow-hidden">
+      <div className="aspect-video bg-gray-100 rounded mb-2 overflow-hidden">
         <img
           src={source.thumbnail}
           alt={source.name}

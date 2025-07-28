@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Area Selector</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide-react.js"></script>
     <style>
         * {
             margin: 0;
@@ -17,259 +21,471 @@
             overflow: hidden;
             cursor: crosshair;
             user-select: none;
-        }
-        
-        .area-selector {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
             height: 100vh;
-            background: transparent;
+            width: 100vw;
         }
         
-        /* Dark overlay outside selection */
-        .overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
+        #root {
             height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            pointer-events: none;
-        }
-        
-        /* Selection rectangle */
-        .selection-rect {
-            position: absolute;
-            background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(2px);
-            border: 2px dashed #9ca3af;
-            border-radius: 4px;
-            cursor: grab;
-        }
-        
-        .selection-rect.dragging {
-            cursor: grabbing;
-        }
-        
-        /* Resize handles */
-        .resize-handle {
-            position: absolute;
-            width: 16px;
-            height: 16px;
-            background: #9ca3af;
-            border: 2px solid white;
-            border-radius: 50%;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        }
-        
-        .resize-handle.nw { top: -8px; left: -8px; cursor: nw-resize; }
-        .resize-handle.ne { top: -8px; right: -8px; cursor: ne-resize; }
-        .resize-handle.sw { bottom: -8px; left: -8px; cursor: sw-resize; }
-        .resize-handle.se { bottom: -8px; right: -8px; cursor: se-resize; }
-        .resize-handle.n { top: -8px; left: 50%; transform: translateX(-50%); cursor: n-resize; }
-        .resize-handle.s { bottom: -8px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
-        .resize-handle.w { left: -8px; top: 50%; transform: translateY(-50%); cursor: w-resize; }
-        .resize-handle.e { right: -8px; top: 50%; transform: translateY(-50%); cursor: e-resize; }
-        
-        /* Center info display */
-        .selection-info {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.8);
-            color: white;
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-size: 14px;
-            font-weight: 500;
-            text-align: center;
-            pointer-events: none;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-        }
-        
-        .selection-info .dimensions {
-            margin-bottom: 2px;
-        }
-        
-        .selection-info .aspect-ratio {
-            font-size: 12px;
-            color: #d1d5db;
-        }
-        
-        /* Control panel */
-        .control-panel {
-            position: absolute;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-            padding: 16px;
-            min-width: 320px;
-            border: 1px solid #e5e7eb;
-        }
-        
-        .control-panel h3 {
-            font-size: 18px;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        
-        .close-btn {
-            padding: 8px;
-            background: none;
-            border: none;
-            cursor: pointer;
-            border-radius: 6px;
-            color: #6b7280;
-        }
-        
-        .close-btn:hover {
-            background: #f3f4f6;
-        }
-        
-        .preset-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-            margin-bottom: 16px;
-        }
-        
-        .preset-btn {
-            padding: 12px 8px;
-            border: 2px solid #e5e7eb;
-            background: white;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            text-align: center;
-        }
-        
-        .preset-btn:hover {
-            border-color: #d1d5db;
-            background: #f9fafb;
-        }
-        
-        .preset-btn.active {
-            border-color: #3b82f6;
-            background: #eff6ff;
-            color: #3b82f6;
-        }
-        
-        .preset-icon {
-            width: 20px;
-            height: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .preset-name {
-            font-size: 12px;
-            font-weight: 500;
-            line-height: 1.2;
-        }
-        
-        .info-panel {
-            background: #f9fafb;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 16px;
-        }
-        
-        .info-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-            font-size: 14px;
-        }
-        
-        .info-label {
-            color: #6b7280;
-            margin-bottom: 2px;
-        }
-        
-        .info-value {
-            color: #111827;
-            font-weight: 500;
-        }
-        
-        .action-buttons {
-            display: flex;
-            gap: 12px;
-        }
-        
-        .btn {
-            flex: 1;
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        
-        .btn-cancel {
-            background: white;
-            border: 1px solid #d1d5db;
-            color: #6b7280;
-        }
-        
-        .btn-cancel:hover {
-            background: #f9fafb;
-            color: #374151;
-        }
-        
-        .btn-confirm {
-            background: #3b82f6;
-            border: 1px solid #3b82f6;
-            color: white;
-        }
-        
-        .btn-confirm:hover {
-            background: #2563eb;
-            border-color: #2563eb;
+            width: 100%;
         }
     </style>
 </head>
 <body>
-    <div class="area-selector" id="areaSelector">
-        <!-- This will be populated by JavaScript -->
-    </div>
+    <div id="root"></div>
     
-    <script>
-        // Basic area selector implementation - will be replaced with React component
-        console.log('Area selector loaded');
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+        const { Square, RectangleHorizontal, RectangleVertical, Maximize2, X } = lucide;
         
-        // For now, just show a message and allow cancellation
-        document.body.innerHTML = `
-            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 32px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); text-align: center;">
-                <h2 style="margin-bottom: 16px; color: #374151;">Area Selector</h2>
-                <p style="margin-bottom: 24px; color: #6b7280;">Area selector implementation in progress...</p>
-                <button onclick="cancelSelection()" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer;">Cancel</button>
-            </div>
-        `;
-        
-        function cancelSelection() {
-            const { ipcRenderer } = require('electron');
-            ipcRenderer.send('area-selector:cancelled');
-        }
-        
-        // ESC key to cancel
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                cancelSelection();
+        const ASPECT_RATIO_PRESETS = [
+            {
+                id: 'square',
+                name: 'Square (1:1)',
+                ratio: 1,
+                icon: React.createElement(Square, { size: 20 })
+            },
+            {
+                id: 'horizontal',
+                name: 'Horizontal (16:9)',
+                ratio: 16/9,
+                icon: React.createElement(RectangleHorizontal, { size: 20 })
+            },
+            {
+                id: 'vertical',
+                name: 'Vertical (9:16)',
+                ratio: 9/16,
+                icon: React.createElement(RectangleVertical, { size: 20 })
+            },
+            {
+                id: 'custom',
+                name: 'Custom',
+                ratio: 0,
+                icon: React.createElement(Maximize2, { size: 20 })
             }
-        });
+        ];
+
+        const AreaSelector = () => {
+            const [selectedPreset, setSelectedPreset] = useState('horizontal');
+            const [selectionArea, setSelectionArea] = useState({
+                x: Math.round(window.screen.width * 0.25),
+                y: Math.round(window.screen.height * 0.25),
+                width: Math.round(window.screen.width * 0.5),
+                height: Math.round(window.screen.height * 0.5),
+                aspectRatio: 'horizontal',
+                displayId: '0'
+            });
+            
+            const [isDragging, setIsDragging] = useState(false);
+            const [isResizing, setIsResizing] = useState(false);
+            const [resizeHandle, setResizeHandle] = useState('');
+            const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+            const [initialArea, setInitialArea] = useState(null);
+
+            // Initialize selection area based on preset
+            useEffect(() => {
+                const preset = ASPECT_RATIO_PRESETS.find(p => p.id === selectedPreset);
+                if (!preset || preset.ratio === 0) return;
+
+                const maxWidth = window.screen.width * 0.8;
+                const maxHeight = window.screen.height * 0.8;
+                
+                let newWidth, newHeight;
+                
+                if (preset.ratio > 1) {
+                    newWidth = Math.min(maxWidth, 800);
+                    newHeight = newWidth / preset.ratio;
+                } else {
+                    newHeight = Math.min(maxHeight, 600);
+                    newWidth = newHeight * preset.ratio;
+                }
+
+                setSelectionArea(prev => ({
+                    ...prev,
+                    x: Math.round((window.screen.width - newWidth) / 2),
+                    y: Math.round((window.screen.height - newHeight) / 2),
+                    width: Math.round(newWidth),
+                    height: Math.round(newHeight),
+                    aspectRatio: selectedPreset
+                }));
+            }, [selectedPreset]);
+
+            const handleMouseDown = useCallback((e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragging(true);
+                setDragStart({ x: e.clientX, y: e.clientY });
+                setInitialArea({ ...selectionArea });
+            }, [selectionArea]);
+
+            const handleResizeMouseDown = useCallback((e, handle) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsResizing(true);
+                setResizeHandle(handle);
+                setDragStart({ x: e.clientX, y: e.clientY });
+                setInitialArea({ ...selectionArea });
+            }, [selectionArea]);
+
+            const handleMouseMove = useCallback((e) => {
+                if ((!isDragging && !isResizing) || !initialArea) return;
+
+                const deltaX = e.clientX - dragStart.x;
+                const deltaY = e.clientY - dragStart.y;
+
+                if (isDragging) {
+                    const newX = Math.max(0, Math.min(
+                        window.screen.width - initialArea.width,
+                        initialArea.x + deltaX
+                    ));
+                    const newY = Math.max(0, Math.min(
+                        window.screen.height - initialArea.height,
+                        initialArea.y + deltaY
+                    ));
+
+                    setSelectionArea(prev => ({
+                        ...prev,
+                        x: newX,
+                        y: newY
+                    }));
+                } else if (isResizing) {
+                    let newX = initialArea.x;
+                    let newY = initialArea.y;
+                    let newWidth = initialArea.width;
+                    let newHeight = initialArea.height;
+
+                    switch (resizeHandle) {
+                        case 'nw':
+                            newX = Math.max(0, initialArea.x + deltaX);
+                            newY = Math.max(0, initialArea.y + deltaY);
+                            newWidth = initialArea.width - (newX - initialArea.x);
+                            newHeight = initialArea.height - (newY - initialArea.y);
+                            break;
+                        case 'ne':
+                            newY = Math.max(0, initialArea.y + deltaY);
+                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
+                            newHeight = initialArea.height - (newY - initialArea.y);
+                            break;
+                        case 'sw':
+                            newX = Math.max(0, initialArea.x + deltaX);
+                            newWidth = initialArea.width - (newX - initialArea.x);
+                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            break;
+                        case 'se':
+                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
+                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            break;
+                        case 'n':
+                            newY = Math.max(0, initialArea.y + deltaY);
+                            newHeight = initialArea.height - (newY - initialArea.y);
+                            break;
+                        case 's':
+                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            break;
+                        case 'w':
+                            newX = Math.max(0, initialArea.x + deltaX);
+                            newWidth = initialArea.width - (newX - initialArea.x);
+                            break;
+                        case 'e':
+                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
+                            break;
+                    }
+
+                    const minSize = 50;
+                    if (newWidth < minSize) {
+                        newWidth = minSize;
+                        if (resizeHandle.includes('w')) newX = initialArea.x + initialArea.width - minSize;
+                    }
+                    if (newHeight < minSize) {
+                        newHeight = minSize;
+                        if (resizeHandle.includes('n')) newY = initialArea.y + initialArea.height - minSize;
+                    }
+
+                    if (newX + newWidth > window.screen.width) {
+                        newWidth = window.screen.width - newX;
+                    }
+                    if (newY + newHeight > window.screen.height) {
+                        newHeight = window.screen.height - newY;
+                    }
+
+                    setSelectionArea(prev => ({
+                        ...prev,
+                        x: newX,
+                        y: newY,
+                        width: newWidth,
+                        height: newHeight
+                    }));
+                }
+            }, [isDragging, isResizing, dragStart, initialArea, resizeHandle]);
+
+            const handleMouseUp = useCallback(() => {
+                setIsDragging(false);
+                setIsResizing(false);
+                setResizeHandle('');
+                setDragStart({ x: 0, y: 0 });
+                setInitialArea(null);
+            }, []);
+
+            useEffect(() => {
+                if (isDragging || isResizing) {
+                    document.addEventListener('mousemove', handleMouseMove);
+                    document.addEventListener('mouseup', handleMouseUp);
+                    return () => {
+                        document.removeEventListener('mousemove', handleMouseMove);
+                        document.removeEventListener('mouseup', handleMouseUp);
+                    };
+                }
+            }, [isDragging, isResizing, handleMouseMove, handleMouseUp]);
+
+            const handleConfirm = () => {
+                const { ipcRenderer } = require('electron');
+                ipcRenderer.send('area-selector:selection-complete', selectionArea);
+            };
+
+            const handleCancel = () => {
+                const { ipcRenderer } = require('electron');
+                ipcRenderer.send('area-selector:cancelled');
+            };
+
+            const formatDimensions = (width, height) => `${width}×${height}`;
+            
+            const getAspectRatioDisplay = (width, height) => {
+                const ratio = width / height;
+                const preset = ASPECT_RATIO_PRESETS.find(p => Math.abs(p.ratio - ratio) < 0.01);
+                return preset ? preset.name : `${ratio.toFixed(2)}:1`;
+            };
+
+            // ESC key to cancel
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (e.key === 'Escape') {
+                        handleCancel();
+                    }
+                };
+                document.addEventListener('keydown', handleKeyDown);
+                return () => document.removeEventListener('keydown', handleKeyDown);
+            }, []);
+
+            return React.createElement('div', {
+                style: {
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    width: '100vw',
+                    height: '100vh',
+                    cursor: 'crosshair'
+                }
+            }, [
+                // Dark overlay outside selection
+                React.createElement('div', {
+                    key: 'overlay',
+                    style: {
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: '100%',
+                        background: 'rgba(0, 0, 0, 0.5)',
+                        clipPath: `polygon(0% 0%, 0% 100%, ${selectionArea.x}px 100%, ${selectionArea.x}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px 100%, 100% 100%, 100% 0%)`
+                    }
+                }),
+
+                // Selection rectangle
+                React.createElement('div', {
+                    key: 'selection',
+                    style: {
+                        position: 'absolute',
+                        left: selectionArea.x,
+                        top: selectionArea.y,
+                        width: selectionArea.width,
+                        height: selectionArea.height,
+                        background: 'rgba(255, 255, 255, 0.2)',
+                        backdropFilter: 'blur(2px)',
+                        border: '2px dashed #9CA3AF',
+                        borderRadius: '4px',
+                        cursor: isDragging ? 'grabbing' : 'grab'
+                    },
+                    onMouseDown: handleMouseDown
+                }, [
+                    // Resize handles
+                    ...(['nw', 'ne', 'sw', 'se', 'n', 's', 'w', 'e'].map(handle => {
+                        const positions = {
+                            nw: { top: -8, left: -8, cursor: 'nw-resize' },
+                            ne: { top: -8, right: -8, cursor: 'ne-resize' },
+                            sw: { bottom: -8, left: -8, cursor: 'sw-resize' },
+                            se: { bottom: -8, right: -8, cursor: 'se-resize' },
+                            n: { top: -8, left: '50%', transform: 'translateX(-50%)', cursor: 'n-resize' },
+                            s: { bottom: -8, left: '50%', transform: 'translateX(-50%)', cursor: 's-resize' },
+                            w: { left: -8, top: '50%', transform: 'translateY(-50%)', cursor: 'w-resize' },
+                            e: { right: -8, top: '50%', transform: 'translateY(-50%)', cursor: 'e-resize' }
+                        };
+
+                        return React.createElement('div', {
+                            key: handle,
+                            style: {
+                                position: 'absolute',
+                                width: 16,
+                                height: 16,
+                                background: '#9CA3AF',
+                                border: '2px solid white',
+                                borderRadius: '50%',
+                                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+                                ...positions[handle]
+                            },
+                            onMouseDown: (e) => handleResizeMouseDown(e, handle)
+                        });
+                    })),
+
+                    // Center info display
+                    React.createElement('div', {
+                        key: 'info',
+                        style: {
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            background: 'rgba(0, 0, 0, 0.8)',
+                            color: 'white',
+                            padding: '8px 12px',
+                            borderRadius: '4px',
+                            fontSize: '14px',
+                            fontWeight: '500',
+                            textAlign: 'center',
+                            pointerEvents: 'none',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)'
+                        }
+                    }, [
+                        React.createElement('div', { key: 'dimensions' }, formatDimensions(selectionArea.width, selectionArea.height)),
+                        React.createElement('div', { key: 'ratio', style: { fontSize: '12px', color: '#d1d5db' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height))
+                    ])
+                ]),
+
+                // Control panel
+                React.createElement('div', {
+                    key: 'panel',
+                    style: {
+                        position: 'absolute',
+                        top: Math.max(20, selectionArea.y - 120),
+                        left: Math.max(20, Math.min(window.screen.width - 340, selectionArea.x)),
+                        background: 'white',
+                        borderRadius: '12px',
+                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+                        padding: '16px',
+                        minWidth: '320px',
+                        border: '1px solid #e5e7eb'
+                    }
+                }, [
+                    // Header
+                    React.createElement('div', {
+                        key: 'header',
+                        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }
+                    }, [
+                        React.createElement('h3', { key: 'title', style: { fontSize: '18px', fontWeight: '600', color: '#374151' } }, 'Select Recording Area'),
+                        React.createElement('button', {
+                            key: 'close',
+                            onClick: handleCancel,
+                            style: { padding: '8px', background: 'none', border: 'none', cursor: 'pointer', borderRadius: '6px', color: '#6b7280' }
+                        }, React.createElement(X, { size: 16 }))
+                    ]),
+
+                    // Format presets
+                    React.createElement('div', {
+                        key: 'presets',
+                        style: { marginBottom: '16px' }
+                    }, [
+                        React.createElement('label', { key: 'label', style: { display: 'block', fontSize: '14px', fontWeight: '500', color: '#374151', marginBottom: '8px' } }, 'Format Presets'),
+                        React.createElement('div', {
+                            key: 'grid',
+                            style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }
+                        }, ASPECT_RATIO_PRESETS.map(preset => 
+                            React.createElement('button', {
+                                key: preset.id,
+                                onClick: () => setSelectedPreset(preset.id),
+                                style: {
+                                    padding: '12px 8px',
+                                    border: selectedPreset === preset.id ? '2px solid #3b82f6' : '2px solid #e5e7eb',
+                                    background: selectedPreset === preset.id ? '#eff6ff' : 'white',
+                                    color: selectedPreset === preset.id ? '#3b82f6' : '#374151',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    textAlign: 'center',
+                                    fontSize: '12px',
+                                    fontWeight: '500'
+                                }
+                            }, [
+                                React.createElement('div', { key: 'icon', style: { marginBottom: '2px' } }, preset.icon),
+                                React.createElement('span', { key: 'name' }, preset.name)
+                            ])
+                        ))
+                    ]),
+
+                    // Current selection info
+                    React.createElement('div', {
+                        key: 'info-panel',
+                        style: {
+                            background: '#f9fafb',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '8px',
+                            padding: '12px',
+                            marginBottom: '16px'
+                        }
+                    }, React.createElement('div', {
+                        style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '14px' }
+                    }, [
+                        React.createElement('div', { key: 'dimensions' }, [
+                            React.createElement('div', { key: 'label', style: { color: '#6b7280', marginBottom: '2px' } }, 'Dimensions:'),
+                            React.createElement('div', { key: 'value', style: { color: '#111827', fontWeight: '500' } }, formatDimensions(selectionArea.width, selectionArea.height))
+                        ]),
+                        React.createElement('div', { key: 'ratio' }, [
+                            React.createElement('div', { key: 'label', style: { color: '#6b7280', marginBottom: '2px' } }, 'Aspect Ratio:'),
+                            React.createElement('div', { key: 'value', style: { color: '#111827', fontWeight: '500' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height))
+                        ])
+                    ])),
+
+                    // Action buttons
+                    React.createElement('div', {
+                        key: 'actions',
+                        style: { display: 'flex', gap: '12px' }
+                    }, [
+                        React.createElement('button', {
+                            key: 'cancel',
+                            onClick: handleCancel,
+                            style: {
+                                flex: 1,
+                                padding: '8px 16px',
+                                background: 'white',
+                                border: '1px solid #d1d5db',
+                                color: '#6b7280',
+                                borderRadius: '8px',
+                                fontWeight: '500',
+                                cursor: 'pointer'
+                            }
+                        }, 'Cancel'),
+                        React.createElement('button', {
+                            key: 'confirm',
+                            onClick: handleConfirm,
+                            style: {
+                                flex: 1,
+                                padding: '8px 16px',
+                                background: '#3b82f6',
+                                border: '1px solid #3b82f6',
+                                color: 'white',
+                                borderRadius: '8px',
+                                fontWeight: '500',
+                                cursor: 'pointer'
+                            }
+                        }, 'Start Recording')
+                    ])
+                ])
+            ]);
+        };
+
+        // Render the component
+        ReactDOM.render(React.createElement(AreaSelector), document.getElementById('root'));
     </script>
 </body>
 </html>

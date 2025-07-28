@@ -64,7 +64,9 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
   const handleCustomAreaClick = async () => {
     try {
       console.log('🎯 Opening area selector window...');
-      await window.electronAPI.createAreaSelector();
+      console.log('🔧 About to call createAreaSelector via electronAPI');
+      const result = await window.electronAPI.createAreaSelector();
+      console.log('✅ createAreaSelector call completed with result:', result);
     } catch (error) {
       console.error('❌ Failed to open area selector:', error);
       setError('Failed to open area selector');
@@ -74,9 +76,12 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
   // Listen for area selection results
   useEffect(() => {
     const { ipcRenderer } = window.require('electron');
+    console.log('🔧 Setting up IPC listeners for area selection results');
 
     const handleAreaSelectionComplete = (event: any, areaData: any) => {
       console.log('📐 Area selection completed:', areaData);
+      console.log('🔍 Event object:', event);
+      console.log('🔍 This handler was called - checking if this is from fresh selection or cached data');
       
       // Create a custom DesktopSource for the selected area
       const customSource: DesktopSource = {

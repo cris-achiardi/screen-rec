@@ -412,25 +412,45 @@ export class ComposedRecordingService {
           // Draw screen video (crop to recording area if specified) if ready
           if (this.screenVideo.readyState >= 2 && this.screenVideo.videoWidth > 0) {
             if (this.currentConfig?.recordingArea) {
-              // CRITICAL FIX: Convert CSS pixel coordinates to physical pixels for precise cropping
+              // CRITICAL FIX: Handle video to screen coordinate scaling
               const cssArea = this.currentConfig.recordingArea;
+              
+              // Calculate scaling factors between screen dimensions and actual video dimensions
+              const screenWidth = window.screen.width * window.devicePixelRatio;
+              const screenHeight = window.screen.height * window.devicePixelRatio;
+              const videoWidth = this.screenVideo.videoWidth;
+              const videoHeight = this.screenVideo.videoHeight;
+              
+              const scaleX = videoWidth / screenWidth;
+              const scaleY = videoHeight / screenHeight;
+              
+              // Convert CSS area to physical pixels, then scale to video coordinates
               const physicalArea = toPhysicalPixels(cssArea);
+              const videoArea = {
+                x: physicalArea.x * scaleX,
+                y: physicalArea.y * scaleY,
+                width: physicalArea.width * scaleX,
+                height: physicalArea.height * scaleY
+              };
               
               // Log cropping details every 30 frames for debugging
               if (frameCount % 30 === 0) {
-                console.log(`🎬 Frame ${frameCount} - FIXED cropping:`, {
+                console.log(`🎬 Frame ${frameCount} - ENHANCED cropping:`, {
                   cssArea: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
                   physicalArea: `${physicalArea.x}, ${physicalArea.y}, ${physicalArea.width}×${physicalArea.height}`,
+                  videoArea: `${Math.round(videoArea.x)}, ${Math.round(videoArea.y)}, ${Math.round(videoArea.width)}×${Math.round(videoArea.height)}`,
+                  screenDimensions: `${screenWidth}×${screenHeight}`,
+                  videoDimensions: `${videoWidth}×${videoHeight}`,
+                  scaling: `${scaleX.toFixed(3)}x, ${scaleY.toFixed(3)}y`,
                   destination: `0, 0, ${canvasWidth}×${canvasHeight}`,
-                  videoSize: `${this.screenVideo.videoWidth}×${this.screenVideo.videoHeight}`,
                   devicePixelRatio: window.devicePixelRatio
                 });
               }
               
-              // Use physical pixels for drawImage to ensure precise cropping
+              // Use video-scaled coordinates for drawImage to ensure precise cropping
               this.ctx.drawImage(
                 this.screenVideo,
-                physicalArea.x, physicalArea.y, physicalArea.width, physicalArea.height, // Source rectangle (physical pixels)
+                Math.round(videoArea.x), Math.round(videoArea.y), Math.round(videoArea.width), Math.round(videoArea.height), // Source rectangle (video coordinates)
                 0, 0, canvasWidth, canvasHeight // Destination rectangle (scale to canvas)
               );
             } else {

@@ -378,12 +378,54 @@ Custom area recording is now fully functional with perfect coordinate alignment 
 - ✅ **Webcam positioning**: Y-coordinate correctly clamped (24→38) to avoid menu bar
 - ✅ **No scaling artifacts**: Video no longer appears stretched or distorted
 
-### Outstanding Issues (Day 3)
-**Remaining Problems Identified**:
-1. **Area cropping incomplete**: Final video records full screen height including menu bar, despite smaller area selection
-2. **Webcam window positioning imprecise**: Camera window centers instead of matching exact area selector position (especially for vertical 9:16 aspect ratios positioned to screen sides)
+### Day 3 (Continued) - Final Area Cropping and Webcam Positioning Fixes
+**Problems Addressed**: Two remaining critical issues
+1. **Video cropping showing menu bar**: Despite smaller area selection, final video included full screen height
+2. **Webcam window positioning imprecise**: Camera window centered instead of matching exact area selector position
 
-**Status**: Core devicePixelRatio and menu bar overlap issues resolved. Area cropping and precise webcam positioning require additional investigation.
+**Root Cause Analysis**:
+- **Video coordinate scaling mismatch**: Screen coordinates didn't match actual video stream dimensions  
+- **Webcam window clamping**: Excessive work area clamping prevented exact area selector positioning
+
+**Solutions Implemented**:
+- ✅ **Enhanced ComposedRecordingService**: Added video-to-screen coordinate scaling
+  - Calculate scaling factors between screen dimensions and actual video stream dimensions
+  - Convert CSS coordinates → physical pixels → video-scaled coordinates
+  - Use `Math.round()` for precise integer coordinates in `drawImage()`
+  - Enhanced debugging logs showing coordinate transformation pipeline
+
+- ✅ **Fixed WindowManager webcam positioning**: Updated to match exact area selector position  
+  - Remove excessive work area clamping that prevented precise positioning
+  - Use recording area coordinates directly (already in correct screen coordinates)
+  - Only apply safety bounds checking to prevent extending beyond screen
+  - Enhanced logging showing coordinate transformation details
+
+**Technical Implementation**:
+```typescript
+// Video coordinate scaling for precise cropping
+const scaleX = videoWidth / screenWidth;
+const scaleY = videoHeight / screenHeight;
+const videoArea = {
+  x: physicalArea.x * scaleX,
+  y: physicalArea.y * scaleY,
+  width: physicalArea.width * scaleX, 
+  height: physicalArea.height * scaleY
+};
+
+// Exact webcam window positioning
+windowArea = {
+  width: this.recordingArea.width,
+  height: this.recordingArea.height,
+  x: this.recordingArea.x,      // Direct positioning
+  y: this.recordingArea.y       // No work area offset
+};
+```
+
+**Final Status**: All major custom area recording issues resolved
+- ✅ **Precise area cropping**: Video output shows only selected area, no menu bar bleeding
+- ✅ **Exact webcam positioning**: Camera window matches area selector position precisely
+- ✅ **All aspect ratios supported**: Square, horizontal (16:9), vertical (9:16), custom ratios
+- ✅ **Screen position flexibility**: Works with area selections anywhere on screen
 
 ## 🧪 Testing Strategy
 

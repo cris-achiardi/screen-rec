@@ -254,33 +254,44 @@ export class WindowManager extends EventEmitter {
       const displays = screen.getAllDisplays();
       const primaryDisplay = displays[0];
       const workArea = primaryDisplay.workArea;
-      const workAreaOffset = { x: workArea.x, y: workArea.y };
       
       // Use recording area if available, otherwise default to screen work area for fullscreen window
       let windowArea;
       if (this.recordingArea) {
-        // For custom area recording, ensure webcam window stays within work area bounds
-        // CRITICAL FIX: Clamp webcam window to work area to prevent menu bar overlap
-        const clampedArea = {
+        // CRITICAL FIX: Webcam window should match EXACT area selector position
+        // The recording area coordinates are already in screen coordinates (absolute positioning)
+        console.log(`📐 Raw recording area received:`, {
+          x: this.recordingArea.x,
+          y: this.recordingArea.y,
+          width: this.recordingArea.width,
+          height: this.recordingArea.height
+        });
+        
+        // For custom area recording, webcam window should cover EXACTLY the selected area
+        // No need for additional work area clamping since area selector already handles bounds
+        windowArea = {
           width: this.recordingArea.width,
           height: this.recordingArea.height,
-          x: Math.max(this.recordingArea.x, workAreaOffset.x),
-          y: Math.max(this.recordingArea.y, workAreaOffset.y)
+          x: this.recordingArea.x,
+          y: this.recordingArea.y
         };
         
-        // Also ensure window doesn't extend beyond work area bounds
-        if (clampedArea.x + clampedArea.width > workArea.x + workArea.width) {
-          clampedArea.width = (workArea.x + workArea.width) - clampedArea.x;
+        // Only clamp if the window would extend beyond screen bounds (safety check)
+        const screenBounds = primaryDisplay.bounds;
+        if (windowArea.x < screenBounds.x) windowArea.x = screenBounds.x;
+        if (windowArea.y < screenBounds.y) windowArea.y = screenBounds.y;
+        if (windowArea.x + windowArea.width > screenBounds.x + screenBounds.width) {
+          windowArea.width = (screenBounds.x + screenBounds.width) - windowArea.x;
         }
-        if (clampedArea.y + clampedArea.height > workArea.y + workArea.height) {
-          clampedArea.height = (workArea.y + workArea.height) - clampedArea.y;
+        if (windowArea.y + windowArea.height > screenBounds.y + screenBounds.height) {
+          windowArea.height = (screenBounds.y + screenBounds.height) - windowArea.y;
         }
         
-        windowArea = clampedArea;
-        console.log(`📐 Creating webcam window for custom recording area (clamped to work area):`, {
-          original: `${this.recordingArea.width}x${this.recordingArea.height} at (${this.recordingArea.x}, ${this.recordingArea.y})`,
-          clamped: `${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`,
-          workArea: `${workArea.width}x${workArea.height} at (${workArea.x}, ${workArea.y})`
+        console.log(`📐 Creating webcam window for EXACT area selector position:`, {
+          selectedArea: `${this.recordingArea.width}x${this.recordingArea.height} at (${this.recordingArea.x}, ${this.recordingArea.y})`,
+          windowArea: `${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`,
+          workArea: `${workArea.width}x${workArea.height} at (${workArea.x}, ${workArea.y})`,
+          screenBounds: `${screenBounds.width}x${screenBounds.height} at (${screenBounds.x}, ${screenBounds.y})`
         });
       } else {
         // Default to full work area for fullscreen recording

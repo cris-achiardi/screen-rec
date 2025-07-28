@@ -75,6 +75,8 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
     displayId: screenBounds.displayId
   });
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeHandle, setResizeHandle] = useState<string>('');
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [initialArea, setInitialArea] = useState<AreaSelection | null>(null);
 
@@ -112,47 +114,133 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
     }));
   }, [selectedPreset, screenBounds, isVisible]);
 
-  // Handle mouse down on selection area
+  // Handle mouse down on selection area (for dragging)
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragging(true);
     setDragStart({ x: e.clientX, y: e.clientY });
     setInitialArea({ ...selectionArea });
   }, [selectionArea]);
 
-  // Handle mouse move during drag
+  // Handle mouse down on resize handles
+  const handleResizeMouseDown = useCallback((e: React.MouseEvent, handle: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+    setResizeHandle(handle);
+    setDragStart({ x: e.clientX, y: e.clientY });
+    setInitialArea({ ...selectionArea });
+  }, [selectionArea]);
+
+  // Handle mouse move during drag or resize
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!isDragging || !initialArea) return;
+    if ((!isDragging && !isResizing) || !initialArea) return;
 
     const deltaX = e.clientX - dragStart.x;
     const deltaY = e.clientY - dragStart.y;
 
-    const newX = Math.max(0, Math.min(
-      screenBounds.width - initialArea.width,
-      initialArea.x + deltaX
-    ));
-    const newY = Math.max(0, Math.min(
-      screenBounds.height - initialArea.height,
-      initialArea.y + deltaY
-    ));
+    if (isDragging) {
+      // Handle dragging the entire selection
+      const newX = Math.max(0, Math.min(
+        screenBounds.width - initialArea.width,
+        initialArea.x + deltaX
+      ));
+      const newY = Math.max(0, Math.min(
+        screenBounds.height - initialArea.height,
+        initialArea.y + deltaY
+      ));
 
-    setSelectionArea(prev => ({
-      ...prev,
-      x: newX,
-      y: newY
-    }));
-  }, [isDragging, dragStart, initialArea, screenBounds]);
+      setSelectionArea(prev => ({
+        ...prev,
+        x: newX,
+        y: newY
+      }));
+    } else if (isResizing) {
+      // Handle resizing based on which handle is being dragged
+      let newX = initialArea.x;
+      let newY = initialArea.y;
+      let newWidth = initialArea.width;
+      let newHeight = initialArea.height;
 
-  // Handle mouse up to end drag
+      switch (resizeHandle) {
+        case 'nw': // Top-left
+          newX = Math.max(0, initialArea.x + deltaX);
+          newY = Math.max(0, initialArea.y + deltaY);
+          newWidth = initialArea.width - (newX - initialArea.x);
+          newHeight = initialArea.height - (newY - initialArea.y);
+          break;
+        case 'ne': // Top-right
+          newY = Math.max(0, initialArea.y + deltaY);
+          newWidth = Math.min(screenBounds.width - initialArea.x, initialArea.width + deltaX);
+          newHeight = initialArea.height - (newY - initialArea.y);
+          break;
+        case 'sw': // Bottom-left
+          newX = Math.max(0, initialArea.x + deltaX);
+          newWidth = initialArea.width - (newX - initialArea.x);
+          newHeight = Math.min(screenBounds.height - initialArea.y, initialArea.height + deltaY);
+          break;
+        case 'se': // Bottom-right
+          newWidth = Math.min(screenBounds.width - initialArea.x, initialArea.width + deltaX);
+          newHeight = Math.min(screenBounds.height - initialArea.y, initialArea.height + deltaY);
+          break;
+        case 'n': // Top
+          newY = Math.max(0, initialArea.y + deltaY);
+          newHeight = initialArea.height - (newY - initialArea.y);
+          break;
+        case 's': // Bottom
+          newHeight = Math.min(screenBounds.height - initialArea.y, initialArea.height + deltaY);
+          break;
+        case 'w': // Left
+          newX = Math.max(0, initialArea.x + deltaX);
+          newWidth = initialArea.width - (newX - initialArea.x);
+          break;
+        case 'e': // Right
+          newWidth = Math.min(screenBounds.width - initialArea.x, initialArea.width + deltaX);
+          break;
+      }
+
+      // Ensure minimum size
+      const minSize = 50;
+      if (newWidth < minSize) {
+        newWidth = minSize;
+        if (resizeHandle.includes('w')) newX = initialArea.x + initialArea.width - minSize;
+      }
+      if (newHeight < minSize) {
+        newHeight = minSize;
+        if (resizeHandle.includes('n')) newY = initialArea.y + initialArea.height - minSize;
+      }
+
+      // Ensure stays within bounds
+      if (newX + newWidth > screenBounds.width) {
+        newWidth = screenBounds.width - newX;
+      }
+      if (newY + newHeight > screenBounds.height) {
+        newHeight = screenBounds.height - newY;
+      }
+
+      setSelectionArea(prev => ({
+        ...prev,
+        x: newX,
+        y: newY,
+        width: newWidth,
+        height: newHeight
+      }));
+    }
+  }, [isDragging, isResizing, dragStart, initialArea, screenBounds, resizeHandle]);
+
+  // Handle mouse up to end drag or resize
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
+    setIsResizing(false);
+    setResizeHandle('');
     setDragStart({ x: 0, y: 0 });
     setInitialArea(null);
   }, []);
 
   // Set up mouse event listeners
   useEffect(() => {
-    if (isDragging) {
+    if (isDragging || isResizing) {
       document.addEventListener('mousemove', handleMouseMove);
       document.addEventListener('mouseup', handleMouseUp);
       return () => {
@@ -160,7 +248,7 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
         document.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+  }, [isDragging, isResizing, handleMouseMove, handleMouseUp]);
 
   // Smart snapping to aspect ratios
   const checkAndSnapToRatio = useCallback((width: number, height: number): { width: number; height: number; preset: string } => {
@@ -234,16 +322,40 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
         onMouseDown={handleMouseDown}
       >
         {/* Corner resize handles */}
-        <div className="absolute -top-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-nw-resize shadow-md" />
-        <div className="absolute -top-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-ne-resize shadow-md" />
-        <div className="absolute -bottom-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-sw-resize shadow-md" />
-        <div className="absolute -bottom-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-se-resize shadow-md" />
+        <div 
+          className="absolute -top-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-nw-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'nw')}
+        />
+        <div 
+          className="absolute -top-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-ne-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'ne')}
+        />
+        <div 
+          className="absolute -bottom-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-sw-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'sw')}
+        />
+        <div 
+          className="absolute -bottom-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-se-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'se')}
+        />
         
         {/* Side resize handles */}
-        <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-n-resize shadow-md" />
-        <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-s-resize shadow-md" />
-        <div className="absolute -left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-w-resize shadow-md" />
-        <div className="absolute -right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-e-resize shadow-md" />
+        <div 
+          className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-n-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'n')}
+        />
+        <div 
+          className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-s-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 's')}
+        />
+        <div 
+          className="absolute -left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-w-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'w')}
+        />
+        <div 
+          className="absolute -right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-e-resize shadow-md" 
+          onMouseDown={(e) => handleResizeMouseDown(e, 'e')}
+        />
         
         {/* Center info display */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

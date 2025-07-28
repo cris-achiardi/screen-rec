@@ -83,15 +83,25 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
       console.log('🔍 Event object:', event);
       console.log('🔍 This handler was called - checking if this is from fresh selection or cached data');
       
-      // Create a custom DesktopSource for the selected area
+      // TEMPORARY FIX: Add menu bar offset to coordinates since area selector isn't working properly
+      // The coordinates are coming without the work area offset being applied
+      const menuBarHeight = 38; // Approximate macOS menu bar height
+      const fixedX = areaData.x;
+      const fixedY = areaData.y + menuBarHeight;
+      
+      console.log('🔧 TEMPORARY COORDINATE FIX:');
+      console.log(`  - Original coords: (${areaData.x}, ${areaData.y})`);
+      console.log(`  - Fixed coords: (${fixedX}, ${fixedY}) [added ${menuBarHeight}px menu bar offset]`);
+      
+      // Create a custom DesktopSource for the selected area with fixed coordinates
       const customSource: DesktopSource = {
-        id: `custom-area:${areaData.displayId}:${areaData.x}:${areaData.y}:${areaData.width}:${areaData.height}`,
+        id: `custom-area:${areaData.displayId}:${fixedX}:${fixedY}:${areaData.width}:${areaData.height}`,
         name: `Custom Area (${areaData.width}×${areaData.height})`,
         thumbnail: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYwIiBoZWlnaHQ9IjkwIiB2aWV3Qm94PSIwIDAgMTYwIDkwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxNjAiIGhlaWdodD0iOTAiIGZpbGw9IiM0QjVCNjMiLz48cGF0aCBkPSJNNzAuNSA0NS41TDg5LjUgNDUuNSIgc3Ryb2tlPSIjOTQ5RUE0IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNODAgMzZMODAgNTUiIHN0cm9rZT0iIzk0OUVBNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+',
         display_id: areaData.displayId,
         area: {
-          x: areaData.x,
-          y: areaData.y,
+          x: fixedX,
+          y: fixedY,
           width: areaData.width,
           height: areaData.height
         }

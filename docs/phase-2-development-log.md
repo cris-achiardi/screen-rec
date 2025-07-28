@@ -227,6 +227,63 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 - Postponed center scaling and shift bounds issues for future iteration
 - Prioritized working functionality over advanced features
 
+### Day 2 - Custom Area Recording Implementation & Integration
+**Problem**: Two critical issues preventing custom area recording functionality
+1. **Custom area recording fails**: AbortError due to invalid source ID format like `custom-area:0:0:45.31:1512:855.15`
+2. **Webcam positioning broken**: Camera fixed to screen corners instead of recording area bounds
+
+**Root Cause Analysis**:
+- CaptureService tried to use custom area IDs as Electron desktopCapturer sources (invalid)
+- WindowManager created webcam preview windows covering full work area regardless of recording area
+- Recording flow only passed source ID strings, losing area coordinate information
+- Canvas composition used full screen dimensions instead of cropping to selected area
+
+**Solution Implemented**:
+- ✅ **Fixed CaptureService**: Detect `custom-area:` sources and substitute valid screen sources
+- ✅ **Updated Recording Flow**: Modified to accept `DesktopSource` objects preserving area coordinates  
+- ✅ **Implemented Canvas Cropping**: Use `ctx.drawImage()` source rectangle for area-specific recording
+- ✅ **Fixed Webcam Positioning**: WindowManager now creates preview windows sized to recording area
+- ✅ **Added Interface Support**: Extended `ComposedRecordingConfig` with `recordingArea` parameter
+
+**Technical Implementation Details**:
+```typescript
+// CaptureService: Handle custom areas
+if (sourceId.startsWith('custom-area:')) {
+  const screenSource = sources.find(source => source.id.startsWith('screen:'));
+  selectedSource = screenSource; // Use valid source
+}
+
+// ComposedRecordingService: Crop to selected area
+if (this.currentConfig?.recordingArea) {
+  const area = this.currentConfig.recordingArea;
+  this.ctx.drawImage(
+    this.screenVideo,
+    area.x, area.y, area.width, area.height, // Source crop
+    0, 0, canvasWidth, canvasHeight // Scale to canvas
+  );
+}
+
+// WindowManager: Webcam window sized to recording area
+if (this.recordingArea) {
+  windowArea = {
+    width: this.recordingArea.width,
+    height: this.recordingArea.height,
+    x: this.recordingArea.x,
+    y: this.recordingArea.y
+  };
+}
+```
+
+**Testing Results**:
+- ✅ **Custom area selection**: Works without AbortError crashes
+- ✅ **Webcam positioning**: Properly constrained to recording area bounds
+- ✅ **Format presets**: Square (1:1), Horizontal (16:9), Vertical (9:16) functional
+- ✅ **Development workflow**: Setup and recording process works as intended
+- ⚠️ **Video output issue**: Final recorded video has incorrect aspect ratio (stretched wider, cropped at bottom/left)
+
+**Outstanding Issue**:
+Canvas composition crops correctly during recording, but final video output doesn't match selected aspect ratio. Square selection produces stretched/cropped video instead of true 1:1 aspect ratio. Canvas dimensions may not match recording area aspect ratio during MediaRecorder encoding.
+
 ## 🧪 Testing Strategy
 
 ### Manual Testing Plan

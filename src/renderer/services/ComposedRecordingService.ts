@@ -116,11 +116,20 @@ export class ComposedRecordingService {
   }
 
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
-    // 1️⃣ Get actual display dimensions (respecting device pixel ratio for high-DPI displays)
-    const displayWidth = window.screen.width * window.devicePixelRatio;
-    const displayHeight = window.screen.height * window.devicePixelRatio;
+    // 1️⃣ Use recording area dimensions if available, otherwise full display
+    let sourceWidth, sourceHeight;
     
-    console.log(`🖥️ Native display dimensions: ${displayWidth}×${displayHeight} (aspect ratio: ${(displayWidth/displayHeight).toFixed(2)}:1)`);
+    if (this.currentConfig?.recordingArea) {
+      // For custom area recording, use the area dimensions
+      sourceWidth = this.currentConfig.recordingArea.width;
+      sourceHeight = this.currentConfig.recordingArea.height;
+      console.log(`🎯 Using recording area dimensions: ${sourceWidth}×${sourceHeight} (aspect ratio: ${(sourceWidth/sourceHeight).toFixed(2)}:1)`);
+    } else {
+      // For full screen recording, use display dimensions (respecting device pixel ratio for high-DPI displays)
+      sourceWidth = window.screen.width * window.devicePixelRatio;
+      sourceHeight = window.screen.height * window.devicePixelRatio;
+      console.log(`🖥️ Using full display dimensions: ${sourceWidth}×${sourceHeight} (aspect ratio: ${(sourceWidth/sourceHeight).toFixed(2)}:1)`);
+    }
 
     // 2️⃣ Define maximum resolutions per quality preset (for scaling limits)
     const maxDimensions = {
@@ -129,13 +138,13 @@ export class ComposedRecordingService {
       '1080p': { width: 1920, height: 1080 }
     }[quality];
 
-    // 3️⃣ Scale preserving native aspect ratio, never upscale beyond display resolution
-    const widthRatio = maxDimensions.width / displayWidth;
-    const heightRatio = maxDimensions.height / displayHeight;
+    // 3️⃣ Scale preserving source aspect ratio, never upscale beyond source resolution
+    const widthRatio = maxDimensions.width / sourceWidth;
+    const heightRatio = maxDimensions.height / sourceHeight;
     const scalingRatio = Math.min(widthRatio, heightRatio, 1); // Never upscale (ratio > 1)
 
-    const finalWidth = Math.round(displayWidth * scalingRatio);
-    const finalHeight = Math.round(displayHeight * scalingRatio);
+    const finalWidth = Math.round(sourceWidth * scalingRatio);
+    const finalHeight = Math.round(sourceHeight * scalingRatio);
 
     console.log(`🎯 Canvas dimensions for ${quality}: ${finalWidth}×${finalHeight} (scaling ratio: ${scalingRatio.toFixed(2)})`);
     console.log(`📐 Preserving native aspect ratio: ${(finalWidth/finalHeight).toFixed(2)}:1`);

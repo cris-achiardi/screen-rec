@@ -1053,11 +1053,21 @@
             // The area selector window covers only the work area, so we need to add the work area offset
             let screenX = 0, screenY = 0;
             
+            // Debug: Check if offset data is available
+            console.log('🔍 Debug coordinate conversion:');
+            console.log('  - workAreaOffset available:', !!window.workAreaOffset);
+            console.log('  - workAreaOffset value:', window.workAreaOffset);
+            console.log('  - fullScreenData available:', !!window.fullScreenData);
+            console.log('  - fullScreenData value:', window.fullScreenData);
+            
             // Get the work area offset for coordinate conversion
             if (window.workAreaOffset) {
                 // The area selector window starts at the work area position on screen
                 screenX = window.workAreaOffset.x;
                 screenY = window.workAreaOffset.y;
+                console.log(`📍 Using work area offset: (${screenX}, ${screenY})`);
+            } else {
+                console.warn('⚠️ No work area offset data available - coordinates may be incorrect');
             }
             
             const areaData = {
@@ -1069,8 +1079,10 @@
                 displayId: '0'
             };
             
-            console.log('📐 Converted to screen coordinates:', areaData);
-            console.log(`📍 Applied offset: (${screenX}, ${screenY}) for work area position`);
+            console.log('📐 Final converted coordinates:');
+            console.log(`  - Window coords: (${selectionArea.x}, ${selectionArea.y})`);
+            console.log(`  - Offset: (${screenX}, ${screenY})`);
+            console.log(`  - Screen coords: (${areaData.x}, ${areaData.y})`);
             
             ipcRenderer.send('area-selector:selection-complete', areaData);
         }

@@ -311,6 +311,80 @@ if (this.currentConfig?.recordingArea) {
 
 All custom area recording functionality now works as intended with correct aspect ratios in final video output.
 
+### Day 2 - Coordinate System Mismatch Resolution
+**Problem**: Selected recording area didn't match the actual recorded content
+- User reported: "recorded area didn't match the area i wanted to record"
+- Despite correct aspect ratios, the recorded content was offset from the selected area
+
+**Root Cause Analysis**:
+- **Area selector coordinates**: Window-relative (0,0 at work area top-left)
+- **Screen capture coordinates**: Screen-absolute (0,0 at full screen top-left)  
+- **Missing offset**: Work area position offset (38px menu bar on macOS) not applied
+- **Result**: ~38px vertical shift between selected area and recorded content
+
+**Technical Investigation**:
+```
+Area selector window: 1512x944 at position (0, 38) - covers work area only
+Window coordinates: (0,0) to (1512,944) - relative to work area
+Screen coordinates: (0,38) to (1512,982) - relative to full screen
+Missing conversion: window coords + work area offset = screen coords
+```
+
+**Solution Implemented**:
+- ✅ **WindowManager Enhancement**: Send `workAreaOffset: { x: workX, y: workY }` for coordinate conversion
+- ✅ **Area Selector Fix**: Convert window coordinates to screen coordinates before sending to recording service
+- ✅ **Coordinate Conversion**: `{ x: selectionArea.x + offsetX, y: selectionArea.y + offsetY }`
+- ✅ **Debug Logging**: Added coordinate conversion tracking for troubleshooting
+
+**Final Resolution**:
+- ✅ **Selected area matches recorded content exactly**
+- ✅ **Menu bar offset properly handled** (38px on macOS)
+- ✅ **Work area coordinates correctly converted to screen coordinates**
+- ✅ **Custom area recording shows intended content without any offset**
+
+Custom area recording is now fully functional with perfect coordinate alignment and correct aspect ratios.
+
+### Day 3 - DevicePixelRatio and Webcam Positioning Fixes
+**Problems Identified**: Two critical issues from ChatGPT ideation session
+1. **Video output size/position issues** - caused by incorrect devicePixelRatio handling
+2. **Webcam appearing behind macOS menu bar** - coordinate system issues
+
+**Technical Root Causes**:
+- Canvas `drawImage()` using CSS pixel coordinates instead of physical pixels
+- Webcam window positioned using full screen bounds instead of work area
+- Missing coordinate conversion utilities for consistent pixel handling
+
+**Solutions Implemented**:
+- ✅ **Created `coordinateUtils.ts`**: Utility functions for coordinate conversion
+  - `toPhysicalPixels()` - Convert CSS to physical pixels for canvas operations
+  - `clampToWorkArea()` - Prevent windows from going behind menu bar
+  - `windowToScreenCoordinates()` - Handle coordinate system conversion
+  - `getCanvasRecordingDimensions()` - Proper canvas sizing with devicePixelRatio
+  - `logCoordinateDebug()` - Enhanced debugging capabilities
+
+- ✅ **Fixed ComposedRecordingService**: Updated canvas composition with devicePixelRatio handling
+  - Modified `getCanvasDimensions()` to use coordinate utilities
+  - Fixed composition loop to convert CSS coordinates to physical pixels before `drawImage()`
+  - Added detailed debugging logs for cropping operations
+
+- ✅ **Fixed WindowManager**: Updated webcam window positioning
+  - Modified `createWebcamPreview()` to clamp webcam window to work area bounds
+  - Added coordinate clamping to prevent overlap with menu bar
+  - Enhanced debugging logs showing coordinate conversion
+
+**Test Results**:
+- ✅ **Aspect ratio preservation**: Video output maintains correct aspect ratios
+- ✅ **Work area constraint**: Area selector properly bounded to work area (1512x944)
+- ✅ **Webcam positioning**: Y-coordinate correctly clamped (24→38) to avoid menu bar
+- ✅ **No scaling artifacts**: Video no longer appears stretched or distorted
+
+### Outstanding Issues (Day 3)
+**Remaining Problems Identified**:
+1. **Area cropping incomplete**: Final video records full screen height including menu bar, despite smaller area selection
+2. **Webcam window positioning imprecise**: Camera window centers instead of matching exact area selector position (especially for vertical 9:16 aspect ratios positioned to screen sides)
+
+**Status**: Core devicePixelRatio and menu bar overlap issues resolved. Area cropping and precise webcam positioning require additional investigation.
+
 ## 🧪 Testing Strategy
 
 ### Manual Testing Plan

@@ -3,6 +3,7 @@ import { WebcamStyleService, DEFAULT_WEBCAM_STYLE, WebcamStyle } from './WebcamS
 import { WindowManagerBridge } from './WindowManagerBridge';
 import { AudioLevelMonitor } from './AudioLevelMonitor';
 import { RecordingStatus, WebcamPosition } from '../../types/RecordingUI';
+import { toPhysicalPixels, logCoordinateDebug, getCanvasRecordingDimensions, type Area } from '../utils/coordinateUtils';
 
 interface ComposedRecordingConfig {
   quality: VideoQuality;
@@ -116,42 +117,40 @@ export class ComposedRecordingService {
   }
 
   private getCanvasDimensions(quality: VideoQuality): { width: number; height: number } {
-    // 1️⃣ Use recording area dimensions if available, otherwise full display
-    let sourceWidth, sourceHeight;
-    
-    if (this.currentConfig?.recordingArea) {
-      // For custom area recording, use the area dimensions
-      sourceWidth = this.currentConfig.recordingArea.width;
-      sourceHeight = this.currentConfig.recordingArea.height;
-      console.log(`🎯 Using recording area dimensions: ${sourceWidth}×${sourceHeight} (aspect ratio: ${(sourceWidth/sourceHeight).toFixed(2)}:1)`);
-    } else {
-      // For full screen recording, use display dimensions (respecting device pixel ratio for high-DPI displays)
-      sourceWidth = window.screen.width * window.devicePixelRatio;
-      sourceHeight = window.screen.height * window.devicePixelRatio;
-      console.log(`🖥️ Using full display dimensions: ${sourceWidth}×${sourceHeight} (aspect ratio: ${(sourceWidth/sourceHeight).toFixed(2)}:1)`);
-    }
-
-    // 2️⃣ Define maximum resolutions per quality preset (for scaling limits)
+    // 1️⃣ Define maximum resolutions per quality preset
     const maxDimensions = {
-      '4k': { width: 3840, height: 2160 },
-      '2k': { width: 2560, height: 1440 },
-      '1080p': { width: 1920, height: 1080 }
+      '4k': { x: 0, y: 0, width: 3840, height: 2160 },
+      '2k': { x: 0, y: 0, width: 2560, height: 1440 },
+      '1080p': { x: 0, y: 0, width: 1920, height: 1080 }
     }[quality];
 
-    // 3️⃣ Scale preserving source aspect ratio, never upscale beyond source resolution
-    const widthRatio = maxDimensions.width / sourceWidth;
-    const heightRatio = maxDimensions.height / sourceHeight;
-    const scalingRatio = Math.min(widthRatio, heightRatio, 1); // Never upscale (ratio > 1)
+    // 2️⃣ Determine source area (CSS pixels)
+    let sourceArea: Area;
+    
+    if (this.currentConfig?.recordingArea) {
+      // Custom area recording - coordinates are in CSS pixels from area selector
+      sourceArea = this.currentConfig.recordingArea;
+      logCoordinateDebug('Custom recording area (CSS pixels)', sourceArea);
+    } else {
+      // Full screen recording - use screen dimensions in CSS pixels
+      sourceArea = {
+        x: 0,
+        y: 0,
+        width: window.screen.width,
+        height: window.screen.height
+      };
+      logCoordinateDebug('Full screen recording area (CSS pixels)', sourceArea);
+    }
 
-    const finalWidth = Math.round(sourceWidth * scalingRatio);
-    const finalHeight = Math.round(sourceHeight * scalingRatio);
-
-    console.log(`🎯 Canvas dimensions for ${quality}: ${finalWidth}×${finalHeight} (scaling ratio: ${scalingRatio.toFixed(2)})`);
-    console.log(`📐 Preserving native aspect ratio: ${(finalWidth/finalHeight).toFixed(2)}:1`);
+    // 3️⃣ Use utility function to get proper canvas dimensions with devicePixelRatio handling
+    const canvasDimensions = getCanvasRecordingDimensions(sourceArea, maxDimensions);
+    
+    console.log(`🎯 Final canvas dimensions for ${quality}: ${canvasDimensions.width}×${canvasDimensions.height}`);
+    console.log(`📐 Aspect ratio preserved: ${(canvasDimensions.width/canvasDimensions.height).toFixed(2)}:1`);
 
     return {
-      width: finalWidth,
-      height: finalHeight
+      width: canvasDimensions.width,
+      height: canvasDimensions.height
     };
   }
 
@@ -413,11 +412,25 @@ export class ComposedRecordingService {
           // Draw screen video (crop to recording area if specified) if ready
           if (this.screenVideo.readyState >= 2 && this.screenVideo.videoWidth > 0) {
             if (this.currentConfig?.recordingArea) {
-              // Crop to the selected area
-              const area = this.currentConfig.recordingArea;
+              // CRITICAL FIX: Convert CSS pixel coordinates to physical pixels for precise cropping
+              const cssArea = this.currentConfig.recordingArea;
+              const physicalArea = toPhysicalPixels(cssArea);
+              
+              // Log cropping details every 30 frames for debugging
+              if (frameCount % 30 === 0) {
+                console.log(`🎬 Frame ${frameCount} - FIXED cropping:`, {
+                  cssArea: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
+                  physicalArea: `${physicalArea.x}, ${physicalArea.y}, ${physicalArea.width}×${physicalArea.height}`,
+                  destination: `0, 0, ${canvasWidth}×${canvasHeight}`,
+                  videoSize: `${this.screenVideo.videoWidth}×${this.screenVideo.videoHeight}`,
+                  devicePixelRatio: window.devicePixelRatio
+                });
+              }
+              
+              // Use physical pixels for drawImage to ensure precise cropping
               this.ctx.drawImage(
                 this.screenVideo,
-                area.x, area.y, area.width, area.height, // Source rectangle (crop area)
+                physicalArea.x, physicalArea.y, physicalArea.width, physicalArea.height, // Source rectangle (physical pixels)
                 0, 0, canvasWidth, canvasHeight // Destination rectangle (scale to canvas)
               );
             } else {
@@ -759,7 +772,18 @@ export class ComposedRecordingService {
         height: displays.height
       };
       this.windowManagerBridge.setRecordingArea(recordingArea);
-      console.log('📏 Set recording area for webcam positioning:', recordingArea);
+      
+      if (config.recordingArea) {
+        console.log('🎯 CUSTOM AREA RECORDING - Area coordinates:', {
+          x: config.recordingArea.x,
+          y: config.recordingArea.y,
+          width: config.recordingArea.width,
+          height: config.recordingArea.height,
+          aspectRatio: (config.recordingArea.width / config.recordingArea.height).toFixed(2)
+        });
+      } else {
+        console.log('📏 FULL SCREEN RECORDING - Using display dimensions:', recordingArea);
+      }
     }
 
     // Create canvas for composition

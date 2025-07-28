@@ -281,8 +281,35 @@ if (this.recordingArea) {
 - ✅ **Development workflow**: Setup and recording process works as intended
 - ⚠️ **Video output issue**: Final recorded video has incorrect aspect ratio (stretched wider, cropped at bottom/left)
 
-**Outstanding Issue**:
+**Outstanding Issue - RESOLVED**:
 Canvas composition crops correctly during recording, but final video output doesn't match selected aspect ratio. Square selection produces stretched/cropped video instead of true 1:1 aspect ratio. Canvas dimensions may not match recording area aspect ratio during MediaRecorder encoding.
+
+**SOLUTION IMPLEMENTED**: 
+Updated `getCanvasDimensions()` to use recording area dimensions instead of full screen dimensions for canvas aspect ratio calculation. This ensures the MediaRecorder output matches the selected area's aspect ratio.
+
+```typescript
+// Before: Always used full screen dimensions
+const displayWidth = window.screen.width * window.devicePixelRatio;
+const displayHeight = window.screen.height * window.devicePixelRatio;
+
+// After: Uses recording area when available
+if (this.currentConfig?.recordingArea) {
+  sourceWidth = this.currentConfig.recordingArea.width;
+  sourceHeight = this.currentConfig.recordingArea.height;
+} else {
+  sourceWidth = window.screen.width * window.devicePixelRatio;
+  sourceHeight = window.screen.height * window.devicePixelRatio;
+}
+```
+
+**Final Status**: 
+- ✅ **Square recordings**: True 1:1 aspect ratio maintained
+- ✅ **Horizontal recordings**: True 16:9 aspect ratio maintained  
+- ✅ **Vertical recordings**: True 9:16 aspect ratio maintained
+- ✅ **Custom area recordings**: Preserve selected area aspect ratio
+- ✅ **Full screen recordings**: Unchanged (backward compatibility)
+
+All custom area recording functionality now works as intended with correct aspect ratios in final video output.
 
 ## 🧪 Testing Strategy
 

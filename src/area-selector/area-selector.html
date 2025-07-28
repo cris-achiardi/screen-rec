@@ -424,11 +424,16 @@
                 console.log('📐 Received work area data:', data);
                 workArea = data.workArea;
                 
+                // Store data for coordinate conversion
+                window.fullScreenData = data.fullScreen;
+                window.workAreaOffset = data.workAreaOffset;
+                
                 // Update screen dimensions to use work area for selection constraints
                 screenWidth = data.fullScreen.width;
                 screenHeight = data.fullScreen.height;
                 
                 console.log(`📐 Updated constraints - Full screen: ${screenWidth}×${screenHeight}, Work area: ${workArea.width}×${workArea.height} at (${workArea.x}, ${workArea.y})`);
+                console.log(`📍 Work area offset for coordinate conversion: (${data.workAreaOffset.x}, ${data.workAreaOffset.y})`);
                 
                 // Re-initialize with proper constraints
                 applyPreset(selectedPreset);
@@ -1042,13 +1047,30 @@
         }
 
         function handleConfirm() {
-            console.log('✅ Area selection confirmed:', selectionArea);
+            console.log('✅ Area selection confirmed (window coordinates):', selectionArea);
+            
+            // Convert window coordinates to screen coordinates for recording
+            // The area selector window covers only the work area, so we need to add the work area offset
+            let screenX = 0, screenY = 0;
+            
+            // Get the work area offset for coordinate conversion
+            if (window.workAreaOffset) {
+                // The area selector window starts at the work area position on screen
+                screenX = window.workAreaOffset.x;
+                screenY = window.workAreaOffset.y;
+            }
             
             const areaData = {
-                ...selectionArea,
+                x: selectionArea.x + screenX,
+                y: selectionArea.y + screenY,
+                width: selectionArea.width,
+                height: selectionArea.height,
                 aspectRatio: selectedPreset,
                 displayId: '0'
             };
+            
+            console.log('📐 Converted to screen coordinates:', areaData);
+            console.log(`📍 Applied offset: (${screenX}, ${screenY}) for work area position`);
             
             ipcRenderer.send('area-selector:selection-complete', areaData);
         }

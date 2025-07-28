@@ -230,7 +230,8 @@ export class WindowManager extends EventEmitter {
       selectorWindow.webContents.once('dom-ready', () => {
         selectorWindow.webContents.send('area-selector:work-area', {
           workArea: { x: 0, y: 0, width: workWidth, height: workHeight }, // Window coordinates start at 0,0
-          fullScreen: { x: screenX, y: screenY, width: screenWidth, height: screenHeight }
+          fullScreen: { x: screenX, y: screenY, width: screenWidth, height: screenHeight },
+          workAreaOffset: { x: workX, y: workY } // Actual work area position on screen for coordinate conversion
         });
       });
       

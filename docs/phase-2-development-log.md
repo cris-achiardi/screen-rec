@@ -202,6 +202,31 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 - Ensure proper data flow for recording start
 - Add white background to SourceSelector
 
+### Day 2 - Menu Bar Overlap Fix & Feature Preservation
+**Problem**: Area selector window went behind macOS menu bar despite work area constraints
+- Window was created with full screen bounds (1512x982) covering menu bar area
+- Selection could extend into non-interactive menu bar region
+- User reported selection rectangle still going past work area boundaries
+
+**Solution Implemented**:
+- ✅ **Fixed WindowManager.createAreaSelector()** to use work area bounds for window size
+- ✅ Changed window dimensions from full screen to work area only (1512x944 at position 0,38)
+- ✅ Updated work area coordinates sent to renderer to be relative to window (0,0)
+- ✅ Maintains all existing functionality: drag, resize, presets, format selection
+- ✅ **Preserved vanilla JavaScript implementation** after complex mouse coordinate approach broke functionality
+
+**Technical Changes**:
+- Window creation now uses `workArea` dimensions instead of `bounds`
+- Work area data sent as `{ x: 0, y: 0, width: workWidth, height: workHeight }`
+- Console logging shows proper boundaries: "Creating work area selector: 1512x944 at (0, 38)"
+- Area selector properly constrained to available desktop space excluding menu bar
+
+**Development Decision**: 
+- Attempted advanced mouse coordinate-based center resize and bounds enforcement
+- Reverted complex changes that broke basic functionality
+- Postponed center scaling and shift bounds issues for future iteration
+- Prioritized working functionality over advanced features
+
 ## 🧪 Testing Strategy
 
 ### Manual Testing Plan

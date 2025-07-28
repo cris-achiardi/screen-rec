@@ -9,6 +9,7 @@ import { FileService } from '../services/FileService';
 // import { OfflineCompositionService } from '../services/OfflineCompositionService';
 import { ComposedRecordingService } from '../services/ComposedRecordingService';
 import { WebcamStyle } from '../services/WebcamStyleService';
+import { DesktopSource } from '../types';
 
 export const useRecording = () => {
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export const useRecording = () => {
   // Log which strategy will be used
   console.log('🚀 Recording strategy: REAL-TIME COMPOSED RECORDING (True Loom-style)');
   
-  const startRecording = useCallback(async (sourceId?: string) => {
+  const startRecording = useCallback(async (source?: DesktopSource | string) => {
     if (isRecording) {
       setError('Recording is already in progress');
       return;
@@ -66,7 +67,15 @@ export const useRecording = () => {
       console.log('🎬 Starting real-time composed recording strategy...');
       
       const effectiveQuality = currentQuality;
+      
+      // Handle both legacy string sourceId and new DesktopSource object
+      const sourceId = typeof source === 'string' ? source : source?.id;
+      const recordingArea = typeof source === 'object' ? source?.area : undefined;
+      
       console.log('Starting screen capture with quality:', effectiveQuality, 'and sourceId:', sourceId);
+      if (recordingArea) {
+        console.log('📐 Custom recording area:', recordingArea);
+      }
       
       const stream = await captureService.startScreenCapture(effectiveQuality, sourceId);
       setScreenStream(stream);
@@ -103,7 +112,8 @@ export const useRecording = () => {
           webcamPosition,
           webcamSize,
           webcamStyle,
-          format: currentFormat
+          format: currentFormat,
+          recordingArea // Pass the custom area for cropping
         },
         currentMicrophoneStream
       );

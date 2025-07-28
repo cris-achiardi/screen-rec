@@ -95,7 +95,7 @@ const App: React.FC = () => {
 
   const handleSourceSelected = (source: DesktopSource) => {
     setShowSourceSelector(false);
-    startRecording(source.id);
+    startRecording(source);
   };
 
   const handleSourceSelectionCancelled = () => {

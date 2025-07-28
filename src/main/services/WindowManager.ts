@@ -249,20 +249,33 @@ export class WindowManager extends EventEmitter {
 
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
-      // Get recording area or default to screen work area for fullscreen window
-      const displays = screen.getAllDisplays();
-      const primaryDisplay = displays[0];
-      const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.workArea;
+      // Use recording area if available, otherwise default to screen work area for fullscreen window
+      let windowArea;
+      if (this.recordingArea) {
+        // For custom area recording, webcam window should cover only the recording area
+        windowArea = {
+          width: this.recordingArea.width,
+          height: this.recordingArea.height,
+          x: this.recordingArea.x,
+          y: this.recordingArea.y
+        };
+        console.log(`📐 Creating webcam window for custom recording area: ${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`);
+      } else {
+        // Default to full work area for fullscreen recording
+        const displays = screen.getAllDisplays();
+        const primaryDisplay = displays[0];
+        const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.workArea;
+        windowArea = { width: screenWidth, height: screenHeight, x: screenX, y: screenY };
+        console.log(`📐 Creating fullscreen webcam window: ${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`);
+      }
       
-      console.log(`📐 Creating fullscreen webcam window: ${screenWidth}x${screenHeight} at (${screenX}, ${screenY})`);
-      
-      // Create fullscreen transparent window that covers the entire recording area
+      // Create transparent window that covers the recording area
       // This eliminates all OS window positioning limitations
       const previewWindow = new BrowserWindow({
-        width: screenWidth,
-        height: screenHeight,
-        x: screenX,
-        y: screenY,
+        width: windowArea.width,
+        height: windowArea.height,
+        x: windowArea.x,
+        y: windowArea.y,
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
@@ -321,9 +334,9 @@ export class WindowManager extends EventEmitter {
       previewWindow.show();
       previewWindow.focus();
       
-      console.log(`📹 Fullscreen webcam window created: ${previewWindow.getSize()} at ${previewWindow.getPosition()}`);
+      console.log(`📹 Webcam window created: ${previewWindow.getSize()} at ${previewWindow.getPosition()}`);
 
-      // No need to position overlay - window is fullscreen, positioning handled by CSS
+      // No need to position overlay - window covers recording area, positioning handled by CSS
       
       await previewWindow.loadFile('src/overlay/webcam-preview.html');
       
@@ -338,7 +351,7 @@ export class WindowManager extends EventEmitter {
         previewWindow.webContents.send('webcam-size-update', this.currentWebcamSize);
         previewWindow.webContents.send('webcam-shape-update', this.currentWebcamShape);
         
-        console.log(`📹 Synced fullscreen webcam window with position: ${this.currentWebcamPosition}, size: ${this.currentWebcamSize}, shape: ${this.currentWebcamShape}`);
+        console.log(`📹 Synced webcam window with position: ${this.currentWebcamPosition}, size: ${this.currentWebcamSize}, shape: ${this.currentWebcamShape}`);
       });
       
       // Handle window events
@@ -395,11 +408,11 @@ export class WindowManager extends EventEmitter {
     this.currentWebcamPosition = position;
     this.currentWebcamSize = size;
 
-    // Send updates to fullscreen window - positioning is handled by CSS
+    // Send updates to webcam window - positioning is handled by CSS
     previewWindow.webContents.send('webcam-position-update', position);
     previewWindow.webContents.send('webcam-size-update', size);
     
-    console.log(`📹 Updated fullscreen webcam window with position: ${position}, size: ${size}`);
+    console.log(`📹 Updated webcam window with position: ${position}, size: ${size}`);
   }
 
   private setupIPCHandlers(): void {

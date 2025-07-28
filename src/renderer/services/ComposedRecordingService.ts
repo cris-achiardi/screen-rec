@@ -9,6 +9,12 @@ interface ComposedRecordingConfig {
   webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
   webcamSize: 'small' | 'medium' | 'large';
   webcamStyle?: WebcamStyle; // Optional webcam styling
+  recordingArea?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
 }
 
 export class ComposedRecordingService {
@@ -395,9 +401,20 @@ export class ComposedRecordingService {
           this.ctx.fillStyle = '#000000';
           this.ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-          // Draw screen video (full canvas) if ready
+          // Draw screen video (crop to recording area if specified) if ready
           if (this.screenVideo.readyState >= 2 && this.screenVideo.videoWidth > 0) {
-            this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
+            if (this.currentConfig?.recordingArea) {
+              // Crop to the selected area
+              const area = this.currentConfig.recordingArea;
+              this.ctx.drawImage(
+                this.screenVideo,
+                area.x, area.y, area.width, area.height, // Source rectangle (crop area)
+                0, 0, canvasWidth, canvasHeight // Destination rectangle (scale to canvas)
+              );
+            } else {
+              // Full screen recording
+              this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
+            }
           }
 
           // Note: Webcam is now handled by floating window - no need to composite here
@@ -722,11 +739,11 @@ export class ComposedRecordingService {
       console.log('🎨 Applied webcam style from config:', config.webcamStyle.shape);
     }
 
-    // Set recording area for webcam positioning (default to full screen if no specific area provided)
+    // Set recording area for webcam positioning (use custom area if provided, otherwise default to full screen)
     // This ensures webcam positioning is relative to the recording area, not the entire screen
     if (this.windowManagerBridge) {
       const displays = window.screen;
-      const recordingArea = {
+      const recordingArea = config.recordingArea || {
         x: 0,
         y: 0,
         width: displays.width,

@@ -82,9 +82,29 @@ export class CaptureService {
     let selectedSource;
     
     if (sourceId) {
-      // Use the provided source ID
-      console.log('Using provided source ID:', sourceId);
-      selectedSource = { id: sourceId, name: 'Selected Source' };
+      // Check if this is a custom area source
+      if (sourceId.startsWith('custom-area:')) {
+        console.log('🎯 Custom area recording detected, using screen source instead');
+        // For custom area, we need to use the actual screen source, not the custom ID
+        // The area cropping will be handled by ComposedRecordingService
+        const sources = await window.electronAPI.getDesktopSources();
+        const screenSource = sources.find(source => 
+          source.id.startsWith('screen:') || 
+          source.name.includes('Entire Screen') ||
+          source.name.includes('Screen 1')
+        );
+        
+        if (!screenSource) {
+          throw new Error('No screen source available for custom area recording');
+        }
+        
+        selectedSource = screenSource;
+        console.log('📺 Using screen source for custom area:', screenSource.name, 'ID:', screenSource.id);
+      } else {
+        // Use the provided source ID directly
+        console.log('Using provided source ID:', sourceId);
+        selectedSource = { id: sourceId, name: 'Selected Source' };
+      }
     } else {
       // Auto-select source (fallback for backwards compatibility)
       const sources = await window.electronAPI.getDesktopSources();

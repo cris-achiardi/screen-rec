@@ -152,7 +152,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
             <div className="space-y-6">
               {/* Screen Sources */}
               {screenSources.length > 0 && (
-                <div>
+                <div className="bg-white p-4 rounded-lg">
                   <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                     <Monitor size={16} />
                     <span>Screens & Displays</span>
@@ -173,7 +173,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
               {/* Window Sources */}
               {windowSources.length > 0 && (
-                <div>
+                <div className="bg-white p-4 rounded-lg">
                   <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                     <Square size={16} />
                     <span>Application Windows</span>
@@ -193,7 +193,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
               )}
 
               {/* Custom Frame Section */}
-              <div>
+              <div className="bg-white p-4 rounded-lg">
                 <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                   <Crop size={16} />
                   <span>Custom Recording Area</span>

@@ -565,8 +565,39 @@
                 handleResize(deltaX, deltaY);
             }
 
+            // CRITICAL FIX: Always ensure selection stays within bounds after any operation
+            constrainSelectionToBounds();
+            
             updateSelectionDisplay();
             updateOverlay();
+        }
+        
+        function constrainSelectionToBounds() {
+            // Ensure selection never goes outside work area bounds
+            // This prevents coordinates that could extend into menu bar when converted
+            
+            const minX = workArea.x;
+            const minY = workArea.y; 
+            const maxX = workArea.x + workArea.width - selectionArea.width;
+            const maxY = workArea.y + workArea.height - selectionArea.height;
+            
+            // Clamp position
+            selectionArea.x = Math.max(minX, Math.min(maxX, selectionArea.x));
+            selectionArea.y = Math.max(minY, Math.min(maxY, selectionArea.y));
+            
+            // Ensure minimum size
+            selectionArea.width = Math.max(50, selectionArea.width);
+            selectionArea.height = Math.max(50, selectionArea.height);
+            
+            // If selection is too big for work area, reduce size
+            if (selectionArea.width > workArea.width) {
+                selectionArea.width = workArea.width;
+                selectionArea.x = workArea.x;
+            }
+            if (selectionArea.height > workArea.height) {
+                selectionArea.height = workArea.height;  
+                selectionArea.y = workArea.y;
+            }
         }
 
         function handleResize(deltaX, deltaY) {
@@ -1070,30 +1101,39 @@
                 console.warn('⚠️ No work area offset data available - coordinates may be incorrect');
             }
             
-            // CRITICAL FIX: Ensure coordinates never extend above work area when touching top bound
-            let finalScreenX = selectionArea.x + screenX;
-            let finalScreenY = selectionArea.y + screenY;
+            // CRITICAL FIX: Always work in absolute screen coordinates 
+            // Following ChatGPT suggestion: unify coordinate system to absolute screen coords
             
-            // Safety check: if selection touches top bound (y=0), ensure final Y is exactly work area start
-            if (selectionArea.y <= 0) {
-                finalScreenY = screenY; // Force to work area start, never above
-                console.log(`🔒 Top bound safety: Clamping Y from ${selectionArea.y + screenY} to ${screenY}`);
+            // Step 1: Calculate offset between work area and full screen
+            const offset = {
+                x: screenX, // Usually 0
+                y: screenY  // Usually 38 on macOS (menu bar height)
+            };
+            
+            // Step 2: Convert selection area to absolute screen coordinates
+            const absoluteArea = {
+                x: selectionArea.x + offset.x,
+                y: selectionArea.y + offset.y,
+                width: selectionArea.width,
+                height: selectionArea.height
+            };
+            
+            // Step 3: CRITICAL CLAMP - ensure we never go into menu bar zone
+            // Selection area Y should never be less than work area start
+            if (absoluteArea.y < window.workAreaOffset.y) {
+                absoluteArea.y = window.workAreaOffset.y;
+                console.log(`🔒 Menu bar protection: Clamped Y from ${selectionArea.y + offset.y} to ${window.workAreaOffset.y}`);
             }
             
-            // Additional safety: ensure selection never extends into menu bar area
-            if (window.fullScreenData) {
-                const menuBarHeight = window.workAreaOffset.y - window.fullScreenData.y;
-                if (finalScreenY < window.workAreaOffset.y) {
-                    finalScreenY = window.workAreaOffset.y;
-                    console.log(`🔒 Menu bar protection: Clamping Y to work area start ${window.workAreaOffset.y}`);
-                }
-            }
+            // Step 4: Additional safety - clamp to screen bounds
+            if (absoluteArea.x < 0) absoluteArea.x = 0;
+            if (absoluteArea.y < 0) absoluteArea.y = 0;
             
             const areaData = {
-                x: finalScreenX,
-                y: finalScreenY,
-                width: selectionArea.width,
-                height: selectionArea.height,
+                x: absoluteArea.x,
+                y: absoluteArea.y,
+                width: absoluteArea.width,
+                height: absoluteArea.height,
                 aspectRatio: selectedPreset,
                 displayId: '0'
             };

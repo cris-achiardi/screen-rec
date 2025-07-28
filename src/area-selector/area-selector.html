@@ -1070,9 +1070,28 @@
                 console.warn('⚠️ No work area offset data available - coordinates may be incorrect');
             }
             
+            // CRITICAL FIX: Ensure coordinates never extend above work area when touching top bound
+            let finalScreenX = selectionArea.x + screenX;
+            let finalScreenY = selectionArea.y + screenY;
+            
+            // Safety check: if selection touches top bound (y=0), ensure final Y is exactly work area start
+            if (selectionArea.y <= 0) {
+                finalScreenY = screenY; // Force to work area start, never above
+                console.log(`🔒 Top bound safety: Clamping Y from ${selectionArea.y + screenY} to ${screenY}`);
+            }
+            
+            // Additional safety: ensure selection never extends into menu bar area
+            if (window.fullScreenData) {
+                const menuBarHeight = window.workAreaOffset.y - window.fullScreenData.y;
+                if (finalScreenY < window.workAreaOffset.y) {
+                    finalScreenY = window.workAreaOffset.y;
+                    console.log(`🔒 Menu bar protection: Clamping Y to work area start ${window.workAreaOffset.y}`);
+                }
+            }
+            
             const areaData = {
-                x: selectionArea.x + screenX,
-                y: selectionArea.y + screenY,
+                x: finalScreenX,
+                y: finalScreenY,
                 width: selectionArea.width,
                 height: selectionArea.height,
                 aspectRatio: selectedPreset,
@@ -1082,7 +1101,9 @@
             console.log('📐 Final converted coordinates:');
             console.log(`  - Window coords: (${selectionArea.x}, ${selectionArea.y})`);
             console.log(`  - Offset: (${screenX}, ${screenY})`);
-            console.log(`  - Screen coords: (${areaData.x}, ${areaData.y})`);
+            console.log(`  - Raw calculation: (${selectionArea.x + screenX}, ${selectionArea.y + screenY})`);
+            console.log(`  - Final screen coords: (${areaData.x}, ${areaData.y})`);
+            console.log(`  - Work area bounds: Y ${window.workAreaOffset?.y} to ${(window.workAreaOffset?.y || 0) + (window.workArea?.height || 0)}`);
             
             ipcRenderer.send('area-selector:selection-complete', areaData);
         }

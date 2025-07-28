@@ -209,64 +209,75 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
   return (
     <div 
       ref={overlayRef}
-      className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 cursor-crosshair"
+      className="fixed inset-0 z-50 cursor-crosshair"
       style={{ width: screenBounds.width, height: screenBounds.height }}
     >
-      {/* Semi-transparent overlay */}
-      <div className="absolute inset-0">
-        {/* Dark overlay outside selection */}
-        <div 
-          className="absolute inset-0 bg-black/60"
-          style={{
-            clipPath: `polygon(0% 0%, 0% 100%, ${selectionArea.x}px 100%, ${selectionArea.x}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px 100%, 100% 100%, 100% 0%)`
-          }}
-        />
+      {/* Dark overlay outside selection area */}
+      <div 
+        className="absolute inset-0 bg-black/50"
+        style={{
+          clipPath: `polygon(0% 0%, 0% 100%, ${selectionArea.x}px 100%, ${selectionArea.x}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px 100%, 100% 100%, 100% 0%)`
+        }}
+      />
+      
+      {/* Selection rectangle */}
+      <div
+        className={`absolute bg-white/20 backdrop-blur-sm ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{
+          left: selectionArea.x,
+          top: selectionArea.y,
+          width: selectionArea.width,
+          height: selectionArea.height,
+          border: '2px dashed #9CA3AF',
+          borderRadius: '4px'
+        }}
+        onMouseDown={handleMouseDown}
+      >
+        {/* Corner resize handles */}
+        <div className="absolute -top-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-nw-resize shadow-md" />
+        <div className="absolute -top-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-ne-resize shadow-md" />
+        <div className="absolute -bottom-2 -left-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-sw-resize shadow-md" />
+        <div className="absolute -bottom-2 -right-2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-se-resize shadow-md" />
         
-        {/* Selection rectangle */}
-        <div
-          className={`absolute border-2 border-blue-500 bg-blue-500/10 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-          style={{
-            left: selectionArea.x,
-            top: selectionArea.y,
-            width: selectionArea.width,
-            height: selectionArea.height
-          }}
-          onMouseDown={handleMouseDown}
-        >
-          {/* Corner handles */}
-          <div className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 border border-white rounded-full cursor-nw-resize" />
-          <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-500 border border-white rounded-full cursor-ne-resize" />
-          <div className="absolute -bottom-1 -left-1 w-3 h-3 bg-blue-500 border border-white rounded-full cursor-sw-resize" />
-          <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-blue-500 border border-white rounded-full cursor-se-resize" />
-          
-          {/* Center info display */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="bg-black/80 text-white px-3 py-1 rounded text-sm font-medium">
-              {formatDimensions(selectionArea.width, selectionArea.height)}
-              <div className="text-xs text-gray-300 text-center">
-                {getAspectRatioDisplay(selectionArea.width, selectionArea.height)}
-              </div>
+        {/* Side resize handles */}
+        <div className="absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-n-resize shadow-md" />
+        <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-s-resize shadow-md" />
+        <div className="absolute -left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-w-resize shadow-md" />
+        <div className="absolute -right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-gray-400 border-2 border-white rounded-full cursor-e-resize shadow-md" />
+        
+        {/* Center info display */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="bg-black/80 text-white px-3 py-1 rounded text-sm font-medium shadow-lg">
+            {formatDimensions(selectionArea.width, selectionArea.height)}
+            <div className="text-xs text-gray-300 text-center">
+              {getAspectRatioDisplay(selectionArea.width, selectionArea.height)}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Control Panel */}
-      <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-gray-800 rounded-xl shadow-2xl p-4 min-w-96">
+      {/* Floating Control Panel - positioned outside selection area */}
+      <div 
+        className="absolute bg-white rounded-xl shadow-2xl p-4 min-w-80 border"
+        style={{
+          top: Math.max(20, selectionArea.y - 120),
+          left: Math.max(20, Math.min(screenBounds.width - 340, selectionArea.x))
+        }}
+      >
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-white">Select Recording Area</h3>
+          <h3 className="text-lg font-semibold text-gray-800">Select Recording Area</h3>
           <button
             onClick={onCancel}
-            className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <X size={16} className="text-gray-400" />
+            <X size={16} className="text-gray-600" />
           </button>
         </div>
 
         {/* Format Presets */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
             Format Presets
           </label>
           <div className="grid grid-cols-4 gap-2">
@@ -276,8 +287,8 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
                 onClick={() => handlePresetChange(preset.id)}
                 className={`p-3 rounded-lg border-2 transition-all duration-200 flex flex-col items-center space-y-1 ${
                   selectedPreset === preset.id
-                    ? 'border-blue-500 bg-blue-500/20 text-blue-400'
-                    : 'border-gray-600 bg-gray-700 hover:border-gray-500 text-gray-300'
+                    ? 'border-blue-500 bg-blue-50 text-blue-600'
+                    : 'border-gray-300 bg-white hover:border-gray-400 hover:bg-gray-50 text-gray-700'
                 }`}
               >
                 <div className="flex items-center justify-center h-8">
@@ -292,17 +303,17 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
         </div>
 
         {/* Current Selection Info */}
-        <div className="mb-4 p-3 bg-gray-700 rounded-lg">
+        <div className="mb-4 p-3 bg-gray-50 rounded-lg border">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="text-gray-400">Dimensions:</span>
-              <div className="text-white font-medium">
+              <span className="text-gray-600">Dimensions:</span>
+              <div className="text-gray-900 font-medium">
                 {formatDimensions(selectionArea.width, selectionArea.height)}
               </div>
             </div>
             <div>
-              <span className="text-gray-400">Aspect Ratio:</span>
-              <div className="text-white font-medium">
+              <span className="text-gray-600">Aspect Ratio:</span>
+              <div className="text-gray-900 font-medium">
                 {getAspectRatioDisplay(selectionArea.width, selectionArea.height)}
               </div>
             </div>
@@ -313,7 +324,7 @@ export const AreaSelector: React.FC<AreaSelectorProps> = ({
         <div className="flex space-x-3">
           <button
             onClick={onCancel}
-            className="flex-1 px-4 py-2 text-gray-400 hover:text-white transition-colors"
+            className="flex-1 px-4 py-2 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Cancel
           </button>

@@ -136,7 +136,20 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 
 ## 🔄 Pivoting Moments & Decisions
 
-*This section will be updated as we encounter design decisions and pivots during implementation*
+### Day 1 - Area Selection UI Issues & Redesign
+**Problem**: Initial implementation had several UX issues:
+- Rectangle hard to see (transparent background)
+- Selection area overlapped with control UI
+- Missing resize handles and visual feedback
+- Format preset buttons not visible
+- Can't exit selection mode properly
+
+**Solution Approach**:
+- Add white background to selection rectangle for visibility
+- Move selection overlay outside main UI (fullscreen overlay)
+- Implement macOS-style area selector with dark overlay outside selection
+- Add light gray dashed border with draggable corner/side dots
+- Fix control panel positioning and visibility
 
 ## 🧪 Testing Strategy
 

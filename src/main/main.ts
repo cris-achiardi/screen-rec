@@ -16,6 +16,46 @@ if (require('electron-squirrel-startup')) {
   app.quit();
 }
 
+// Handle EPIPE errors that can occur during development
+process.on('uncaughtException', (error: any) => {
+  if (error.code === 'EPIPE' || error.message?.includes('write EPIPE')) {
+    // EPIPE errors are usually caused by broken stdout/stderr pipes during development
+    // Log to stderr if available, otherwise silently ignore
+    try {
+      if (process.stderr.write) {
+        process.stderr.write('[EPIPE Error] Console output pipe broken, continuing...\n');
+      }
+    } catch {
+      // Even stderr failed, just continue silently
+    }
+    return; // Don't crash the app
+  }
+  
+  // For other uncaught exceptions, log and potentially exit
+  try {
+    console.error('Uncaught Exception:', error);
+  } catch {
+    // If console.error fails, try stderr
+    try {
+      if (process.stderr.write) {
+        process.stderr.write(`Uncaught Exception: ${error.message || error}\n`);
+      }
+    } catch {
+      // Complete logging failure, just exit
+      process.exit(1);
+    }
+  }
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (reason, promise) => {
+  try {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+  } catch {
+    // Silently ignore logging errors for promise rejections
+  }
+});
+
 const createWindow = (): void => {
   // Create the browser window.
   const mainWindow = new BrowserWindow({

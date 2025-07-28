@@ -287,12 +287,14 @@ export class WindowManager extends EventEmitter {
           windowArea.height = (screenBounds.y + screenBounds.height) - windowArea.y;
         }
         
-        console.log(`📐 Creating webcam window for EXACT area selector position:`, {
-          selectedArea: `${this.recordingArea.width}x${this.recordingArea.height} at (${this.recordingArea.x}, ${this.recordingArea.y})`,
-          windowArea: `${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`,
-          workArea: `${workArea.width}x${workArea.height} at (${workArea.x}, ${workArea.y})`,
-          screenBounds: `${screenBounds.width}x${screenBounds.height} at (${screenBounds.x}, ${screenBounds.y})`
-        });
+        try {
+          console.log(`📐 Creating webcam window for exact area selector position:`, {
+            selectedArea: `${this.recordingArea.width}x${this.recordingArea.height} at (${this.recordingArea.x}, ${this.recordingArea.y})`,
+            windowArea: `${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`
+          });
+        } catch (logError) {
+          // Silently ignore logging errors to prevent EPIPE crashes
+        }
       } else {
         // Default to full work area for fullscreen recording
         windowArea = { width: workArea.width, height: workArea.height, x: workArea.x, y: workArea.y };

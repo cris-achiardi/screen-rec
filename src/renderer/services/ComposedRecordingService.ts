@@ -433,18 +433,17 @@ export class ComposedRecordingService {
                 height: physicalArea.height * scaleY
               };
               
-              // Log cropping details every 30 frames for debugging
-              if (frameCount % 30 === 0) {
-                console.log(`🎬 Frame ${frameCount} - ENHANCED cropping:`, {
-                  cssArea: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
-                  physicalArea: `${physicalArea.x}, ${physicalArea.y}, ${physicalArea.width}×${physicalArea.height}`,
-                  videoArea: `${Math.round(videoArea.x)}, ${Math.round(videoArea.y)}, ${Math.round(videoArea.width)}×${Math.round(videoArea.height)}`,
-                  screenDimensions: `${screenWidth}×${screenHeight}`,
-                  videoDimensions: `${videoWidth}×${videoHeight}`,
-                  scaling: `${scaleX.toFixed(3)}x, ${scaleY.toFixed(3)}y`,
-                  destination: `0, 0, ${canvasWidth}×${canvasHeight}`,
-                  devicePixelRatio: window.devicePixelRatio
-                });
+              // Log cropping details every 150 frames for debugging (reduced frequency)
+              if (frameCount % 150 === 0) {
+                try {
+                  console.log(`🎬 Frame ${frameCount} - Area cropping:`, {
+                    cssArea: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
+                    videoArea: `${Math.round(videoArea.x)}, ${Math.round(videoArea.y)}, ${Math.round(videoArea.width)}×${Math.round(videoArea.height)}`,
+                    scaling: `${scaleX.toFixed(2)}x, ${scaleY.toFixed(2)}y`
+                  });
+                } catch (logError) {
+                  // Silently ignore logging errors to prevent EPIPE crashes
+                }
               }
               
               // Use video-scaled coordinates for drawImage to ensure precise cropping
@@ -465,9 +464,13 @@ export class ComposedRecordingService {
           frameCount++;
           lastFrameTime = currentTime;
 
-          // Log performance every 5 seconds
-          if (frameCount % (targetFPS * 5) === 0) {
-            console.log(`📹 Composed recording: ${frameCount} frames rendered (${targetFPS}fps)`);
+          // Log performance every 10 seconds (reduced frequency)
+          if (frameCount % (targetFPS * 10) === 0) {
+            try {
+              console.log(`📹 Recording: ${frameCount} frames (${targetFPS}fps)`);
+            } catch (logError) {
+              // Silently ignore logging errors to prevent EPIPE crashes
+            }
           }
 
         } catch (error) {

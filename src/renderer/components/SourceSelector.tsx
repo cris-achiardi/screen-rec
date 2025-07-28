@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Monitor, Square, X, CheckCircle } from 'lucide-react';
+import { Monitor, Square, X, CheckCircle, Crop } from 'lucide-react';
 import { DesktopSource } from '../types';
+import AreaSelector from './AreaSelector';
 
 interface SourceSelectorProps {
   isVisible: boolean;
@@ -17,6 +18,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
   const [loading, setLoading] = useState(false);
   const [selectedSource, setSelectedSource] = useState<DesktopSource | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showAreaSelector, setShowAreaSelector] = useState(false);
 
   useEffect(() => {
     if (isVisible) {
@@ -59,6 +61,29 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
     if (selectedSource) {
       onSourceSelected(selectedSource);
     }
+  };
+
+  const handleAreaSelected = (area: any) => {
+    // Create a custom DesktopSource for the selected area
+    const customSource: DesktopSource = {
+      id: `custom-area:${area.displayId}:${area.x}:${area.y}:${area.width}:${area.height}`,
+      name: `Custom Area (${area.width}×${area.height})`,
+      thumbnail: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYwIiBoZWlnaHQ9IjkwIiB2aWV3Qm94PSIwIDAgMTYwIDkwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxNjAiIGhlaWdodD0iOTAiIGZpbGw9IiM0QjVCNjMiLz48cGF0aCBkPSJNNzAuNSA0NS41TDg5LjUgNDUuNSIgc3Ryb2tlPSIjOTQ5RUE0IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNODAgMzZMODAgNTUiIHN0cm9rZT0iIzk0OUVBNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+',
+      display_id: area.displayId,
+      area: {
+        x: area.x,
+        y: area.y,
+        width: area.width,
+        height: area.height
+      }
+    };
+    
+    setShowAreaSelector(false);
+    onSourceSelected(customSource);
+  };
+
+  const handleAreaSelectionCancelled = () => {
+    setShowAreaSelector(false);
   };
 
   const screenSources = sources.filter(isScreenSource);
@@ -143,6 +168,30 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Custom Frame Section */}
+              <div>
+                <h3 className="text-lg font-medium text-white mb-4 flex items-center space-x-2">
+                  <Crop size={16} />
+                  <span>Custom Recording Area</span>
+                </h3>
+                <div className="grid grid-cols-1 gap-4">
+                  <button
+                    onClick={() => setShowAreaSelector(true)}
+                    className="p-4 rounded-lg border-2 border-gray-600 bg-gray-700 hover:border-gray-500 hover:bg-gray-600 transition-all duration-200 text-left"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="text-gray-400">
+                        <Crop size={20} />
+                      </div>
+                      <div>
+                        <div className="text-white font-medium">Select Custom Area</div>
+                        <div className="text-sm text-gray-400">Choose specific screen area with format presets</div>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -175,6 +224,20 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Area Selector */}
+      {showAreaSelector && (
+        <AreaSelector
+          isVisible={showAreaSelector}
+          onAreaSelected={handleAreaSelected}
+          onCancel={handleAreaSelectionCancelled}
+          screenBounds={{ 
+            width: 1920, // TODO: Get actual screen dimensions
+            height: 1080,
+            displayId: '0'
+          }}
+        />
+      )}
     </div>
   );
 };

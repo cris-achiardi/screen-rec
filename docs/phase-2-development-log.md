@@ -77,17 +77,62 @@ Based on the MVP roadmap, Phase 2 aims to implement:
 
 ## 📝 Development Process Notes
 
-### Day 1 - Project Setup
+### Day 1 - Project Setup & Area Selection Foundation
 - ✅ Created `phase-2-area-selection` branch
 - ✅ Analyzed existing architecture and integration points
 - ✅ Defined implementation strategy and milestones
-- 📋 Next: Begin area selection service development
+- ✅ Updated task priorities based on user feedback
+- ✅ **Area Selection Overlay System Complete**
+  - Created `AreaSelector.tsx` with format preset icons (Square, Horizontal, Vertical, Custom)
+  - Integrated with `SourceSelector.tsx` as "Custom Frame" option
+  - Added aspect ratio shape icons instead of platform logos
+  - Implemented smart snapping foundation (ready for enhancement)
+  - Extended `DesktopSource` type to include area coordinates
+- 📋 Next: Create AreaSelectionService and integrate with recording system
 
-### Key Questions for Human Review
-1. **Area Selection UI**: Should it be a separate mode or overlay during recording setup?
-2. **Format Presets**: Which social media formats are highest priority?
-3. **Grid System**: How fine should the alignment grid be? (10px, 20px intervals?)
-4. **Preview System**: Real-time preview during selection or just final confirmation?
+### Updated Task Priorities
+
+**High Priority:**
+1. Design and implement area selection overlay system
+2. Create AreaSelectionService for managing recording dimensions
+3. Integrate area selection with ComposedRecordingService
+
+**Medium Priority:**
+4. Add drag functionality to recording controls (no resize)
+5. Implement format presets (Instagram 1:1, Stories 9:16, YouTube 16:9)
+6. Add grid overlay for precise alignment assistance
+7. Implement real-time area preview functionality
+
+**Low Priority:**
+8. Build drag & resize UI components for area selection
+9. Add webcam drag & resize functionality  
+10. Add digital zoom within selected area
+
+### Workflow Integration Decision
+**Key Decision**: Area selection integrates into existing recording setup flow, not as separate mode.
+
+**Proposed Workflow:**
+recording setup (quality, camera, video format) → **frame setup** → record → save video
+
+**Implementation Approach:**
+- Add "Custom Frame" option to existing screen/window selection
+- When selected, user sets up frame before recording starts
+- No frame changes allowed during recording (setup-only feature)
+- Follow macOS/Windows screenshot area selection patterns
+
+### Key Design Decisions Made
+1. ✅ **Area Selection UI**: Integrates into existing SourceSelector workflow
+2. ✅ **Format Presets**: Use aspect ratio shape icons instead of platform logos
+3. ✅ **Smart Snapping**: Rectangle snaps to presets when adjusting custom selection
+4. **Grid System**: How fine should the alignment grid be? (10px, 20px intervals?)
+5. **Preview System**: Real-time preview during selection or just final confirmation?
+
+### Format Preset Design
+- **Square (1:1)** - Instagram posts - Square icon ⬜
+- **Vertical (9:16)** - Stories, TikTok - Tall rectangle icon ⬛
+- **Horizontal (16:9)** - YouTube, standard video - Wide rectangle icon ▬
+- **Custom** - User-defined aspect ratio - Adjustable rectangle icon ▭
+- **Smart Snapping**: When dragging selection, auto-snap to nearest preset ratio
 
 ## 🔄 Pivoting Moments & Decisions
 

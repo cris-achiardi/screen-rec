@@ -64,4 +64,10 @@ export interface DesktopSource {
   name: string;
   thumbnail: string;
   display_id?: string;
+  area?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
 }

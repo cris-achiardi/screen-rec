@@ -166,9 +166,15 @@ export class WindowManager extends EventEmitter {
       // Get primary display for fullscreen area selection
       const displays = screen.getAllDisplays();
       const primaryDisplay = displays[0];
+      
+      // Use bounds for window size (full screen including menu bar area)
       const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.bounds;
       
+      // Get work area (available desktop space excluding menu bar) for selection constraints
+      const { width: workWidth, height: workHeight, x: workX, y: workY } = primaryDisplay.workArea;
+      
       console.log(`📐 Creating fullscreen area selector: ${screenWidth}x${screenHeight} at (${screenX}, ${screenY})`);
+      console.log(`📐 Work area for selection: ${workWidth}x${workHeight} at (${workX}, ${workY})`);
       
       // Create fullscreen transparent window for area selection
       const selectorWindow = new BrowserWindow({
@@ -219,6 +225,14 @@ export class WindowManager extends EventEmitter {
       
       // Load area selector HTML (we'll need to create this)
       await selectorWindow.loadFile('src/area-selector/area-selector.html');
+      
+      // Send work area dimensions to constrain selection
+      selectorWindow.webContents.once('dom-ready', () => {
+        selectorWindow.webContents.send('area-selector:work-area', {
+          workArea: { x: workX, y: workY, width: workWidth, height: workHeight },
+          fullScreen: { x: screenX, y: screenY, width: screenWidth, height: screenHeight }
+        });
+      });
       
       this.windows.set('area-selector', selectorWindow);
       

@@ -4,10 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Area Selector</title>
-    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide-react.js"></script>
     <style>
         * {
             margin: 0;
@@ -25,500 +21,1049 @@
             width: 100vw;
         }
         
-        #root {
-            height: 100%;
+        .area-selector {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
             width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+
+        .selection-area {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(2px);
+            border: 2px dashed #9CA3AF;
+            border-radius: 4px;
+            cursor: grab;
+            min-width: 50px;
+            min-height: 50px;
+        }
+
+        .selection-area:active {
+            cursor: grabbing;
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #9CA3AF;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .resize-handle.nw { top: -8px; left: -8px; cursor: nw-resize; }
+        .resize-handle.ne { top: -8px; right: -8px; cursor: ne-resize; }
+        .resize-handle.sw { bottom: -8px; left: -8px; cursor: sw-resize; }
+        .resize-handle.se { bottom: -8px; right: -8px; cursor: se-resize; }
+        .resize-handle.n { top: -8px; left: 50%; transform: translateX(-50%); cursor: n-resize; }
+        .resize-handle.s { bottom: -8px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
+        .resize-handle.w { left: -8px; top: 50%; transform: translateY(-50%); cursor: w-resize; }
+        .resize-handle.e { right: -8px; top: 50%; transform: translateY(-50%); cursor: e-resize; }
+
+        .selection-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .selection-info .ratio {
+            font-size: 12px;
+            color: #d1d5db;
+        }
+
+        .control-panel {
+            position: absolute;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            padding: 16px;
+            min-width: 320px;
+            border: 1px solid #e5e7eb;
+            z-index: 1000;
+        }
+
+        .control-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .control-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .close-btn {
+            padding: 8px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 6px;
+            color: #6b7280;
+        }
+
+        .presets-section {
+            margin-bottom: 16px;
+        }
+
+        .presets-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .preset-btn {
+            padding: 12px 8px;
+            border: 2px solid #e5e7eb;
+            background: white;
+            color: #374151;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .preset-btn.active {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            color: #3b82f6;
+        }
+
+        .preset-icon {
+            width: 20px;
+            height: 20px;
+            margin-bottom: 2px;
+        }
+
+        .info-panel {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .info-grid {
+            display: flex;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .info-item-label {
+            color: #6b7280;
+            margin-bottom: 2px;
+        }
+
+        .info-item-value {
+            color: #111827;
+            font-weight: 500;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-cancel {
+            background: white;
+            border: 1px solid #d1d5db;
+            color: #6b7280;
+        }
+
+        .btn-cancel:hover {
+            background: #f9fafb;
+        }
+
+        .btn-confirm {
+            background: #3b82f6;
+            border: 1px solid #3b82f6;
+            color: white;
+        }
+
+        .btn-confirm:hover {
+            background: #2563eb;
         }
     </style>
 </head>
 <body>
-    <div id="root"></div>
-    
-    <script type="text/babel">
-        const { useState, useEffect, useCallback, useRef } = React;
-        const { Square, RectangleHorizontal, RectangleVertical, Maximize2, X } = lucide;
+    <div class="area-selector">
+        <!-- Dark overlay with cutout for selection -->
+        <div class="overlay" id="overlay"></div>
         
-        const ASPECT_RATIO_PRESETS = [
-            {
-                id: 'square',
-                name: 'Square (1:1)',
-                ratio: 1,
-                icon: React.createElement(Square, { size: 20 })
-            },
-            {
-                id: 'horizontal',
-                name: 'Horizontal (16:9)',
-                ratio: 16/9,
-                icon: React.createElement(RectangleHorizontal, { size: 20 })
-            },
-            {
-                id: 'vertical',
-                name: 'Vertical (9:16)',
-                ratio: 9/16,
-                icon: React.createElement(RectangleVertical, { size: 20 })
-            },
-            {
-                id: 'custom',
-                name: 'Custom',
-                ratio: 0,
-                icon: React.createElement(Maximize2, { size: 20 })
-            }
-        ];
-
-        const AreaSelector = () => {
-            // Get actual screen dimensions (fallback to window if needed)
-            const screenWidth = window.innerWidth || window.screen.width || 1920;
-            const screenHeight = window.innerHeight || window.screen.height || 1080;
+        <!-- Selection rectangle -->
+        <div class="selection-area" id="selectionArea">
+            <!-- Resize handles -->
+            <div class="resize-handle nw" data-handle="nw"></div>
+            <div class="resize-handle ne" data-handle="ne"></div>
+            <div class="resize-handle sw" data-handle="sw"></div>
+            <div class="resize-handle se" data-handle="se"></div>
+            <div class="resize-handle n" data-handle="n"></div>
+            <div class="resize-handle s" data-handle="s"></div>
+            <div class="resize-handle w" data-handle="w"></div>
+            <div class="resize-handle e" data-handle="e"></div>
             
-            const [selectedPreset, setSelectedPreset] = useState('horizontal');
-            const [selectionArea, setSelectionArea] = useState({
-                x: Math.round(screenWidth * 0.25),
-                y: Math.round(screenHeight * 0.25),
-                width: Math.round(screenWidth * 0.5),
-                height: Math.round(screenHeight * 0.5),
-                aspectRatio: 'horizontal',
-                displayId: '0'
-            });
+            <!-- Info display -->
+            <div class="selection-info" id="selectionInfo">
+                <div id="ratioText">16:9</div>
+            </div>
+        </div>
+        
+        <!-- Control panel -->
+        <div class="control-panel" id="controlPanel">
+            <div class="control-header">
+                <h3 class="control-title">Select Recording Area</h3>
+                <button class="close-btn" id="closeBtn">×</button>
+            </div>
             
-            const [isDragging, setIsDragging] = useState(false);
-            const [isResizing, setIsResizing] = useState(false);
-            const [resizeHandle, setResizeHandle] = useState('');
-            const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-            const [initialArea, setInitialArea] = useState(null);
-
-            // Initialize selection area based on preset
-            useEffect(() => {
-                const preset = ASPECT_RATIO_PRESETS.find(p => p.id === selectedPreset);
-                if (!preset || preset.ratio === 0) return;
-
-                const maxWidth = screenWidth * 0.8;
-                const maxHeight = screenHeight * 0.8;
-                
-                let newWidth, newHeight;
-                
-                if (preset.ratio > 1) {
-                    newWidth = Math.min(maxWidth, 800);
-                    newHeight = newWidth / preset.ratio;
-                } else {
-                    newHeight = Math.min(maxHeight, 600);
-                    newWidth = newHeight * preset.ratio;
-                }
-
-                setSelectionArea(prev => ({
-                    ...prev,
-                    x: Math.round((screenWidth - newWidth) / 2),
-                    y: Math.round((screenHeight - newHeight) / 2),
-                    width: Math.round(newWidth),
-                    height: Math.round(newHeight),
-                    aspectRatio: selectedPreset
-                }));
-            }, [selectedPreset, screenWidth, screenHeight]);
-
-            const handleMouseDown = useCallback((e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsDragging(true);
-                setDragStart({ x: e.clientX, y: e.clientY });
-                setInitialArea({ ...selectionArea });
-            }, [selectionArea]);
-
-            const handleResizeMouseDown = useCallback((e, handle) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsResizing(true);
-                setResizeHandle(handle);
-                setDragStart({ x: e.clientX, y: e.clientY });
-                setInitialArea({ ...selectionArea });
-            }, [selectionArea]);
-
-            const handleMouseMove = useCallback((e) => {
-                if ((!isDragging && !isResizing) || !initialArea) return;
-
-                const deltaX = e.clientX - dragStart.x;
-                const deltaY = e.clientY - dragStart.y;
-
-                if (isDragging) {
-                    const newX = Math.max(0, Math.min(
-                        screenWidth - initialArea.width,
-                        initialArea.x + deltaX
-                    ));
-                    const newY = Math.max(0, Math.min(
-                        screenHeight - initialArea.height,
-                        initialArea.y + deltaY
-                    ));
-
-                    setSelectionArea(prev => ({
-                        ...prev,
-                        x: newX,
-                        y: newY
-                    }));
-                } else if (isResizing) {
-                    let newX = initialArea.x;
-                    let newY = initialArea.y;
-                    let newWidth = initialArea.width;
-                    let newHeight = initialArea.height;
-
-                    switch (resizeHandle) {
-                        case 'nw':
-                            newX = Math.max(0, initialArea.x + deltaX);
-                            newY = Math.max(0, initialArea.y + deltaY);
-                            newWidth = initialArea.width - (newX - initialArea.x);
-                            newHeight = initialArea.height - (newY - initialArea.y);
-                            break;
-                        case 'ne':
-                            newY = Math.max(0, initialArea.y + deltaY);
-                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
-                            newHeight = initialArea.height - (newY - initialArea.y);
-                            break;
-                        case 'sw':
-                            newX = Math.max(0, initialArea.x + deltaX);
-                            newWidth = initialArea.width - (newX - initialArea.x);
-                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
-                            break;
-                        case 'se':
-                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
-                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
-                            break;
-                        case 'n':
-                            newY = Math.max(0, initialArea.y + deltaY);
-                            newHeight = initialArea.height - (newY - initialArea.y);
-                            break;
-                        case 's':
-                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
-                            break;
-                        case 'w':
-                            newX = Math.max(0, initialArea.x + deltaX);
-                            newWidth = initialArea.width - (newX - initialArea.x);
-                            break;
-                        case 'e':
-                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
-                            break;
-                    }
-
-                    const minSize = 50;
-                    if (newWidth < minSize) {
-                        newWidth = minSize;
-                        if (resizeHandle.includes('w')) newX = initialArea.x + initialArea.width - minSize;
-                    }
-                    if (newHeight < minSize) {
-                        newHeight = minSize;
-                        if (resizeHandle.includes('n')) newY = initialArea.y + initialArea.height - minSize;
-                    }
-
-                    if (newX + newWidth > screenWidth) {
-                        newWidth = screenWidth - newX;
-                    }
-                    if (newY + newHeight > screenHeight) {
-                        newHeight = screenHeight - newY;
-                    }
-
-                    setSelectionArea(prev => ({
-                        ...prev,
-                        x: newX,
-                        y: newY,
-                        width: newWidth,
-                        height: newHeight
-                    }));
-                }
-            }, [isDragging, isResizing, dragStart, initialArea, resizeHandle]);
-
-            const handleMouseUp = useCallback(() => {
-                setIsDragging(false);
-                setIsResizing(false);
-                setResizeHandle('');
-                setDragStart({ x: 0, y: 0 });
-                setInitialArea(null);
-            }, []);
-
-            useEffect(() => {
-                if (isDragging || isResizing) {
-                    document.addEventListener('mousemove', handleMouseMove);
-                    document.addEventListener('mouseup', handleMouseUp);
-                    return () => {
-                        document.removeEventListener('mousemove', handleMouseMove);
-                        document.removeEventListener('mouseup', handleMouseUp);
-                    };
-                }
-            }, [isDragging, isResizing, handleMouseMove, handleMouseUp]);
-
-            const handleConfirm = () => {
-                const { ipcRenderer } = require('electron');
-                ipcRenderer.send('area-selector:selection-complete', selectionArea);
-            };
-
-            const handleCancel = () => {
-                const { ipcRenderer } = require('electron');
-                ipcRenderer.send('area-selector:cancelled');
-            };
-
-            const formatDimensions = (width, height) => `${width}×${height}`;
+            <div class="presets-section">
+                <label class="presets-label">Format Presets</label>
+                <div class="presets-grid">
+                    <button class="preset-btn" data-preset="square">
+                        <div class="preset-icon">⬜</div>
+                        <span>Square (1:1)</span>
+                    </button>
+                    <button class="preset-btn active" data-preset="horizontal">
+                        <div class="preset-icon">▬</div>
+                        <span>Horizontal (16:9)</span>
+                    </button>
+                    <button class="preset-btn" data-preset="vertical">
+                        <div class="preset-icon">⬛</div>
+                        <span>Vertical (9:16)</span>
+                    </button>
+                    <button class="preset-btn" data-preset="custom">
+                        <div class="preset-icon">▭</div>
+                        <span>Custom</span>
+                    </button>
+                </div>
+            </div>
             
-            const getAspectRatioDisplay = (width, height) => {
-                const ratio = width / height;
-                const preset = ASPECT_RATIO_PRESETS.find(p => Math.abs(p.ratio - ratio) < 0.01);
-                return preset ? preset.name : `${ratio.toFixed(2)}:1`;
-            };
+            <div class="info-panel">
+                <div class="info-grid">
+                    <div>
+                        <div class="info-item-label">Aspect Ratio:</div>
+                        <div class="info-item-value" id="panelRatio">16:9</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="actions">
+                <button class="btn btn-cancel" id="cancelBtn">Cancel</button>
+                <button class="btn btn-confirm" id="confirmBtn">Start Recording</button>
+            </div>
+        </div>
+    </div>
 
-            // Enhanced ESC key handling with multiple failsafes
-            useEffect(() => {
-                const handleKeyDown = (e) => {
-                    console.log('Key pressed:', e.key); // Debug log
-                    if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        console.log('ESC key detected, closing area selector');
-                        handleCancel();
-                    }
-                };
-                
-                // Add multiple event listeners for robustness
-                document.addEventListener('keydown', handleKeyDown, true);
-                window.addEventListener('keydown', handleKeyDown, true);
-                
-                // Failsafe: Auto-close after 5 minutes to prevent device lockup
-                const failsafeTimer = setTimeout(() => {
-                    console.warn('Area selector auto-closing after 5 minutes');
-                    handleCancel();
-                }, 5 * 60 * 1000);
-                
-                return () => {
-                    document.removeEventListener('keydown', handleKeyDown, true);
-                    window.removeEventListener('keydown', handleKeyDown, true);
-                    clearTimeout(failsafeTimer);
-                };
-            }, []);
-
-            // Click outside to cancel (on overlay area)
-            const handleOverlayClick = (e) => {
-                // Only cancel if clicking directly on the overlay, not on selection or control panel
-                if (e.target.style && e.target.style.background === 'rgba(0, 0, 0, 0.5)') {
-                    console.log('Clicked outside selection area, cancelling');
-                    handleCancel();
-                }
-            };
-
-            return React.createElement('div', {
-                style: {
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
-                    cursor: 'crosshair'
-                },
-                onClick: handleOverlayClick
-            }, [
-                // Dark overlay outside selection
-                React.createElement('div', {
-                    key: 'overlay',
-                    style: {
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: '100%',
-                        background: 'rgba(0, 0, 0, 0.5)',
-                        clipPath: `polygon(0% 0%, 0% 100%, ${selectionArea.x}px 100%, ${selectionArea.x}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px 100%, 100% 100%, 100% 0%)`
-                    }
-                }),
-
-                // Selection rectangle
-                React.createElement('div', {
-                    key: 'selection',
-                    style: {
-                        position: 'absolute',
-                        left: selectionArea.x,
-                        top: selectionArea.y,
-                        width: selectionArea.width,
-                        height: selectionArea.height,
-                        background: 'rgba(255, 255, 255, 0.2)',
-                        backdropFilter: 'blur(2px)',
-                        border: '2px dashed #9CA3AF',
-                        borderRadius: '4px',
-                        cursor: isDragging ? 'grabbing' : 'grab'
-                    },
-                    onMouseDown: handleMouseDown
-                }, [
-                    // Resize handles
-                    ...(['nw', 'ne', 'sw', 'se', 'n', 's', 'w', 'e'].map(handle => {
-                        const positions = {
-                            nw: { top: -8, left: -8, cursor: 'nw-resize' },
-                            ne: { top: -8, right: -8, cursor: 'ne-resize' },
-                            sw: { bottom: -8, left: -8, cursor: 'sw-resize' },
-                            se: { bottom: -8, right: -8, cursor: 'se-resize' },
-                            n: { top: -8, left: '50%', transform: 'translateX(-50%)', cursor: 'n-resize' },
-                            s: { bottom: -8, left: '50%', transform: 'translateX(-50%)', cursor: 's-resize' },
-                            w: { left: -8, top: '50%', transform: 'translateY(-50%)', cursor: 'w-resize' },
-                            e: { right: -8, top: '50%', transform: 'translateY(-50%)', cursor: 'e-resize' }
-                        };
-
-                        return React.createElement('div', {
-                            key: handle,
-                            style: {
-                                position: 'absolute',
-                                width: 16,
-                                height: 16,
-                                background: '#9CA3AF',
-                                border: '2px solid white',
-                                borderRadius: '50%',
-                                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                                ...positions[handle]
-                            },
-                            onMouseDown: (e) => handleResizeMouseDown(e, handle)
-                        });
-                    })),
-
-                    // Center info display
-                    React.createElement('div', {
-                        key: 'info',
-                        style: {
-                            position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            transform: 'translate(-50%, -50%)',
-                            background: 'rgba(0, 0, 0, 0.8)',
-                            color: 'white',
-                            padding: '8px 12px',
-                            borderRadius: '4px',
-                            fontSize: '14px',
-                            fontWeight: '500',
-                            textAlign: 'center',
-                            pointerEvents: 'none',
-                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)'
-                        }
-                    }, [
-                        React.createElement('div', { key: 'dimensions' }, formatDimensions(selectionArea.width, selectionArea.height)),
-                        React.createElement('div', { key: 'ratio', style: { fontSize: '12px', color: '#d1d5db' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height)),
-                        React.createElement('div', { key: 'debug', style: { fontSize: '10px', color: '#d1d5db', marginTop: '4px' } }, `Screen: ${screenWidth}×${screenHeight}`)
-                    ])
-                ]),
-
-                // Control panel
-                React.createElement('div', {
-                    key: 'panel',
-                    style: {
-                        position: 'absolute',
-                        top: Math.max(20, selectionArea.y - 120),
-                        left: Math.max(20, Math.min(screenWidth - 340, selectionArea.x)),
-                        background: 'white',
-                        borderRadius: '12px',
-                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
-                        padding: '16px',
-                        minWidth: '320px',
-                        border: '1px solid #e5e7eb'
-                    }
-                }, [
-                    // Header
-                    React.createElement('div', {
-                        key: 'header',
-                        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }
-                    }, [
-                        React.createElement('h3', { key: 'title', style: { fontSize: '18px', fontWeight: '600', color: '#374151' } }, 'Select Recording Area'),
-                        React.createElement('button', {
-                            key: 'close',
-                            onClick: handleCancel,
-                            style: { padding: '8px', background: 'none', border: 'none', cursor: 'pointer', borderRadius: '6px', color: '#6b7280' }
-                        }, React.createElement(X, { size: 16 }))
-                    ]),
-
-                    // Format presets
-                    React.createElement('div', {
-                        key: 'presets',
-                        style: { marginBottom: '16px' }
-                    }, [
-                        React.createElement('label', { key: 'label', style: { display: 'block', fontSize: '14px', fontWeight: '500', color: '#374151', marginBottom: '8px' } }, 'Format Presets'),
-                        React.createElement('div', {
-                            key: 'grid',
-                            style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }
-                        }, ASPECT_RATIO_PRESETS.map(preset => 
-                            React.createElement('button', {
-                                key: preset.id,
-                                onClick: () => setSelectedPreset(preset.id),
-                                style: {
-                                    padding: '12px 8px',
-                                    border: selectedPreset === preset.id ? '2px solid #3b82f6' : '2px solid #e5e7eb',
-                                    background: selectedPreset === preset.id ? '#eff6ff' : 'white',
-                                    color: selectedPreset === preset.id ? '#3b82f6' : '#374151',
-                                    borderRadius: '8px',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    textAlign: 'center',
-                                    fontSize: '12px',
-                                    fontWeight: '500'
-                                }
-                            }, [
-                                React.createElement('div', { key: 'icon', style: { marginBottom: '2px' } }, preset.icon),
-                                React.createElement('span', { key: 'name' }, preset.name)
-                            ])
-                        ))
-                    ]),
-
-                    // Current selection info
-                    React.createElement('div', {
-                        key: 'info-panel',
-                        style: {
-                            background: '#f9fafb',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            padding: '12px',
-                            marginBottom: '16px'
-                        }
-                    }, React.createElement('div', {
-                        style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '14px' }
-                    }, [
-                        React.createElement('div', { key: 'dimensions' }, [
-                            React.createElement('div', { key: 'label', style: { color: '#6b7280', marginBottom: '2px' } }, 'Dimensions:'),
-                            React.createElement('div', { key: 'value', style: { color: '#111827', fontWeight: '500' } }, formatDimensions(selectionArea.width, selectionArea.height))
-                        ]),
-                        React.createElement('div', { key: 'ratio' }, [
-                            React.createElement('div', { key: 'label', style: { color: '#6b7280', marginBottom: '2px' } }, 'Aspect Ratio:'),
-                            React.createElement('div', { key: 'value', style: { color: '#111827', fontWeight: '500' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height))
-                        ])
-                    ])),
-
-                    // Action buttons
-                    React.createElement('div', {
-                        key: 'actions',
-                        style: { display: 'flex', gap: '12px' }
-                    }, [
-                        React.createElement('button', {
-                            key: 'cancel',
-                            onClick: handleCancel,
-                            style: {
-                                flex: 1,
-                                padding: '8px 16px',
-                                background: 'white',
-                                border: '1px solid #d1d5db',
-                                color: '#6b7280',
-                                borderRadius: '8px',
-                                fontWeight: '500',
-                                cursor: 'pointer'
-                            }
-                        }, 'Cancel'),
-                        React.createElement('button', {
-                            key: 'confirm',
-                            onClick: handleConfirm,
-                            style: {
-                                flex: 1,
-                                padding: '8px 16px',
-                                background: '#3b82f6',
-                                border: '1px solid #3b82f6',
-                                color: 'white',
-                                borderRadius: '8px',
-                                fontWeight: '500',
-                                cursor: 'pointer'
-                            }
-                        }, 'Start Recording')
-                    ])
-                ])
-            ]);
+    <script>
+        const { ipcRenderer } = require('electron');
+        
+        // Constants
+        const ASPECT_RATIOS = {
+            square: 1,
+            horizontal: 16/9,
+            vertical: 9/16,
+            custom: 0
         };
 
-        // Render the component
-        ReactDOM.render(React.createElement(AreaSelector), document.getElementById('root'));
+        // Get screen dimensions (will be updated when work area data arrives)
+        let screenWidth = window.innerWidth || 1920;
+        let screenHeight = window.innerHeight || 1080;
+        let workArea = { x: 0, y: 0, width: screenWidth, height: screenHeight };
+        
+        console.log(`📐 Initial screen dimensions: ${screenWidth}×${screenHeight}`);
+
+        // State
+        let selectionArea = {
+            x: Math.round(screenWidth * 0.25),
+            y: Math.round(screenHeight * 0.25),
+            width: Math.round(screenWidth * 0.5),
+            height: Math.round(screenHeight * 0.5)
+        };
+        
+        let selectedPreset = 'horizontal';
+        let isDragging = false;
+        let isResizing = false;
+        let resizeHandle = '';
+        let dragStart = { x: 0, y: 0 };
+        let initialArea = null;
+        let isOptionKeyPressed = false;
+        let isShiftKeyPressed = false;
+
+        // DOM elements
+        const overlay = document.getElementById('overlay');
+        const selectionAreaEl = document.getElementById('selectionArea');
+        const controlPanel = document.getElementById('controlPanel');
+        const selectionInfo = document.getElementById('selectionInfo');
+        const ratioText = document.getElementById('ratioText');
+        const panelRatio = document.getElementById('panelRatio');
+
+        // Initialize
+        function init() {
+            console.log('🚀 Area selector initializing...');
+            
+            // Set initial selection based on horizontal preset
+            applyPreset('horizontal');
+            
+            // Setup event listeners
+            setupEventListeners();
+            
+            // Update display
+            updateSelectionDisplay();
+            updateOverlay();
+            
+            // Position control panel once at init (screen center, not tied to selection)
+            positionControlPanel();
+            
+            console.log('✅ Area selector initialized');
+        }
+
+        function setupEventListeners() {
+            // Preset buttons
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const preset = e.currentTarget.dataset.preset;
+                    selectPreset(preset);
+                });
+            });
+
+            // Selection area dragging
+            selectionAreaEl.addEventListener('mousedown', handleSelectionMouseDown);
+
+            // Resize handles
+            document.querySelectorAll('.resize-handle').forEach(handle => {
+                handle.addEventListener('mousedown', handleResizeMouseDown);
+            });
+
+            // Global mouse events
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+
+            // Control buttons
+            document.getElementById('closeBtn').addEventListener('click', handleCancel);
+            document.getElementById('cancelBtn').addEventListener('click', handleCancel);
+            document.getElementById('confirmBtn').addEventListener('click', handleConfirm);
+
+            // ESC key handling with multiple approaches
+            document.addEventListener('keydown', handleKeyDown, true);
+            window.addEventListener('keydown', handleKeyDown, true);
+            
+            // Option key detection for center resize
+            document.addEventListener('keydown', handleOptionKeyDown, true);
+            document.addEventListener('keyup', handleOptionKeyUp, true);
+            window.addEventListener('keydown', handleOptionKeyDown, true);
+            window.addEventListener('keyup', handleOptionKeyUp, true);
+            
+            // Shift key detection for anchor resize
+            document.addEventListener('keydown', handleShiftKeyDown, true);
+            document.addEventListener('keyup', handleShiftKeyUp, true);
+            window.addEventListener('keydown', handleShiftKeyDown, true);
+            window.addEventListener('keyup', handleShiftKeyUp, true);
+
+            // Failsafe auto-close timer
+            setTimeout(() => {
+                console.warn('⏰ Area selector auto-closing after 5 minutes');
+                handleCancel();
+            }, 5 * 60 * 1000);
+            
+            // Listen for work area data from main process
+            const { ipcRenderer } = require('electron');
+            ipcRenderer.on('area-selector:work-area', (event, data) => {
+                console.log('📐 Received work area data:', data);
+                workArea = data.workArea;
+                
+                // Update screen dimensions to use work area for selection constraints
+                screenWidth = data.fullScreen.width;
+                screenHeight = data.fullScreen.height;
+                
+                console.log(`📐 Updated constraints - Full screen: ${screenWidth}×${screenHeight}, Work area: ${workArea.width}×${workArea.height} at (${workArea.x}, ${workArea.y})`);
+                
+                // Re-initialize with proper constraints
+                applyPreset(selectedPreset);
+            });
+        }
+
+        function handleKeyDown(e) {
+            console.log('🔑 Key pressed:', e.key, e.keyCode);
+            if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('🔑 ESC detected, closing area selector');
+                handleCancel();
+            }
+        }
+
+        function handleOptionKeyDown(e) {
+            if (e.key === 'Alt' || e.altKey) {
+                isOptionKeyPressed = true;
+                console.log('⌥ Option key pressed - center resize mode enabled');
+            }
+        }
+
+        function handleOptionKeyUp(e) {
+            if (e.key === 'Alt' || !e.altKey) {
+                isOptionKeyPressed = false;
+                console.log('⌥ Option key released - center resize mode disabled');
+            }
+        }
+
+        function handleShiftKeyDown(e) {
+            if (e.key === 'Shift' || e.shiftKey) {
+                isShiftKeyPressed = true;
+                console.log('⇧ Shift key pressed - anchor resize mode enabled');
+            }
+        }
+
+        function handleShiftKeyUp(e) {
+            if (e.key === 'Shift' || !e.shiftKey) {
+                isShiftKeyPressed = false;
+                console.log('⇧ Shift key released - anchor resize mode disabled');
+            }
+        }
+
+        function selectPreset(preset) {
+            console.log('🎯 Selecting preset:', preset);
+            
+            // Update UI
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === preset);
+            });
+            
+            selectedPreset = preset;
+            applyPreset(preset);
+        }
+
+        function applyPreset(preset) {
+            if (preset === 'custom') return;
+            
+            const ratio = ASPECT_RATIOS[preset];
+            const maxWidth = workArea.width * 0.8;
+            const maxHeight = workArea.height * 0.8;
+            
+            let newWidth, newHeight;
+            
+            if (ratio > 1) {
+                newWidth = Math.min(maxWidth, 800);
+                newHeight = newWidth / ratio;
+            } else {
+                newHeight = Math.min(maxHeight, 600);
+                newWidth = newHeight * ratio;
+            }
+
+            selectionArea = {
+                x: Math.round(workArea.x + (workArea.width - newWidth) / 2),
+                y: Math.round(workArea.y + (workArea.height - newHeight) / 2),
+                width: Math.round(newWidth),
+                height: Math.round(newHeight)
+            };
+
+            updateSelectionDisplay();
+            updateOverlay();
+        }
+
+        function handleSelectionMouseDown(e) {
+            if (e.target.classList.contains('resize-handle')) return;
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            isDragging = true;
+            dragStart = { x: e.clientX, y: e.clientY };
+            initialArea = { ...selectionArea };
+            
+            console.log('🖱️ Started dragging selection');
+        }
+
+        function handleResizeMouseDown(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            isResizing = true;
+            resizeHandle = e.target.dataset.handle;
+            dragStart = { x: e.clientX, y: e.clientY };
+            initialArea = { ...selectionArea };
+            
+            console.log('🔄 Started resizing with handle:', resizeHandle);
+        }
+
+        function handleMouseMove(e) {
+            if (!isDragging && !isResizing) return;
+            
+            const deltaX = e.clientX - dragStart.x;
+            const deltaY = e.clientY - dragStart.y;
+
+            if (isDragging) {
+                const newX = Math.max(workArea.x, Math.min(
+                    workArea.x + workArea.width - initialArea.width,
+                    initialArea.x + deltaX
+                ));
+                const newY = Math.max(workArea.y, Math.min(
+                    workArea.y + workArea.height - initialArea.height,
+                    initialArea.y + deltaY
+                ));
+
+                selectionArea.x = newX;
+                selectionArea.y = newY;
+            } else if (isResizing) {
+                handleResize(deltaX, deltaY);
+            }
+
+            updateSelectionDisplay();
+            updateOverlay();
+        }
+
+        function handleResize(deltaX, deltaY) {
+            // Get current aspect ratio if not in custom mode
+            const currentRatio = initialArea.width / initialArea.height;
+            const isCustomMode = selectedPreset === 'custom';
+            
+            // Center resize when option key is pressed
+            if (isOptionKeyPressed) {
+                handleCenterResize(deltaX, deltaY, currentRatio, isCustomMode);
+                return;
+            }
+            
+            // Anchor resize when shift key is pressed
+            if (isShiftKeyPressed) {
+                handleAnchorResize(deltaX, deltaY, currentRatio, isCustomMode);
+                return;
+            }
+
+            // Calculate new dimensions and position directly based on mouse movement
+            let newX = initialArea.x;
+            let newY = initialArea.y;
+            let newWidth = initialArea.width;
+            let newHeight = initialArea.height;
+
+            switch (resizeHandle) {
+                case 'nw':
+                    // Northwest: move top-left corner with mouse
+                    newX = initialArea.x + deltaX;
+                    newY = initialArea.y + deltaY;
+                    newWidth = initialArea.width - deltaX;
+                    newHeight = initialArea.height - deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                        newY = initialArea.y + initialArea.height - newHeight;
+                    }
+                    break;
+                    
+                case 'ne':
+                    // Northeast: move top-right corner with mouse
+                    newY = initialArea.y + deltaY;
+                    newWidth = initialArea.width + deltaX;
+                    newHeight = initialArea.height - deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                        newY = initialArea.y + initialArea.height - newHeight;
+                    }
+                    break;
+                    
+                case 'sw':
+                    // Southwest: move bottom-left corner with mouse
+                    newX = initialArea.x + deltaX;
+                    newWidth = initialArea.width - deltaX;
+                    newHeight = initialArea.height + deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                    }
+                    break;
+                    
+                case 'se':
+                    // Southeast: move bottom-right corner with mouse
+                    newWidth = initialArea.width + deltaX;
+                    newHeight = initialArea.height + deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                    }
+                    break;
+                    
+                case 'n':
+                    // North: move top edge with mouse
+                    newY = initialArea.y + deltaY;
+                    newHeight = initialArea.height - deltaY;
+                    break;
+                    
+                case 's':
+                    // South: move bottom edge with mouse
+                    newHeight = initialArea.height + deltaY;
+                    break;
+                    
+                case 'w':
+                    // West: move left edge with mouse
+                    newX = initialArea.x + deltaX;
+                    newWidth = initialArea.width - deltaX;
+                    break;
+                    
+                case 'e':
+                    // East: move right edge with mouse
+                    newWidth = initialArea.width + deltaX;
+                    break;
+            }
+
+            // Enforce minimum size
+            const minSize = 50;
+            if (newWidth < minSize) {
+                newWidth = minSize;
+                if (resizeHandle.includes('w')) {
+                    newX = initialArea.x + initialArea.width - minSize;
+                }
+            }
+            if (newHeight < minSize) {
+                newHeight = minSize;
+                if (resizeHandle.includes('n')) {
+                    newY = initialArea.y + initialArea.height - minSize;
+                }
+            }
+
+            // Keep within work area bounds (available desktop space)
+            if (newX < workArea.x) {
+                newWidth += (newX - workArea.x);
+                newX = workArea.x;
+            }
+            if (newY < workArea.y) {
+                newHeight += (newY - workArea.y);
+                newY = workArea.y;
+            }
+            if (newX + newWidth > workArea.x + workArea.width) {
+                newWidth = (workArea.x + workArea.width) - newX;
+            }
+            if (newY + newHeight > workArea.y + workArea.height) {
+                newHeight = (workArea.y + workArea.height) - newY;
+            }
+
+            selectionArea = { x: newX, y: newY, width: newWidth, height: newHeight };
+        }
+
+        function handleCenterResize(deltaX, deltaY, currentRatio, isCustomMode) {
+            // Calculate scale factor based on mouse movement from initial position
+            let scaleDelta = 0;
+            
+            switch (resizeHandle) {
+                case 'nw':
+                    // Northwest: moving towards center decreases size, away increases
+                    scaleDelta = -(deltaX + deltaY) / 2;
+                    break;
+                case 'ne':
+                    // Northeast: moving left or down decreases, right or up increases  
+                    scaleDelta = (deltaX - deltaY) / 2;
+                    break;
+                case 'sw':
+                    // Southwest: moving right or up decreases, left or down increases
+                    scaleDelta = (-deltaX + deltaY) / 2;
+                    break;
+                case 'se':
+                    // Southeast: moving away from corner increases, towards decreases
+                    scaleDelta = (deltaX + deltaY) / 2;
+                    break;
+                case 'n':
+                    // North: moving up decreases, down increases
+                    scaleDelta = -deltaY;
+                    break;
+                case 's':
+                    // South: moving down increases, up decreases
+                    scaleDelta = deltaY;
+                    break;
+                case 'w':
+                    // West: moving left decreases, right increases
+                    scaleDelta = -deltaX;
+                    break;
+                case 'e':
+                    // East: moving right increases, left decreases
+                    scaleDelta = deltaX;
+                    break;
+            }
+            
+            // Calculate new dimensions based on scale delta
+            let newWidth, newHeight;
+            
+            if (resizeHandle === 'n' || resizeHandle === 's') {
+                // Vertical handles: change height, adjust width for aspect ratio
+                newHeight = Math.max(50, initialArea.height + scaleDelta);
+                if (isCustomMode) {
+                    newWidth = initialArea.width;
+                } else {
+                    newWidth = newHeight * currentRatio;
+                }
+            } else if (resizeHandle === 'w' || resizeHandle === 'e') {
+                // Horizontal handles: change width, adjust height for aspect ratio
+                newWidth = Math.max(50, initialArea.width + scaleDelta);
+                if (isCustomMode) {
+                    newHeight = initialArea.height;
+                } else {
+                    newHeight = newWidth / currentRatio;
+                }
+            } else {
+                // Corner handles: change both dimensions
+                if (isCustomMode) {
+                    // Custom mode: resize freely
+                    newWidth = Math.max(50, initialArea.width + scaleDelta);
+                    newHeight = Math.max(50, initialArea.height + scaleDelta);
+                } else {
+                    // Preset mode: maintain aspect ratio
+                    newWidth = Math.max(50, initialArea.width + scaleDelta);
+                    newHeight = newWidth / currentRatio;
+                }
+            }
+            
+            // Calculate new position (center the resize)
+            const centerX = initialArea.x + initialArea.width / 2;
+            const centerY = initialArea.y + initialArea.height / 2;
+            
+            let newX = centerX - newWidth / 2;
+            let newY = centerY - newHeight / 2;
+            
+            // Keep within screen bounds and adjust size if needed
+            if (newX < 0) {
+                const overflow = -newX;
+                newWidth = Math.max(50, newWidth - overflow * 2);
+                newX = centerX - newWidth / 2;
+                if (!isCustomMode && (resizeHandle.includes('n') || resizeHandle.includes('s'))) {
+                    newWidth = newHeight * currentRatio;
+                    newX = centerX - newWidth / 2;
+                } else if (!isCustomMode) {
+                    newHeight = newWidth / currentRatio;
+                    newY = centerY - newHeight / 2;
+                }
+            }
+            if (newY < 0) {
+                const overflow = -newY;
+                newHeight = Math.max(50, newHeight - overflow * 2);
+                newY = centerY - newHeight / 2;
+                if (!isCustomMode && (resizeHandle.includes('w') || resizeHandle.includes('e'))) {
+                    newHeight = newWidth / currentRatio;
+                    newY = centerY - newHeight / 2;
+                } else if (!isCustomMode) {
+                    newWidth = newHeight * currentRatio;
+                    newX = centerX - newWidth / 2;
+                }
+            }
+            if (newX + newWidth > screenWidth) {
+                const overflow = (newX + newWidth) - screenWidth;
+                newWidth = Math.max(50, newWidth - overflow * 2);
+                newX = centerX - newWidth / 2;
+                if (!isCustomMode && (resizeHandle.includes('n') || resizeHandle.includes('s'))) {
+                    newWidth = newHeight * currentRatio;
+                    newX = centerX - newWidth / 2;
+                } else if (!isCustomMode) {
+                    newHeight = newWidth / currentRatio;
+                    newY = centerY - newHeight / 2;
+                }
+            }
+            if (newY + newHeight > screenHeight) {
+                const overflow = (newY + newHeight) - screenHeight;
+                newHeight = Math.max(50, newHeight - overflow * 2);
+                newY = centerY - newHeight / 2;
+                if (!isCustomMode && (resizeHandle.includes('w') || resizeHandle.includes('e'))) {
+                    newHeight = newWidth / currentRatio;
+                    newY = centerY - newHeight / 2;
+                } else if (!isCustomMode) {
+                    newWidth = newHeight * currentRatio;
+                    newX = centerX - newWidth / 2;
+                }
+            }
+            
+            // Ensure minimum size
+            newWidth = Math.max(50, newWidth);
+            newHeight = Math.max(50, newHeight);
+            
+            selectionArea = { x: newX, y: newY, width: newWidth, height: newHeight };
+        }
+
+        function handleAnchorResize(deltaX, deltaY, currentRatio, isCustomMode) {
+            // Get the anchor point (opposite corner/edge from the resize handle)
+            let anchorX, anchorY;
+            let newX = initialArea.x;
+            let newY = initialArea.y;
+            let newWidth = initialArea.width;
+            let newHeight = initialArea.height;
+            
+            switch (resizeHandle) {
+                case 'nw':
+                    // Northwest handle: anchor at bottom-right
+                    anchorX = initialArea.x + initialArea.width;
+                    anchorY = initialArea.y + initialArea.height;
+                    newX = initialArea.x + deltaX;
+                    newY = initialArea.y + deltaY;
+                    newWidth = anchorX - newX;
+                    newHeight = anchorY - newY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                        newY = anchorY - newHeight;
+                    }
+                    break;
+                    
+                case 'ne':
+                    // Northeast handle: anchor at bottom-left
+                    anchorX = initialArea.x;
+                    anchorY = initialArea.y + initialArea.height;
+                    newY = initialArea.y + deltaY;
+                    newWidth = (initialArea.x + initialArea.width + deltaX) - anchorX;
+                    newHeight = anchorY - newY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                        newY = anchorY - newHeight;
+                    }
+                    break;
+                    
+                case 'sw':
+                    // Southwest handle: anchor at top-right
+                    anchorX = initialArea.x + initialArea.width;
+                    anchorY = initialArea.y;
+                    newX = initialArea.x + deltaX;
+                    newWidth = anchorX - newX;
+                    newHeight = (initialArea.y + initialArea.height + deltaY) - anchorY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                    }
+                    break;
+                    
+                case 'se':
+                    // Southeast handle: anchor at top-left (normal behavior)
+                    anchorX = initialArea.x;
+                    anchorY = initialArea.y;
+                    newWidth = initialArea.width + deltaX;
+                    newHeight = initialArea.height + deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: use width change as primary
+                        newHeight = newWidth / currentRatio;
+                    }
+                    break;
+                    
+                case 'n':
+                    // North handle: anchor at bottom edge, maintain aspect ratio
+                    anchorY = initialArea.y + initialArea.height;
+                    newY = initialArea.y + deltaY;
+                    newHeight = anchorY - newY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: adjust width based on height change
+                        newWidth = newHeight * currentRatio;
+                        // Center horizontally to maintain aspect ratio
+                        const centerX = initialArea.x + initialArea.width / 2;
+                        newX = centerX - newWidth / 2;
+                    }
+                    break;
+                    
+                case 's':
+                    // South handle: anchor at top edge, maintain aspect ratio
+                    anchorY = initialArea.y;
+                    newHeight = initialArea.height + deltaY;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: adjust width based on height change
+                        newWidth = newHeight * currentRatio;
+                        // Center horizontally to maintain aspect ratio
+                        const centerX = initialArea.x + initialArea.width / 2;
+                        newX = centerX - newWidth / 2;
+                    }
+                    break;
+                    
+                case 'w':
+                    // West handle: anchor at right edge, maintain aspect ratio
+                    anchorX = initialArea.x + initialArea.width;
+                    newX = initialArea.x + deltaX;
+                    newWidth = anchorX - newX;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: adjust height based on width change
+                        newHeight = newWidth / currentRatio;
+                        // Center vertically to maintain aspect ratio
+                        const centerY = initialArea.y + initialArea.height / 2;
+                        newY = centerY - newHeight / 2;
+                    }
+                    break;
+                    
+                case 'e':
+                    // East handle: anchor at left edge, maintain aspect ratio
+                    anchorX = initialArea.x;
+                    newWidth = initialArea.width + deltaX;
+                    
+                    if (!isCustomMode) {
+                        // Maintain aspect ratio: adjust height based on width change
+                        newHeight = newWidth / currentRatio;
+                        // Center vertically to maintain aspect ratio
+                        const centerY = initialArea.y + initialArea.height / 2;
+                        newY = centerY - newHeight / 2;
+                    }
+                    break;
+            }
+
+            // Enforce minimum size and adjust position if needed
+            const minSize = 50;
+            if (newWidth < minSize) {
+                newWidth = minSize;
+                if (resizeHandle.includes('w')) {
+                    newX = anchorX - minSize;
+                }
+            }
+            if (newHeight < minSize) {
+                newHeight = minSize;
+                if (resizeHandle.includes('n')) {
+                    newY = anchorY - minSize;
+                }
+            }
+
+            // Keep within work area bounds (available desktop space)
+            if (newX < workArea.x) {
+                newWidth += (newX - workArea.x);
+                newX = workArea.x;
+            }
+            if (newY < workArea.y) {
+                newHeight += (newY - workArea.y);
+                newY = workArea.y;
+            }
+            if (newX + newWidth > workArea.x + workArea.width) {
+                newWidth = (workArea.x + workArea.width) - newX;
+            }
+            if (newY + newHeight > workArea.y + workArea.height) {
+                newHeight = (workArea.y + workArea.height) - newY;
+            }
+
+            selectionArea = { x: newX, y: newY, width: newWidth, height: newHeight };
+        }
+
+        function handleMouseUp() {
+            if (isDragging || isResizing) {
+                console.log('🖱️ Stopped dragging/resizing');
+                isDragging = false;
+                isResizing = false;
+                resizeHandle = '';
+                dragStart = { x: 0, y: 0 };
+                initialArea = null;
+            }
+        }
+
+        function updateSelectionDisplay() {
+            // Update selection rectangle position and size
+            selectionAreaEl.style.left = selectionArea.x + 'px';
+            selectionAreaEl.style.top = selectionArea.y + 'px';
+            selectionAreaEl.style.width = selectionArea.width + 'px';
+            selectionAreaEl.style.height = selectionArea.height + 'px';
+
+            // Update aspect ratio displays
+            const ratio = selectionArea.width / selectionArea.height;
+            const ratioStr = getRatioDisplay(ratio);
+
+            ratioText.textContent = ratioStr;
+            panelRatio.textContent = ratioStr;
+        }
+
+        function getRatioDisplay(ratio) {
+            if (Math.abs(ratio - 1) < 0.01) return '1:1';
+            if (Math.abs(ratio - 16/9) < 0.01) return '16:9';
+            if (Math.abs(ratio - 9/16) < 0.01) return '9:16';
+            return `${ratio.toFixed(2)}:1`;
+        }
+
+        function updateOverlay() {
+            // Create clip-path to show selection area as cutout
+            const clipPath = `polygon(0% 0%, 0% 100%, ${selectionArea.x}px 100%, ${selectionArea.x}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y}px, ${selectionArea.x + selectionArea.width}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px ${selectionArea.y + selectionArea.height}px, ${selectionArea.x}px 100%, 100% 100%, 100% 0%)`;
+            overlay.style.clipPath = clipPath;
+        }
+
+        function positionControlPanel() {
+            // Center the control panel in the screen
+            const panelWidth = 320;
+            const panelHeight = 300; // Approximate height
+            
+            const panelX = Math.round((screenWidth - panelWidth) / 2);
+            const panelY = Math.round((screenHeight - panelHeight) / 2);
+            
+            controlPanel.style.left = panelX + 'px';
+            controlPanel.style.top = panelY + 'px';
+        }
+
+        function handleConfirm() {
+            console.log('✅ Area selection confirmed:', selectionArea);
+            
+            const areaData = {
+                ...selectionArea,
+                aspectRatio: selectedPreset,
+                displayId: '0'
+            };
+            
+            ipcRenderer.send('area-selector:selection-complete', areaData);
+        }
+
+        function handleCancel() {
+            console.log('❌ Area selection cancelled');
+            ipcRenderer.send('area-selector:cancelled');
+        }
+
+        // Initialize when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
     </script>
 </body>
 </html>

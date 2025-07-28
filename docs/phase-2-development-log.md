@@ -143,9 +143,36 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 - Used window.screen dimensions instead of actual Electron display bounds
 
 **Immediate Fixes Needed**:
-- Fix ESC key handling for emergency exit
-- Use proper screen dimensions from Electron API
-- Add failsafe window closing mechanisms
+- ✅ Fix ESC key handling for emergency exit
+- ✅ Use proper screen dimensions from Electron API  
+- ✅ Add failsafe window closing mechanisms
+
+### Day 1 - Area Selector Still Not Working
+**NEW PROBLEM**: Area selector window creates but shows nothing
+- Window created successfully (1512x982) but only shows crosshair cursor
+- HTML file may not be loading correctly or React not rendering
+- Need to simplify approach - React via CDN may not work in Electron context
+- ESC key still not working despite multiple event listeners
+
+**ROOT CAUSE**: Complex React setup with CDN in Electron window
+**SOLUTION**: ✅ **FIXED** - Replaced React CDN with vanilla JavaScript implementation
+
+### Day 1 - Vanilla JavaScript Area Selector Implementation
+**SOLUTION IMPLEMENTED**: Complete rewrite using vanilla JavaScript
+- ✅ Removed React CDN dependencies that weren't working in Electron context
+- ✅ Implemented pure JavaScript drag & resize functionality
+- ✅ Added format preset buttons with aspect ratio shape icons (⬜ ▬ ⬛ ▭)
+- ✅ Implemented real-time overlay masking with CSS clip-path
+- ✅ Added multiple ESC key detection methods for reliable emergency exit
+- ✅ Enhanced console logging for debugging
+- ✅ Maintained all original functionality: drag, resize, presets, info display
+
+**Technical Approach**:
+- Used pure DOM manipulation instead of React components
+- CSS clip-path for overlay masking (shows dark overlay except selection area)
+- Event delegation for drag/resize handles
+- Real-time dimension and aspect ratio calculation
+- Failsafe auto-close timer (5 minutes) to prevent device lockup
 
 ### Day 1 - Area Selection UI Issues & Redesign
 **Problem**: Initial implementation had several UX issues:

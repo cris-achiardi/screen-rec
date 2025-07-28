@@ -24,6 +24,7 @@ const electronAPI = {
   // WindowManager APIs
   createRecordingOverlay: (webcamSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-overlay', webcamSettings),
   createWebcamPreview: () => ipcRenderer.invoke('window-manager:create-webcam-preview'),
+  createAreaSelector: () => ipcRenderer.invoke('window-manager:create-area-selector'),
   hasWebcamPreview: () => ipcRenderer.invoke('window-manager:has-webcam-preview'),
   updateRecordingStatus: (status: any) => ipcRenderer.send('window-manager:update-recording-status', status),
   updateAudioLevels: (levels: any) => ipcRenderer.send('window-manager:update-audio-levels', levels),
@@ -83,6 +84,7 @@ declare global {
       // WindowManager APIs
       createRecordingOverlay: (webcamSettings?: any) => Promise<void>;
       createWebcamPreview: () => Promise<void>;
+      createAreaSelector: () => Promise<void>;
       hasWebcamPreview: () => Promise<{ exists: boolean }>;
       updateRecordingStatus: (status: any) => void;
       updateAudioLevels: (levels: any) => void;

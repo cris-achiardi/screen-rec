@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Monitor, Square, X, CheckCircle, Crop } from 'lucide-react';
 import { DesktopSource } from '../types';
-import AreaSelector from './AreaSelector';
 
 interface SourceSelectorProps {
   isVisible: boolean;
@@ -18,7 +17,6 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
   const [loading, setLoading] = useState(false);
   const [selectedSource, setSelectedSource] = useState<DesktopSource | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showAreaSelector, setShowAreaSelector] = useState(false);
 
   useEffect(() => {
     if (isVisible) {
@@ -63,28 +61,53 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
     }
   };
 
-  const handleAreaSelected = (area: any) => {
-    // Create a custom DesktopSource for the selected area
-    const customSource: DesktopSource = {
-      id: `custom-area:${area.displayId}:${area.x}:${area.y}:${area.width}:${area.height}`,
-      name: `Custom Area (${area.width}×${area.height})`,
-      thumbnail: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYwIiBoZWlnaHQ9IjkwIiB2aWV3Qm94PSIwIDAgMTYwIDkwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxNjAiIGhlaWdodD0iOTAiIGZpbGw9IiM0QjVCNjMiLz48cGF0aCBkPSJNNzAuNSA0NS41TDg5LjUgNDUuNSIgc3Ryb2tlPSIjOTQ5RUE0IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNODAgMzZMODAgNTUiIHN0cm9rZT0iIzk0OUVBNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+',
-      display_id: area.displayId,
-      area: {
-        x: area.x,
-        y: area.y,
-        width: area.width,
-        height: area.height
-      }
-    };
-    
-    setShowAreaSelector(false);
-    onSourceSelected(customSource);
+  const handleCustomAreaClick = async () => {
+    try {
+      console.log('🎯 Opening area selector window...');
+      await window.electronAPI.createAreaSelector();
+    } catch (error) {
+      console.error('❌ Failed to open area selector:', error);
+      setError('Failed to open area selector');
+    }
   };
 
-  const handleAreaSelectionCancelled = () => {
-    setShowAreaSelector(false);
-  };
+  // Listen for area selection results
+  useEffect(() => {
+    const { ipcRenderer } = window.require('electron');
+
+    const handleAreaSelectionComplete = (event: any, areaData: any) => {
+      console.log('📐 Area selection completed:', areaData);
+      
+      // Create a custom DesktopSource for the selected area
+      const customSource: DesktopSource = {
+        id: `custom-area:${areaData.displayId}:${areaData.x}:${areaData.y}:${areaData.width}:${areaData.height}`,
+        name: `Custom Area (${areaData.width}×${areaData.height})`,
+        thumbnail: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYwIiBoZWlnaHQ9IjkwIiB2aWV3Qm94PSIwIDAgMTYwIDkwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHdpZHRoPSIxNjAiIGhlaWdodD0iOTAiIGZpbGw9IiM0QjVCNjMiLz48cGF0aCBkPSJNNzAuNSA0NS41TDg5LjUgNDUuNSIgc3Ryb2tlPSIjOTQ5RUE0IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNODAgMzZMODAgNTUiIHN0cm9rZT0iIzk0OUVBNCIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+',
+        display_id: areaData.displayId,
+        area: {
+          x: areaData.x,
+          y: areaData.y,
+          width: areaData.width,
+          height: areaData.height
+        }
+      };
+      
+      onSourceSelected(customSource);
+    };
+
+    const handleAreaSelectionCancelled = () => {
+      console.log('❌ Area selection cancelled');
+      // Just return to source selector, don't need to do anything special
+    };
+
+    ipcRenderer.on('area-selector:selection-complete', handleAreaSelectionComplete);
+    ipcRenderer.on('area-selector:cancelled', handleAreaSelectionCancelled);
+
+    return () => {
+      ipcRenderer.removeListener('area-selector:selection-complete', handleAreaSelectionComplete);
+      ipcRenderer.removeListener('area-selector:cancelled', handleAreaSelectionCancelled);
+    };
+  }, [onSourceSelected]);
 
   const screenSources = sources.filter(isScreenSource);
   const windowSources = sources.filter(source => !isScreenSource(source));
@@ -93,18 +116,18 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-gray-800 rounded-xl shadow-2xl w-full max-w-4xl max-h-[80vh] overflow-hidden">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[80vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-700">
-          <h2 className="text-xl font-semibold text-white flex items-center space-x-2">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <h2 className="text-xl font-semibold text-gray-800 flex items-center space-x-2">
             <Monitor size={20} />
             <span>Choose Screen or Window to Record</span>
           </h2>
           <button
             onClick={onCancel}
-            className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <X size={16} className="text-gray-400" />
+            <X size={16} className="text-gray-600" />
           </button>
         </div>
 
@@ -130,7 +153,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
               {/* Screen Sources */}
               {screenSources.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-medium text-white mb-4 flex items-center space-x-2">
+                  <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                     <Monitor size={16} />
                     <span>Screens & Displays</span>
                   </h3>
@@ -151,7 +174,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
               {/* Window Sources */}
               {windowSources.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-medium text-white mb-4 flex items-center space-x-2">
+                  <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                     <Square size={16} />
                     <span>Application Windows</span>
                   </h3>
@@ -171,22 +194,22 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
               {/* Custom Frame Section */}
               <div>
-                <h3 className="text-lg font-medium text-white mb-4 flex items-center space-x-2">
+                <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
                   <Crop size={16} />
                   <span>Custom Recording Area</span>
                 </h3>
                 <div className="grid grid-cols-1 gap-4">
                   <button
-                    onClick={() => setShowAreaSelector(true)}
-                    className="p-4 rounded-lg border-2 border-gray-600 bg-gray-700 hover:border-gray-500 hover:bg-gray-600 transition-all duration-200 text-left"
+                    onClick={handleCustomAreaClick}
+                    className="p-4 rounded-lg border-2 border-gray-300 bg-white hover:border-gray-400 hover:bg-gray-50 transition-all duration-200 text-left"
                   >
                     <div className="flex items-center space-x-3">
-                      <div className="text-gray-400">
+                      <div className="text-gray-600">
                         <Crop size={20} />
                       </div>
                       <div>
-                        <div className="text-white font-medium">Select Custom Area</div>
-                        <div className="text-sm text-gray-400">Choose specific screen area with format presets</div>
+                        <div className="text-gray-800 font-medium">Select Custom Area</div>
+                        <div className="text-sm text-gray-600">Choose specific screen area with format presets</div>
                       </div>
                     </div>
                   </button>
@@ -224,20 +247,6 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Area Selector */}
-      {showAreaSelector && (
-        <AreaSelector
-          isVisible={showAreaSelector}
-          onAreaSelected={handleAreaSelected}
-          onCancel={handleAreaSelectionCancelled}
-          screenBounds={{ 
-            width: 1920, // TODO: Get actual screen dimensions
-            height: 1080,
-            displayId: '0'
-          }}
-        />
-      )}
     </div>
   );
 };

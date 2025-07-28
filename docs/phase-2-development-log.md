@@ -145,11 +145,24 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 - Can't exit selection mode properly
 
 **Solution Approach**:
-- Add white background to selection rectangle for visibility
-- Move selection overlay outside main UI (fullscreen overlay)
-- Implement macOS-style area selector with dark overlay outside selection
-- Add light gray dashed border with draggable corner/side dots
-- Fix control panel positioning and visibility
+- ✅ Add white background to selection rectangle for visibility
+- ✅ Move selection overlay outside main UI (fullscreen overlay)
+- ✅ Implement macOS-style area selector with dark overlay outside selection
+- ✅ Add light gray dashed border with draggable corner/side dots
+- ✅ Fix control panel positioning and visibility
+
+### Day 1 - Additional Issues Found
+**New Problems**:
+- Area selector should be in its own window (separate from main UI)
+- Resize handles not working - only drags whole rectangle
+- Cannot start recording from area selector
+- Screen selection UI needs white background for visibility
+
+**Next Solutions**:
+- Create separate Electron window for area selection
+- Fix resize handle mouse events and calculations
+- Ensure proper data flow for recording start
+- Add white background to SourceSelector
 
 ## 🧪 Testing Strategy
 

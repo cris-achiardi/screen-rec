@@ -161,6 +161,78 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  async createAreaSelector(): Promise<BrowserWindow> {
+    try {
+      // Get primary display for fullscreen area selection
+      const displays = screen.getAllDisplays();
+      const primaryDisplay = displays[0];
+      const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = primaryDisplay.bounds;
+      
+      console.log(`📐 Creating fullscreen area selector: ${screenWidth}x${screenHeight} at (${screenX}, ${screenY})`);
+      
+      // Create fullscreen transparent window for area selection
+      const selectorWindow = new BrowserWindow({
+        width: screenWidth,
+        height: screenHeight,
+        x: screenX,
+        y: screenY,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        transparent: true,
+        frame: false,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        hasShadow: false,
+        vibrancy: undefined,
+        visualEffectState: 'inactive',
+        titleBarStyle: 'hidden',
+        roundedCorners: false,
+        webPreferences: {
+          nodeIntegration: true,
+          contextIsolation: false,
+          backgroundThrottling: false
+        }
+      });
+
+      // Configure window for area selection on macOS
+      if (process.platform === 'darwin') {
+        selectorWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        
+        try {
+          const win = selectorWindow as any;
+          if (win.setWindowLevel) {
+            // Use modal panel level for area selection
+            win.setWindowLevel(12); // kCGModalPanelWindowLevel - above everything
+          }
+          
+          console.log('✅ Area selector window configured for macOS');
+        } catch (error) {
+          console.warn('⚠️ Could not configure area selector window:', error);
+        }
+      }
+
+      // Show window immediately for area selection
+      selectorWindow.show();
+      selectorWindow.focus();
+      
+      // Load area selector HTML (we'll need to create this)
+      await selectorWindow.loadFile('src/area-selector/area-selector.html');
+      
+      this.windows.set('area-selector', selectorWindow);
+      
+      // Handle window events
+      this.setupWindowEventHandlers(selectorWindow, 'area-selector');
+      
+      console.log('✅ Area selector created successfully');
+      return selectorWindow;
+    } catch (error) {
+      console.error('❌ Failed to create area selector:', error);
+      throw error;
+    }
+  }
+
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
       // Get recording area or default to screen work area for fullscreen window
@@ -333,6 +405,11 @@ export class WindowManager extends EventEmitter {
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
 
+    ipcMain.handle('window-manager:create-area-selector', async () => {
+      await this.createAreaSelector();
+      return { success: true };
+    });
+
     ipcMain.handle('window-manager:create-webcam-preview', async () => {
       await this.createWebcamPreview();
       return { success: true }; // Return serializable object instead of BrowserWindow
@@ -358,8 +435,27 @@ export class WindowManager extends EventEmitter {
       this.closeWebcamPreview();
     });
 
+    ipcMain.on('window-manager:close-area-selector', () => {
+      this.closeAreaSelector();
+    });
+
     ipcMain.on('window-manager:close-all-overlays', () => {
       this.closeAllOverlays();
+    });
+
+    // Area selection results
+    ipcMain.on('area-selector:selection-complete', (event, areaData) => {
+      console.log('📐 Area selection completed:', areaData);
+      this.closeAreaSelector();
+      // Forward to renderer process
+      this.broadcastToRenderer('area-selector:selection-complete', areaData);
+    });
+
+    ipcMain.on('area-selector:cancelled', () => {
+      console.log('❌ Area selection cancelled');
+      this.closeAreaSelector();
+      // Forward to renderer process
+      this.broadcastToRenderer('area-selector:cancelled');
     });
 
     // Recording controls from overlay windows
@@ -574,6 +670,21 @@ export class WindowManager extends EventEmitter {
         console.log('✅ Webcam preview window closed');
       } catch (error) {
         console.warn('⚠️ Error closing webcam preview window:', error);
+      }
+    }
+  }
+
+  closeAreaSelector(): void {
+    console.log('🚪 Closing area selector window');
+    
+    const selectorWindow = this.windows.get('area-selector');
+    if (selectorWindow && !selectorWindow.isDestroyed()) {
+      try {
+        selectorWindow.close();
+        this.windows.delete('area-selector');
+        console.log('✅ Area selector window closed');
+      } catch (error) {
+        console.warn('⚠️ Error closing area selector window:', error);
       }
     }
   }

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Area Selector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            overflow: hidden;
+            cursor: crosshair;
+            user-select: none;
+        }
+        
+        .area-selector {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: transparent;
+        }
+        
+        /* Dark overlay outside selection */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+        
+        /* Selection rectangle */
+        .selection-rect {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(2px);
+            border: 2px dashed #9ca3af;
+            border-radius: 4px;
+            cursor: grab;
+        }
+        
+        .selection-rect.dragging {
+            cursor: grabbing;
+        }
+        
+        /* Resize handles */
+        .resize-handle {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #9ca3af;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        
+        .resize-handle.nw { top: -8px; left: -8px; cursor: nw-resize; }
+        .resize-handle.ne { top: -8px; right: -8px; cursor: ne-resize; }
+        .resize-handle.sw { bottom: -8px; left: -8px; cursor: sw-resize; }
+        .resize-handle.se { bottom: -8px; right: -8px; cursor: se-resize; }
+        .resize-handle.n { top: -8px; left: 50%; transform: translateX(-50%); cursor: n-resize; }
+        .resize-handle.s { bottom: -8px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
+        .resize-handle.w { left: -8px; top: 50%; transform: translateY(-50%); cursor: w-resize; }
+        .resize-handle.e { right: -8px; top: 50%; transform: translateY(-50%); cursor: e-resize; }
+        
+        /* Center info display */
+        .selection-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .selection-info .dimensions {
+            margin-bottom: 2px;
+        }
+        
+        .selection-info .aspect-ratio {
+            font-size: 12px;
+            color: #d1d5db;
+        }
+        
+        /* Control panel */
+        .control-panel {
+            position: absolute;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            padding: 16px;
+            min-width: 320px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .control-panel h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .close-btn {
+            padding: 8px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 6px;
+            color: #6b7280;
+        }
+        
+        .close-btn:hover {
+            background: #f3f4f6;
+        }
+        
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        
+        .preset-btn {
+            padding: 12px 8px;
+            border: 2px solid #e5e7eb;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            text-align: center;
+        }
+        
+        .preset-btn:hover {
+            border-color: #d1d5db;
+            background: #f9fafb;
+        }
+        
+        .preset-btn.active {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            color: #3b82f6;
+        }
+        
+        .preset-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .preset-name {
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 1.2;
+        }
+        
+        .info-panel {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            font-size: 14px;
+        }
+        
+        .info-label {
+            color: #6b7280;
+            margin-bottom: 2px;
+        }
+        
+        .info-value {
+            color: #111827;
+            font-weight: 500;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-cancel {
+            background: white;
+            border: 1px solid #d1d5db;
+            color: #6b7280;
+        }
+        
+        .btn-cancel:hover {
+            background: #f9fafb;
+            color: #374151;
+        }
+        
+        .btn-confirm {
+            background: #3b82f6;
+            border: 1px solid #3b82f6;
+            color: white;
+        }
+        
+        .btn-confirm:hover {
+            background: #2563eb;
+            border-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="area-selector" id="areaSelector">
+        <!-- This will be populated by JavaScript -->
+    </div>
+    
+    <script>
+        // Basic area selector implementation - will be replaced with React component
+        console.log('Area selector loaded');
+        
+        // For now, just show a message and allow cancellation
+        document.body.innerHTML = `
+            <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 32px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); text-align: center;">
+                <h2 style="margin-bottom: 16px; color: #374151;">Area Selector</h2>
+                <p style="margin-bottom: 24px; color: #6b7280;">Area selector implementation in progress...</p>
+                <button onclick="cancelSelection()" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer;">Cancel</button>
+            </div>
+        `;
+        
+        function cancelSelection() {
+            const { ipcRenderer } = require('electron');
+            ipcRenderer.send('area-selector:cancelled');
+        }
+        
+        // ESC key to cancel
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                cancelSelection();
+            }
+        });
+    </script>
+</body>
+</html>

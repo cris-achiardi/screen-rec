@@ -136,6 +136,17 @@ recording setup (quality, camera, video format) → **frame setup** → record �
 
 ## 🔄 Pivoting Moments & Decisions
 
+### Day 1 - Critical Area Selector Issues
+**CRITICAL PROBLEM**: Area selector window got stuck, user almost had to restart device
+- ESC key not working properly to close window
+- Selection rectangle not visible - coordinates out of screen bounds
+- Used window.screen dimensions instead of actual Electron display bounds
+
+**Immediate Fixes Needed**:
+- Fix ESC key handling for emergency exit
+- Use proper screen dimensions from Electron API
+- Add failsafe window closing mechanisms
+
 ### Day 1 - Area Selection UI Issues & Redesign
 **Problem**: Initial implementation had several UX issues:
 - Rectangle hard to see (transparent background)

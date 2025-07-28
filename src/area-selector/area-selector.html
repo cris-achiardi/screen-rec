@@ -66,12 +66,16 @@
         ];
 
         const AreaSelector = () => {
+            // Get actual screen dimensions (fallback to window if needed)
+            const screenWidth = window.innerWidth || window.screen.width || 1920;
+            const screenHeight = window.innerHeight || window.screen.height || 1080;
+            
             const [selectedPreset, setSelectedPreset] = useState('horizontal');
             const [selectionArea, setSelectionArea] = useState({
-                x: Math.round(window.screen.width * 0.25),
-                y: Math.round(window.screen.height * 0.25),
-                width: Math.round(window.screen.width * 0.5),
-                height: Math.round(window.screen.height * 0.5),
+                x: Math.round(screenWidth * 0.25),
+                y: Math.round(screenHeight * 0.25),
+                width: Math.round(screenWidth * 0.5),
+                height: Math.round(screenHeight * 0.5),
                 aspectRatio: 'horizontal',
                 displayId: '0'
             });
@@ -87,8 +91,8 @@
                 const preset = ASPECT_RATIO_PRESETS.find(p => p.id === selectedPreset);
                 if (!preset || preset.ratio === 0) return;
 
-                const maxWidth = window.screen.width * 0.8;
-                const maxHeight = window.screen.height * 0.8;
+                const maxWidth = screenWidth * 0.8;
+                const maxHeight = screenHeight * 0.8;
                 
                 let newWidth, newHeight;
                 
@@ -102,13 +106,13 @@
 
                 setSelectionArea(prev => ({
                     ...prev,
-                    x: Math.round((window.screen.width - newWidth) / 2),
-                    y: Math.round((window.screen.height - newHeight) / 2),
+                    x: Math.round((screenWidth - newWidth) / 2),
+                    y: Math.round((screenHeight - newHeight) / 2),
                     width: Math.round(newWidth),
                     height: Math.round(newHeight),
                     aspectRatio: selectedPreset
                 }));
-            }, [selectedPreset]);
+            }, [selectedPreset, screenWidth, screenHeight]);
 
             const handleMouseDown = useCallback((e) => {
                 e.preventDefault();
@@ -135,11 +139,11 @@
 
                 if (isDragging) {
                     const newX = Math.max(0, Math.min(
-                        window.screen.width - initialArea.width,
+                        screenWidth - initialArea.width,
                         initialArea.x + deltaX
                     ));
                     const newY = Math.max(0, Math.min(
-                        window.screen.height - initialArea.height,
+                        screenHeight - initialArea.height,
                         initialArea.y + deltaY
                     ));
 
@@ -163,31 +167,31 @@
                             break;
                         case 'ne':
                             newY = Math.max(0, initialArea.y + deltaY);
-                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
+                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
                             newHeight = initialArea.height - (newY - initialArea.y);
                             break;
                         case 'sw':
                             newX = Math.max(0, initialArea.x + deltaX);
                             newWidth = initialArea.width - (newX - initialArea.x);
-                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
                             break;
                         case 'se':
-                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
-                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
+                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
                             break;
                         case 'n':
                             newY = Math.max(0, initialArea.y + deltaY);
                             newHeight = initialArea.height - (newY - initialArea.y);
                             break;
                         case 's':
-                            newHeight = Math.min(window.screen.height - initialArea.y, initialArea.height + deltaY);
+                            newHeight = Math.min(screenHeight - initialArea.y, initialArea.height + deltaY);
                             break;
                         case 'w':
                             newX = Math.max(0, initialArea.x + deltaX);
                             newWidth = initialArea.width - (newX - initialArea.x);
                             break;
                         case 'e':
-                            newWidth = Math.min(window.screen.width - initialArea.x, initialArea.width + deltaX);
+                            newWidth = Math.min(screenWidth - initialArea.x, initialArea.width + deltaX);
                             break;
                     }
 
@@ -201,11 +205,11 @@
                         if (resizeHandle.includes('n')) newY = initialArea.y + initialArea.height - minSize;
                     }
 
-                    if (newX + newWidth > window.screen.width) {
-                        newWidth = window.screen.width - newX;
+                    if (newX + newWidth > screenWidth) {
+                        newWidth = screenWidth - newX;
                     }
-                    if (newY + newHeight > window.screen.height) {
-                        newHeight = window.screen.height - newY;
+                    if (newY + newHeight > screenHeight) {
+                        newHeight = screenHeight - newY;
                     }
 
                     setSelectionArea(prev => ({
@@ -255,16 +259,43 @@
                 return preset ? preset.name : `${ratio.toFixed(2)}:1`;
             };
 
-            // ESC key to cancel
+            // Enhanced ESC key handling with multiple failsafes
             useEffect(() => {
                 const handleKeyDown = (e) => {
-                    if (e.key === 'Escape') {
+                    console.log('Key pressed:', e.key); // Debug log
+                    if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        console.log('ESC key detected, closing area selector');
                         handleCancel();
                     }
                 };
-                document.addEventListener('keydown', handleKeyDown);
-                return () => document.removeEventListener('keydown', handleKeyDown);
+                
+                // Add multiple event listeners for robustness
+                document.addEventListener('keydown', handleKeyDown, true);
+                window.addEventListener('keydown', handleKeyDown, true);
+                
+                // Failsafe: Auto-close after 5 minutes to prevent device lockup
+                const failsafeTimer = setTimeout(() => {
+                    console.warn('Area selector auto-closing after 5 minutes');
+                    handleCancel();
+                }, 5 * 60 * 1000);
+                
+                return () => {
+                    document.removeEventListener('keydown', handleKeyDown, true);
+                    window.removeEventListener('keydown', handleKeyDown, true);
+                    clearTimeout(failsafeTimer);
+                };
             }, []);
+
+            // Click outside to cancel (on overlay area)
+            const handleOverlayClick = (e) => {
+                // Only cancel if clicking directly on the overlay, not on selection or control panel
+                if (e.target.style && e.target.style.background === 'rgba(0, 0, 0, 0.5)') {
+                    console.log('Clicked outside selection area, cancelling');
+                    handleCancel();
+                }
+            };
 
             return React.createElement('div', {
                 style: {
@@ -274,7 +305,8 @@
                     width: '100vw',
                     height: '100vh',
                     cursor: 'crosshair'
-                }
+                },
+                onClick: handleOverlayClick
             }, [
                 // Dark overlay outside selection
                 React.createElement('div', {
@@ -356,7 +388,8 @@
                         }
                     }, [
                         React.createElement('div', { key: 'dimensions' }, formatDimensions(selectionArea.width, selectionArea.height)),
-                        React.createElement('div', { key: 'ratio', style: { fontSize: '12px', color: '#d1d5db' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height))
+                        React.createElement('div', { key: 'ratio', style: { fontSize: '12px', color: '#d1d5db' } }, getAspectRatioDisplay(selectionArea.width, selectionArea.height)),
+                        React.createElement('div', { key: 'debug', style: { fontSize: '10px', color: '#d1d5db', marginTop: '4px' } }, `Screen: ${screenWidth}×${screenHeight}`)
                     ])
                 ]),
 
@@ -366,7 +399,7 @@
                     style: {
                         position: 'absolute',
                         top: Math.max(20, selectionArea.y - 120),
-                        left: Math.max(20, Math.min(window.screen.width - 340, selectionArea.x)),
+                        left: Math.max(20, Math.min(screenWidth - 340, selectionArea.x)),
                         background: 'white',
                         borderRadius: '12px',
                         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',

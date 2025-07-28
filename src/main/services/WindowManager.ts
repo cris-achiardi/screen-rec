@@ -223,16 +223,26 @@ export class WindowManager extends EventEmitter {
       selectorWindow.show();
       selectorWindow.focus();
       
-      // Load area selector HTML (we'll need to create this)
-      await selectorWindow.loadFile('src/area-selector/area-selector.html');
+      // Load area selector HTML with error handling
+      console.log('📂 Loading area selector HTML file...');
+      try {
+        await selectorWindow.loadFile('src/area-selector/area-selector.html');
+        console.log('✅ Area selector HTML loaded successfully');
+      } catch (loadError) {
+        console.error('❌ Failed to load area selector HTML:', loadError);
+        throw loadError;
+      }
       
       // Send work area dimensions to constrain selection
       selectorWindow.webContents.once('dom-ready', () => {
-        selectorWindow.webContents.send('area-selector:work-area', {
+        console.log('📐 Area selector DOM ready - sending work area data');
+        const workAreaData = {
           workArea: { x: 0, y: 0, width: workWidth, height: workHeight }, // Window coordinates start at 0,0
           fullScreen: { x: screenX, y: screenY, width: screenWidth, height: screenHeight },
           workAreaOffset: { x: workX, y: workY } // Actual work area position on screen for coordinate conversion
-        });
+        };
+        console.log('📐 Sending work area data to area selector:', workAreaData);
+        selectorWindow.webContents.send('area-selector:work-area', workAreaData);
       });
       
       this.windows.set('area-selector', selectorWindow);
@@ -504,7 +514,9 @@ export class WindowManager extends EventEmitter {
 
     // Area selection results
     ipcMain.on('area-selector:selection-complete', (event, areaData) => {
-      console.log('📐 Area selection completed:', areaData);
+      console.log('📐 Area selection completed in WindowManager:', areaData);
+      console.log('🔍 Event sender info:', event.sender.id);
+      console.log('🔍 This event came from the area selector window - checking if it opened properly');
       this.closeAreaSelector();
       // Forward to renderer process
       this.broadcastToRenderer('area-selector:selection-complete', areaData);

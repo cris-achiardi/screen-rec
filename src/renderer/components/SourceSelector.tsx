@@ -132,18 +132,18 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[60vh]">
+        <div className="p-6 overflow-y-auto max-h-[60vh] bg-white">
           {loading ? (
             <div className="flex items-center justify-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-              <span className="ml-3 text-gray-400">Loading sources...</span>
+              <span className="ml-3 text-gray-600">Loading sources...</span>
             </div>
           ) : error ? (
             <div className="text-center py-12">
-              <p className="text-red-400 mb-4">{error}</p>
+              <p className="text-red-600 mb-4">{error}</p>
               <button
                 onClick={loadSources}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
               >
                 Retry
               </button>
@@ -220,8 +220,8 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between p-6 border-t border-gray-700 bg-gray-850">
-          <div className="text-sm text-gray-400">
+        <div className="flex items-center justify-between p-6 border-t border-gray-200 bg-gray-50">
+          <div className="text-sm text-gray-600">
             {selectedSource && (
               <span>Selected: {selectedSource.name}</span>
             )}
@@ -229,7 +229,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
           <div className="flex space-x-3">
             <button
               onClick={onCancel}
-              className="px-4 py-2 text-gray-400 hover:text-white transition-colors"
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors"
             >
               Cancel
             </button>
@@ -239,7 +239,7 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
               className={`px-6 py-2 rounded-lg font-medium transition-colors ${
                 selectedSource
                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-gray-600 text-gray-400 cursor-not-allowed'
+                  : 'bg-gray-300 text-gray-500 cursor-not-allowed'
               }`}
             >
               Start Recording
@@ -283,10 +283,10 @@ const SourceCard: React.FC<SourceCardProps> = ({ source, isSelected, onClick, ic
       {/* Source Info */}
       <div className="flex items-start justify-between">
         <div className="flex items-center space-x-2 min-w-0 flex-1">
-          <div className="text-gray-400 flex-shrink-0">
+          <div className="text-gray-600 flex-shrink-0">
             {icon}
           </div>
-          <span className="text-sm text-white truncate">
+          <span className="text-sm text-gray-800 truncate">
             {source.name}
           </span>
         </div>

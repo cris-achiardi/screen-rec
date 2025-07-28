@@ -120,3 +120,16 @@ scripts/sign-app.sh          # Post-build signing script
 3. **Real-time Canvas Composition** - Breakthrough solution eliminating window switching freezes
 4. **Professional Audio Mixing** - AudioContext-based dual audio track mixing
 5. **Code Signing Implementation** - Proper macOS entitlements and signing workflow
+
+## Development Rules (Phase 2+)
+
+### Implementation Process
+- **Always ask before implementing** - Human needs time to clarify solutions and provide input
+- **Test frequently** - Human will test using `npm run dev` after each major change
+- **Seek clarity** - If anything is unclear, especially visual solutions, ask for clarification
+- **Document decisions** - Update development log with process, ideas, and pivoting moments
+
+### Phase 2 Focus: Area Selection & Custom Recording Formats
+- Current branch: `phase-2-area-selection`
+- Development log: `docs/phase-2-development-log.md`
+- Integration point: Extend existing ComposedRecordingService with minimal changes

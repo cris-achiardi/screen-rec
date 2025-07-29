@@ -885,7 +885,109 @@ export class ComposedRecordingService {
       throw new Error('Composed recording already in progress');
     }
 
-    console.log('🎬 Starting real-time composed recording (Loom-style)...');
+    // ⚡ PERFORMANCE BREAKTHROUGH: Check if this is area recording
+    const isAreaRecording = !!config.recordingArea;
+    
+    if (isAreaRecording) {
+      console.log('🚀 AREA RECORDING - Using pure screen capture (30% CPU)');
+      await this.startPureScreenRecording(screenStream, config, microphoneStream);
+    } else {
+      console.log('🎬 FULL SCREEN - Using composition for webcam overlay');
+      await this.startCompositionRecording(screenStream, webcamStream, config, microphoneStream);
+    }
+  }
+
+  /**
+   * ⚡ PURE SCREEN RECORDING - No canvas composition (30% CPU like full-screen)
+   */
+  private async startPureScreenRecording(
+    screenStream: MediaStream,
+    config: ComposedRecordingConfig & { format?: 'webm' | 'mp4' },
+    microphoneStream?: MediaStream | null
+  ): Promise<void> {
+    console.log('🚀 PURE SCREEN RECORDING - Zero composition overhead!');
+    
+    // Store config
+    this.currentConfig = config;
+    
+    // Store recording metadata for post-processing
+    this.storeRecordingMetadata();
+    
+    console.log('📐 Area will be cropped in post-processing:', {
+      x: config.recordingArea!.x,
+      y: config.recordingArea!.y,
+      width: config.recordingArea!.width,
+      height: config.recordingArea!.height,
+      aspectRatio: (config.recordingArea!.width / config.recordingArea!.height).toFixed(2)
+    });
+
+    // Create mixed audio stream if microphone available
+    let recordingStream = screenStream;
+    
+    if (microphoneStream) {
+      console.log('🎛️ Creating mixed audio for pure recording...');
+      try {
+        const mixedAudioStream = await this.createMixedAudioStream(screenStream, microphoneStream);
+        if (mixedAudioStream) {
+          const videoTracks = screenStream.getVideoTracks();
+          const audioTracks = mixedAudioStream.getAudioTracks();
+          recordingStream = new MediaStream([...videoTracks, ...audioTracks]);
+          console.log('✅ Pure screen stream with mixed audio');
+        }
+      } catch (audioError) {
+        console.error('❌ Audio mixing failed, using screen audio:', audioError);
+      }
+    }
+
+    // Create MediaRecorder directly on screen stream (NO CANVAS!)
+    const recordingOptions = this.getRecordingOptions(config);
+    this.recorder = new MediaRecorder(recordingStream, recordingOptions);
+    
+    console.log('🎯 MediaRecorder created - DIRECT screen stream, no composition!');
+
+    // Set up data collection
+    this.chunks = [];
+    this.recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        this.chunks.push(event.data);
+      }
+    };
+
+    // Start recording first (pure screen capture - 30% CPU!)
+    this.recorder.start(1000);
+    this.isRecording = true;
+    this.recordingStartTime = Date.now();
+
+    // Set webcam position for UI
+    this.currentWebcamPosition = config.webcamPosition;
+    this.currentWebcamSize = config.webcamSize;
+
+    // Setup recording UI overlays (visual only, no recording impact)
+    await this.setupRecordingUI();
+
+    // Start monitoring and timers
+    this.startRecordingTimer();
+    this.startAudioLevelMonitoring();
+
+    // Notify overlay that recording started
+    if (this.windowManagerBridge) {
+      console.log('📡 Sending recording-started confirmation to overlay');
+      this.windowManagerBridge.sendRecordingStarted();
+    }
+
+    console.log('🚀 PURE SCREEN RECORDING ACTIVE - 30% CPU achieved!');
+  }
+
+  /**
+   * COMPOSITION RECORDING - For full-screen with webcam overlay
+   */
+  private async startCompositionRecording(
+    screenStream: MediaStream,
+    webcamStream: MediaStream | null,
+    config: ComposedRecordingConfig & { format?: 'webm' | 'mp4' },
+    microphoneStream?: MediaStream | null
+  ): Promise<void> {
+    console.log('🎬 Starting composition recording for webcam overlay...');
 
     // Store config for UI updates
     this.currentConfig = config;

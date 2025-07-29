@@ -100,7 +100,10 @@ export class VideoProcessor extends EventEmitter {
   }
 
   /**
-   * Canvas-based video processing (fallback method)
+   * Canvas-based video processing (immediate cropping method)
+   * 
+   * ⚡ PERFORMANCE FOCUS: This crops the recording immediately after stopping
+   * to eliminate real-time cropping bottleneck while still providing cropped output
    */
   private async processWithCanvas(job: ProcessingJob, options: ProcessingOptions): Promise<void> {
     try {
@@ -109,23 +112,29 @@ export class VideoProcessor extends EventEmitter {
       this.updateProgress(job.id, 10);
 
       console.log(`🎨 Processing video with Canvas method for job ${job.id}`);
+      console.log(`📐 Crop area: ${job.area.width}×${job.area.height} at (${job.area.x}, ${job.area.y})`);
+      
+      // ⚡ PHASE 3 OPTIMIZATION: Process blob directly without file I/O
+      // This eliminates the need for file reading APIs and processes immediately
       
       // Create video element from blob
       const video = document.createElement('video');
       const videoUrl = URL.createObjectURL(job.inputBlob);
       video.src = videoUrl;
       video.muted = true;
+      video.playsInline = true;
       
-      // Wait for video metadata
+      // Wait for video metadata with longer timeout for large files
       await new Promise((resolve, reject) => {
         video.onloadedmetadata = resolve;
         video.onerror = reject;
-        setTimeout(() => reject(new Error('Video load timeout')), 10000);
+        setTimeout(() => reject(new Error('Video load timeout')), 15000); // Increased timeout
       });
 
       this.updateProgress(job.id, 25);
+      console.log(`📹 Video loaded: ${video.videoWidth}×${video.videoHeight}, duration: ${video.duration}s`);
 
-      // Create canvas for cropping
+      // Create MediaRecorder to re-encode the cropped video
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d')!;
       
@@ -136,37 +145,84 @@ export class VideoProcessor extends EventEmitter {
       console.log(`🎨 Canvas setup: ${canvas.width}×${canvas.height} for cropping`);
       this.updateProgress(job.id, 40);
 
-      // For now, create a single frame crop (we'll enhance this for full video later)
-      video.currentTime = 0;
-      await new Promise(resolve => {
-        video.onseeked = resolve;
+      // Create a MediaRecorder to capture the cropped video
+      const canvasStream = canvas.captureStream(30); // 30fps
+      const mediaRecorder = new MediaRecorder(canvasStream, {
+        mimeType: 'video/webm;codecs=vp9',
+        videoBitsPerSecond: 8000000 // 8 Mbps
       });
 
-      // Draw cropped frame
-      ctx.drawImage(
-        video,
-        job.area.x, job.area.y, job.area.width, job.area.height, // Source crop
-        0, 0, canvas.width, canvas.height // Destination
-      );
+      const chunks: Blob[] = [];
+      
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
 
-      this.updateProgress(job.id, 70);
+      // Start recording the cropped canvas
+      mediaRecorder.start();
+      this.updateProgress(job.id, 50);
 
-      // Convert canvas to blob (this is a simplified version - full video processing will come later)
-      const croppedBlob = await new Promise<Blob>((resolve) => {
-        canvas.toBlob((blob) => {
-          resolve(blob!);
-        }, 'image/png');
+      // Play video and draw cropped frames
+      let frameCount = 0;
+      const totalFrames = Math.ceil(video.duration * 30); // Estimate frames at 30fps
+      
+      const drawFrame = () => {
+        if (video.ended || video.paused) {
+          mediaRecorder.stop();
+          return;
+        }
+
+        // Draw cropped frame
+        ctx.drawImage(
+          video,
+          job.area.x, job.area.y, job.area.width, job.area.height, // Source crop
+          0, 0, canvas.width, canvas.height // Destination
+        );
+
+        frameCount++;
+        const progress = 50 + (frameCount / totalFrames) * 40; // 50-90% progress
+        this.updateProgress(job.id, Math.min(90, progress));
+
+        // Continue to next frame
+        requestAnimationFrame(drawFrame);
+      };
+
+      // Start video playback and frame drawing
+      video.play();
+      drawFrame();
+
+      // Wait for recording to complete
+      const croppedBlob = await new Promise<Blob>((resolve, reject) => {
+        mediaRecorder.onstop = () => {
+          const finalBlob = new Blob(chunks, { type: 'video/webm' });
+          resolve(finalBlob);
+        };
+        
+        mediaRecorder.onerror = reject;
+        
+        // Timeout after video duration + buffer
+        setTimeout(() => {
+          reject(new Error('Recording timeout'));
+        }, (video.duration + 5) * 1000);
       });
 
-      this.updateProgress(job.id, 90);
+      this.updateProgress(job.id, 95);
 
       // Clean up
       URL.revokeObjectURL(videoUrl);
+      canvasStream.getTracks().forEach(track => track.stop());
 
       this.updateProgress(job.id, 100);
       job.status = 'completed';
       
-      console.log(`✅ Canvas processing completed for job ${job.id}`);
+      console.log(`✅ Canvas processing completed for job ${job.id}:`, {
+        originalSize: `${(job.inputBlob.size / 1024 / 1024).toFixed(1)}MB`,
+        croppedSize: `${(croppedBlob.size / 1024 / 1024).toFixed(1)}MB`,
+        frames: frameCount
+      });
+      
       this.emit('job-completed', job.id, croppedBlob);
 
     } catch (error) {

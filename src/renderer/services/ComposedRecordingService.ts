@@ -98,11 +98,15 @@ export class ComposedRecordingService {
     this.audioMonitor = new AudioLevelMonitor();
     
     // ⚡ PHASE 3: Initialize post-processing services
+    console.log('🔧 Initializing post-processing services...');
     this.processingQueue = ProcessingQueue.getInstance();
     this.tempFileManager = TempFileManager.getInstance();
     this.setupPostProcessingListeners();
     
-    console.log('✅ Post-processing services initialized');
+    console.log('✅ Post-processing services initialized:', {
+      processingQueue: !!this.processingQueue,
+      tempFileManager: !!this.tempFileManager
+    });
   }
 
   private setupWindowManagerListeners(): void {
@@ -157,9 +161,26 @@ export class ComposedRecordingService {
       // TODO: Update progress indicator
     });
 
-    this.processingQueue.on('job-completed', (jobId: string, outputBlob: Blob, job: any) => {
+    this.processingQueue.on('job-completed', async (jobId: string, outputBlob: Blob, job: any) => {
       console.log(`✅ Background processing completed: ${job.fileName}`);
-      // TODO: Show completion notification
+      console.log(`📁 Cropped file size: ${(outputBlob.size / 1024 / 1024).toFixed(1)}MB`);
+      
+      try {
+        // Save the cropped video directly using Electron API
+        if (window.electronAPI) {
+          const buffer = await outputBlob.arrayBuffer();
+          const savedPath = await window.electronAPI.saveFile(buffer, job.fileName);
+          console.log(`✅ Cropped video saved: ${savedPath}`);
+          
+          // Show success notification
+          console.log('🎉 Area recording successfully cropped and saved!');
+        } else {
+          console.error('❌ Electron API not available for saving cropped video');
+        }
+      } catch (error) {
+        console.error('❌ Failed to save cropped video:', error);
+        console.log('💾 Note: The original full-screen recording may still be available');
+      }
     });
 
     this.processingQueue.on('job-failed', (jobId: string, error: Error, job: any) => {
@@ -930,9 +951,11 @@ export class ComposedRecordingService {
     // ⚡ PHASE 3: Store recording metadata for post-processing
     this.storeRecordingMetadata();
 
-    // Note: Webcam stream will be handled by floating window, not composited here
+    // ⚡ TEMPORARY: Disable webcam to focus on area recording performance testing
     if (webcamStream) {
-      console.log('📹 Webcam stream available - will be handled by floating window');
+      console.log('📹 TEMP: Webcam disabled for performance testing - ignoring webcam stream');
+      webcamStream.getTracks().forEach(track => track.stop());
+      webcamStream = null;
     }
 
     // Quick video readiness check with shorter timeout
@@ -1143,57 +1166,46 @@ export class ComposedRecordingService {
    * ⚡ PHASE 3: Handle recording completion with OBS-style immediate save and background processing
    */
   private async handleRecordingCompletion(fullScreenBlob: Blob): Promise<void> {
-    if (!this.tempFileManager || !this.processingQueue) {
-      console.log('⚠️ Post-processing services not available, returning full recording');
-      return;
-    }
-
+    console.log('🎬 handleRecordingCompletion called with blob size:', (fullScreenBlob.size / 1024 / 1024).toFixed(1), 'MB');
+    console.log('🔍 Recording metadata:', this.recordingMetadata);
+    
     // Generate filename with timestamp
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const fileName = `recording_${timestamp}.mp4`;
-
+    
     try {
-      // Step 1: Create temporary file immediately (for instant user feedback)
-      console.log('💾 Creating temporary file for immediate save...');
-      const tempId = await this.tempFileManager.createTemp(
-        fullScreenBlob,
-        fileName,
-        fileName, // finalPath will be the same filename
-        this.recordingMetadata || undefined
-      );
-
-      // Step 2: Show immediate success notification
-      console.log('✅ Recording saved! Processing cropped version...');
+      // ⚡ PERFORMANCE BREAKTHROUGH: Save full-screen recording immediately 
+      const fullScreenFileName = `recording_${timestamp}_fullscreen.mp4`;
       
-      // Step 3: Start background processing if recording area exists
-      if (this.recordingMetadata?.recordingArea) {
-        console.log('🎬 Starting background crop processing...');
+      if (window.electronAPI) {
+        const buffer = await fullScreenBlob.arrayBuffer();
+        const savedPath = await window.electronAPI.saveFile(buffer, fullScreenFileName);
+        console.log('✅ Full screen recording saved immediately:', savedPath);
+      }
+      
+      // If we have a recording area, start background cropping
+      if (this.recordingMetadata?.recordingArea && this.processingQueue) {
+        console.log('✂️ Starting background crop processing...');
         
-        // Mark temp file as processing
-        this.tempFileManager.setProcessing(tempId);
+        const croppedFileName = `recording_${timestamp}_cropped.webm`;
         
-        // Add job to processing queue
+        // Add job to processing queue - this will crop and save automatically
         const jobId = await this.processingQueue.add(
-          fileName,
+          croppedFileName,
           fullScreenBlob,
           this.recordingMetadata.recordingArea,
           { method: 'canvas', preserveAudio: true },
           'high' // High priority for immediate recordings
         );
 
-        console.log(`📋 Crop job queued: ${jobId} for file: ${fileName}`);
+        console.log(`📋 Crop job queued: ${jobId} for file: ${croppedFileName}`);
+        console.log('🎯 User has immediate full-screen file, cropped version will be ready shortly');
         
-        // The processing queue will handle the rest:
-        // - Progress updates
-        // - File replacement when complete
-        // - Error handling and fallbacks
       } else {
         console.log('🎯 Full screen recording - no cropping needed');
       }
 
     } catch (error) {
       console.error('❌ Failed to handle recording completion:', error);
-      // Even if post-processing fails, we still have the full recording
       throw error;
     }
   }

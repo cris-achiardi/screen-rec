@@ -1104,14 +1104,17 @@
             console.log('  - fullScreenData available:', !!window.fullScreenData);
             console.log('  - fullScreenData value:', window.fullScreenData);
             
-            // Get the work area offset for coordinate conversion
+            // Get the work area offset for coordinate conversion (menu bar height on macOS)
             if (window.workAreaOffset) {
                 // The area selector window starts at the work area position on screen
                 screenX = window.workAreaOffset.x;
                 screenY = window.workAreaOffset.y;
-                console.log(`📍 Using work area offset: (${screenX}, ${screenY})`);
+                console.log(`📍 Using work area offset from main process: (${screenX}, ${screenY})`);
             } else {
-                console.warn('⚠️ No work area offset data available - coordinates may be incorrect');
+                console.warn('⚠️ No work area offset data available - using fallback menu bar height');
+                // Fallback: Use standard macOS menu bar height
+                screenX = 0;
+                screenY = 38; // Standard macOS menu bar height
             }
             
             const areaData = {

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { VideoQuality, VideoFormat, RecordingConfig, HardwareInfo } from '../types';
 import { WebcamStyle, DEFAULT_WEBCAM_STYLE } from '../services/WebcamStyleService';
+import { WebcamPosition } from '../../types/RecordingUI';
 
 interface AppState {
   // Recording state
@@ -15,7 +16,7 @@ interface AppState {
   
   // Webcam settings
   webcamEnabled: boolean;
-  webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  webcamPosition: WebcamPosition;
   webcamSize: 'small' | 'medium' | 'large';
   webcamStyle: WebcamStyle;
   
@@ -38,7 +39,7 @@ interface AppState {
   
   // Webcam actions
   setWebcamEnabled: (enabled: boolean) => void;
-  setWebcamPosition: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
+  setWebcamPosition: (position: WebcamPosition) => void;
   setWebcamSize: (size: 'small' | 'medium' | 'large') => void;
   setWebcamStyle: (style: WebcamStyle) => void;
   
@@ -109,7 +110,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
   
-  setWebcamPosition: (webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => {
+  setWebcamPosition: (webcamPosition: WebcamPosition) => {
     set({ 
       webcamPosition,
       recordingConfig: { ...get().recordingConfig, webcamPosition }

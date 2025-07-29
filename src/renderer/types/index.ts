@@ -1,10 +1,12 @@
 export type VideoQuality = '1080p' | '2k' | '4k';
 export type VideoFormat = 'webm' | 'mp4';
 
+import { WebcamPosition } from '../../types/RecordingUI';
+
 export interface RecordingConfig {
   quality: VideoQuality;
   includeWebcam: boolean;
-  webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  webcamPosition: WebcamPosition;
   primaryFeed: 'screen' | 'webcam';
   outputPath: string;
   fileName: string;

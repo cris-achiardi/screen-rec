@@ -10,7 +10,7 @@ export class WindowManager extends EventEmitter {
   private static readonly SHADOW_PADDING = 80; // Padding around webcam content for shadow space
   
   // Track current webcam settings for preview positioning
-  private currentWebcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' = 'top-right';
+  private currentWebcamPosition: WebcamPosition = 'top-right';
   private currentWebcamSize: 'small' | 'medium' | 'large' = 'medium';
   private currentWebcamShape: 'rounded-square' | 'circle' = 'rounded-square';
 
@@ -522,7 +522,7 @@ export class WindowManager extends EventEmitter {
   }
 
   // Update webcam settings and send to fullscreen window
-  updateWebcamPreviewSettings(position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left', size: 'small' | 'medium' | 'large'): void {
+  updateWebcamPreviewSettings(position: WebcamPosition, size: 'small' | 'medium' | 'large'): void {
     const previewWindow = this.windows.get('webcam-preview');
     if (!previewWindow) {
       console.warn('⚠️ Cannot update webcam preview - window not found');
@@ -943,6 +943,23 @@ export class WindowManager extends EventEmitter {
   setRecordingArea(area: RecordingArea): void {
     this.recordingArea = area;
     console.log('📏 Recording area updated:', area);
+    
+    // If recording area overlay is already visible, update it with new coordinates
+    const overlayWindow = this.windows.get('recording-area-overlay');
+    if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+      try {
+        console.log('📺 Updating visible recording area overlay with new coordinates');
+        overlayWindow.webContents.send('recording-area-overlay:update', {
+          x: area.x,
+          y: area.y,
+          width: area.width,
+          height: area.height,
+          aspectRatio: area.aspectRatio || (area.width / area.height).toFixed(2)
+        });
+      } catch (error) {
+        console.warn('⚠️ Failed to update recording area overlay:', error);
+      }
+    }
   }
 
   getWindow(type: string): BrowserWindow | undefined {

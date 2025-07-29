@@ -20,7 +20,7 @@ export interface WebcamControls {
   visible: boolean;
 }
 
-export type WebcamPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+export type WebcamPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | { x: number; y: number };
 export type PreviewPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export interface RecordingArea {

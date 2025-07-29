@@ -41,7 +41,7 @@ const electronAPI = {
   
   // Direct IPC for webcam changes (from overlay windows)
   sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => ipcRenderer.send('webcam:change-shape', shape),
-  sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => ipcRenderer.send('webcam:change-position', position),
+  sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | { x: number; y: number }) => ipcRenderer.send('webcam:change-position', position),
   sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => ipcRenderer.send('webcam:change-size', size),
   
   // 🔒 CORRUPTION FIX: Recording state management
@@ -110,7 +110,7 @@ declare global {
       
       // Direct IPC for webcam changes
       sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;
-      sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
+      sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | { x: number; y: number }) => void;
       sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => void;
       
       // 🔒 CORRUPTION FIX: Recording state management

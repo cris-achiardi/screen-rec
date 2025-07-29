@@ -384,13 +384,27 @@
     function updatePositionStyle() {
       const container = document.querySelector('.preview-container');
       
-      // Remove existing position classes
-      container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
-      
-      // Add current position class for corner-anchored resizing
-      container.classList.add(`position-${previewState.position}`);
-      
-      console.log(`📍 Applied position style: ${previewState.position}`);
+      // Check if position is coordinate-based (draggable mode) or corner-based (legacy mode)
+      if (typeof previewState.position === 'object' && previewState.position.x !== undefined) {
+        // Draggable mode: Use absolute positioning
+        container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
+        container.style.position = 'absolute';
+        container.style.left = `${previewState.position.x}px`;
+        container.style.top = `${previewState.position.y}px`;
+        container.style.right = 'auto';
+        container.style.bottom = 'auto';
+        console.log(`📍 Applied draggable position: (${previewState.position.x}, ${previewState.position.y})`);
+      } else {
+        // Legacy mode: Use corner positioning
+        container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
+        container.classList.add(`position-${previewState.position}`);
+        container.style.position = '';
+        container.style.left = '';
+        container.style.top = '';
+        container.style.right = '';
+        container.style.bottom = '';
+        console.log(`📍 Applied corner position style: ${previewState.position}`);
+      }
     }
 
     function updateUI() {
@@ -503,6 +517,80 @@
     document.getElementById('webcam-video').addEventListener('error', (error) => {
       console.error('📹 Webcam video error:', error);
       showVideoError();
+    });
+
+    // Drag functionality for webcam positioning
+    let isDragging = false;
+    let dragOffset = { x: 0, y: 0 };
+
+    function setupDragHandlers() {
+      const container = document.querySelector('.preview-container');
+      
+      container.addEventListener('mousedown', (e) => {
+        // Only start drag on the container itself, not on buttons
+        if (e.target === container || e.target.closest('.webcam-container')) {
+          isDragging = true;
+          container.style.cursor = 'grabbing';
+          
+          // Calculate offset from container top-left to mouse position
+          const rect = container.getBoundingClientRect();
+          dragOffset.x = e.clientX - rect.left;
+          dragOffset.y = e.clientY - rect.top;
+          
+          console.log('🖱️ Starting drag:', { x: e.clientX, y: e.clientY, offset: dragOffset });
+          e.preventDefault();
+        }
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (isDragging) {
+          // Calculate new position relative to the viewport
+          const newX = e.clientX - dragOffset.x;
+          const newY = e.clientY - dragOffset.y;
+          
+          // Get viewport bounds for boundary checking
+          const viewportWidth = window.innerWidth;
+          const viewportHeight = window.innerHeight;
+          const containerRect = container.getBoundingClientRect();
+          
+          // Constrain to viewport bounds
+          const clampedX = Math.max(0, Math.min(newX, viewportWidth - containerRect.width));
+          const clampedY = Math.max(0, Math.min(newY, viewportHeight - containerRect.height));
+          
+          // Update position immediately for smooth dragging
+          container.style.left = `${clampedX}px`;
+          container.style.top = `${clampedY}px`;
+          
+          // Update internal state
+          previewState.position = { x: clampedX, y: clampedY };
+        }
+      });
+
+      document.addEventListener('mouseup', (e) => {
+        if (isDragging) {
+          isDragging = false;
+          container.style.cursor = 'grab';
+          
+          // Send final position to main process
+          const finalPosition = { x: previewState.position.x, y: previewState.position.y };
+          console.log('🖱️ Drag completed, sending position update:', finalPosition);
+          
+          // Send position update via IPC (this will need to be updated in the IPC handlers)
+          ipcRenderer.send('webcam:change-position', finalPosition);
+        }
+      });
+
+      // Set initial cursor
+      container.style.cursor = 'grab';
+      console.log('🖱️ Drag handlers initialized');
+    }
+
+    // Initialize drag handlers after DOM is ready
+    document.addEventListener('DOMContentLoaded', () => {
+      // Add drag setup to existing initialization
+      setTimeout(() => {
+        setupDragHandlers();
+      }, 100);
     });
   </script>
 </body>

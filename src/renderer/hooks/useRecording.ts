@@ -51,7 +51,7 @@ export const useRecording = () => {
   // const streamComposer = StreamComposer.getInstance();
   
   // Log which strategy will be used
-  console.log('🚀 Recording strategy: REAL-TIME COMPOSED RECORDING (True Loom-style)');
+  console.log('🚀 Recording strategy: REAL-TIME COMPOSED RECORDING (True Loom-style) - UPDATED CODE');
   
   const startRecording = useCallback(async (source?: DesktopSource | string) => {
     if (isRecording) {
@@ -163,6 +163,24 @@ export const useRecording = () => {
       // Save the single combined file (like Loom!)
       const savedFileName = await fileService.saveRecording(composedBlob, baseName);
       console.log('✅ Combined recording saved:', savedFileName);
+      console.log('🔍 About to check for area recording...');
+      
+      // ⚡ PHASE 3: Start background cropping if area recording
+      try {
+        // Check if the recording service has area recording data
+        console.log('🔍 Calling hasAreaRecording()...');
+        const hasArea = composedRecordingService.hasAreaRecording();
+        console.log('🔍 Checking for area recording result:', hasArea);
+        
+        if (hasArea) {
+          console.log('🎬 Starting background cropping for area recording');
+          composedRecordingService.startBackgroundCropping(savedFileName);
+        } else {
+          console.log('📝 No area recording detected - skipping background cropping');
+        }
+      } catch (error) {
+        console.error('❌ Error in background cropping check:', error);
+      }
       
       // Stop all captures
       captureService.stopAllCaptures(screenStream, webcamStream, microphoneStream);

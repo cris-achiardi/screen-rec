@@ -38,6 +38,7 @@ export class ProcessingQueue extends EventEmitter {
   private videoProcessor: VideoProcessor;
   private maxConcurrent = 2; // Process up to 2 videos simultaneously
   private isProcessing = false;
+  private jobIdMapping = new Map<string, string>(); // Maps VideoProcessor job ID to ProcessingQueue job ID
 
   private constructor() {
     super();
@@ -74,38 +75,62 @@ export class ProcessingQueue extends EventEmitter {
       }
     });
 
-    this.videoProcessor.on('job-completed', (jobId: string, outputBlob: Blob) => {
-      const job = this.processing.get(jobId);
+    this.videoProcessor.on('job-completed', (videoProcessorJobId: string, outputBlob: Blob) => {
+      console.log(`📋 ProcessingQueue received job-completed for: ${videoProcessorJobId}`);
+      
+      // Get the ProcessingQueue job ID from the mapping
+      const queueJobId = this.jobIdMapping.get(videoProcessorJobId);
+      console.log(`🔗 Mapping VideoProcessor ID ${videoProcessorJobId} to Queue ID ${queueJobId}`);
+      
+      if (!queueJobId) {
+        console.error(`❌ No mapping found for VideoProcessor job ID: ${videoProcessorJobId}`);
+        return;
+      }
+      
+      const job = this.processing.get(queueJobId);
       if (job) {
         job.completedAt = Date.now();
-        this.processing.delete(jobId);
-        this.completed.set(jobId, job);
+        this.processing.delete(queueJobId);
+        this.completed.set(queueJobId, job);
+        
+        // Clean up the mapping
+        this.jobIdMapping.delete(videoProcessorJobId);
         
         const processingTime = job.completedAt - (job.startedAt || job.addedAt);
         console.log(`✅ Processing completed for ${job.fileName} in ${processingTime}ms`);
         
-        this.emit('job-completed', jobId, outputBlob, job);
+        this.emit('job-completed', queueJobId, outputBlob, job);
         this.processNext(); // Start next job in queue
+      } else {
+        console.error(`❌ Job not found in processing map: ${queueJobId}`);
       }
     });
 
-    this.videoProcessor.on('job-failed', (jobId: string, error: Error) => {
-      const job = this.processing.get(jobId);
-      if (job) {
-        this.processing.delete(jobId);
-        console.error(`❌ Processing failed for ${job.fileName}:`, error.message);
-        this.emit('job-failed', jobId, error, job);
-        this.processNext(); // Continue with next job
+    this.videoProcessor.on('job-failed', (videoProcessorJobId: string, error: Error) => {
+      const queueJobId = this.jobIdMapping.get(videoProcessorJobId);
+      if (queueJobId) {
+        const job = this.processing.get(queueJobId);
+        if (job) {
+          this.processing.delete(queueJobId);
+          this.jobIdMapping.delete(videoProcessorJobId);
+          console.error(`❌ Processing failed for ${job.fileName}:`, error.message);
+          this.emit('job-failed', queueJobId, error, job);
+          this.processNext(); // Continue with next job
+        }
       }
     });
 
-    this.videoProcessor.on('job-cancelled', (jobId: string) => {
-      const job = this.processing.get(jobId);
-      if (job) {
-        this.processing.delete(jobId);
-        console.log(`🛑 Processing cancelled for ${job.fileName}`);
-        this.emit('job-cancelled', jobId, job);
-        this.processNext();
+    this.videoProcessor.on('job-cancelled', (videoProcessorJobId: string) => {
+      const queueJobId = this.jobIdMapping.get(videoProcessorJobId);
+      if (queueJobId) {
+        const job = this.processing.get(queueJobId);
+        if (job) {
+          this.processing.delete(queueJobId);
+          this.jobIdMapping.delete(videoProcessorJobId);
+          console.log(`🛑 Processing cancelled for ${job.fileName}`);
+          this.emit('job-cancelled', queueJobId, job);
+          this.processNext();
+        }
       }
     });
   }
@@ -199,12 +224,16 @@ export class ProcessingQueue extends EventEmitter {
 
     try {
       // Start video processing (this is async and will emit events)
-      await this.videoProcessor.cropVideo(
+      const videoProcessorJobId = await this.videoProcessor.cropVideo(
         job.inputBlob,
         job.area,
         job.fileName, // outputPath
         job.options
       );
+      
+      // Create mapping between VideoProcessor job ID and ProcessingQueue job ID
+      this.jobIdMapping.set(videoProcessorJobId, job.id);
+      console.log(`🔗 Created job mapping: ${videoProcessorJobId} → ${job.id}`);
       
       // Try to start next job if we have capacity
       if (this.queue.length > 0 && this.processing.size < this.maxConcurrent) {

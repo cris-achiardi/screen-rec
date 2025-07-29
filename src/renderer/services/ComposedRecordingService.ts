@@ -68,6 +68,12 @@ export class ComposedRecordingService {
   // ⚡ PHASE 3: Recording metadata for post-processing
   private recordingMetadata: RecordingMetadata | null = null;
   
+  // ⚡ PHASE 3: Pending crop data for file replacement
+  private pendingCropBlob: Blob | null = null;
+  private pendingCropMetadata: RecordingMetadata | null = null;
+  private latestCroppedBlob: Blob | null = null;
+  private savedFilePath: string | null = null;
+  
   // ⚡ PHASE 3: Post-processing services
   private processingQueue: ProcessingQueue | null = null;
   private tempFileManager: TempFileManager | null = null;
@@ -164,23 +170,41 @@ export class ComposedRecordingService {
     this.processingQueue.on('job-completed', async (jobId: string, outputBlob: Blob, job: any) => {
       console.log(`✅ Background processing completed: ${job.fileName}`);
       console.log(`📁 Cropped file size: ${(outputBlob.size / 1024 / 1024).toFixed(1)}MB`);
+      console.log('🔍 File replacement debug:', {
+        hasSavedFilePath: !!this.savedFilePath,
+        savedFilePath: this.savedFilePath,
+        hasElectronAPI: !!window.electronAPI,
+        outputBlobSize: `${(outputBlob.size / 1024 / 1024).toFixed(1)}MB`
+      });
       
-      try {
-        // Save the cropped video directly using Electron API
-        if (window.electronAPI) {
+      // Replace the saved file with the cropped version
+      if (this.savedFilePath && window.electronAPI) {
+        try {
+          console.log('🔄 Replacing saved file with cropped version...');
           const buffer = await outputBlob.arrayBuffer();
-          const savedPath = await window.electronAPI.saveFile(buffer, job.fileName);
-          console.log(`✅ Cropped video saved: ${savedPath}`);
+          await window.electronAPI.saveFile(buffer, this.savedFilePath);
+          console.log('🎉 File successfully replaced with cropped version!');
+          console.log(`✅ Final file: ${this.savedFilePath} (${(outputBlob.size / 1024 / 1024).toFixed(1)}MB)`);
           
-          // Show success notification
-          console.log('🎉 Area recording successfully cropped and saved!');
-        } else {
-          console.error('❌ Electron API not available for saving cropped video');
+          // Clean up pending data
+          this.pendingCropBlob = null;
+          this.pendingCropMetadata = null;
+          this.savedFilePath = null;
+          
+        } catch (error) {
+          console.error('❌ Failed to replace file with cropped version:', error);
+          console.log('💾 The original full-screen file is still available');
         }
-      } catch (error) {
-        console.error('❌ Failed to save cropped video:', error);
-        console.log('💾 Note: The original full-screen recording may still be available');
+      } else {
+        console.log('⚠️ No saved file path available for replacement');
       }
+      
+      // Clean up metadata after background processing completes
+      this.recordingMetadata = null;
+      this.pendingCropBlob = null;
+      this.pendingCropMetadata = null;
+      this.savedFilePath = null;
+      console.log('🧹 Background processing metadata cleaned up');
     });
 
     this.processingQueue.on('job-failed', (jobId: string, error: Error, job: any) => {
@@ -561,13 +585,23 @@ export class ComposedRecordingService {
     const cssArea = this.currentConfig.recordingArea;
     const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(this.currentConfig.quality);
     
+    // Convert CSS coordinates to physical pixels for retina displays
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    const physicalArea = {
+      x: cssArea.x * devicePixelRatio,
+      y: cssArea.y * devicePixelRatio, 
+      width: cssArea.width * devicePixelRatio,
+      height: cssArea.height * devicePixelRatio
+    };
+    
+    console.log('📐 Retina scaling conversion:', {
+      cssArea: `${cssArea.width}×${cssArea.height} at (${cssArea.x}, ${cssArea.y})`,
+      physicalArea: `${physicalArea.width}×${physicalArea.height} at (${physicalArea.x}, ${physicalArea.y})`,
+      devicePixelRatio
+    });
+    
     this.recordingMetadata = {
-      recordingArea: {
-        x: cssArea.x,
-        y: cssArea.y,
-        width: cssArea.width,
-        height: cssArea.height
-      },
+      recordingArea: physicalArea,
       originalDimensions: {
         width: canvasWidth,
         height: canvasHeight
@@ -579,9 +613,9 @@ export class ComposedRecordingService {
     };
     
     console.log('📝 Stored recording metadata for post-processing:', {
-      area: `${cssArea.width}×${cssArea.height} at (${cssArea.x}, ${cssArea.y})`,
+      area: `${physicalArea.width}×${physicalArea.height} at (${physicalArea.x}, ${physicalArea.y}) (physical pixels)`,
       quality: this.recordingMetadata.quality,
-      aspectRatio: (cssArea.width / cssArea.height).toFixed(2)
+      aspectRatio: (physicalArea.width / physicalArea.height).toFixed(2)
     });
   }
 
@@ -1011,6 +1045,7 @@ export class ComposedRecordingService {
         height: displays.height
       };
       this.windowManagerBridge.setRecordingArea(recordingArea);
+      console.log('📐 Set recording area for WindowManager:', recordingArea);
       
       if (config.recordingArea) {
         console.log('🎯 CUSTOM AREA RECORDING - Area coordinates:', {
@@ -1271,44 +1306,57 @@ export class ComposedRecordingService {
     console.log('🎬 handleRecordingCompletion called with blob size:', (fullScreenBlob.size / 1024 / 1024).toFixed(1), 'MB');
     console.log('🔍 Recording metadata:', this.recordingMetadata);
     
-    // Generate filename with timestamp
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    // ⚡ NEW APPROACH: Don't save immediately - let the normal save dialog handle it
+    // The save dialog will create the temp file, and we'll replace it when cropping completes
+    
+    // If we have a recording area, start background cropping to replace the saved file
+    if (this.recordingMetadata?.recordingArea && this.processingQueue) {
+      console.log('✂️ Area recording detected - will crop user\'s saved file when ready');
+      
+      // Store the blob for when we get the save path
+      this.pendingCropBlob = fullScreenBlob;
+      this.pendingCropMetadata = this.recordingMetadata;
+      
+      console.log('📋 Background cropping will start after user saves the file');
+      
+    } else {
+      console.log('🎯 Full screen recording - no cropping needed');
+    }
+  }
+
+  /**
+   * ⚡ PHASE 3: Called after user saves the file to start background cropping
+   */
+  public async startBackgroundCropping(savedFilePath: string): Promise<void> {
+    if (!this.pendingCropBlob || !this.pendingCropMetadata || !this.processingQueue) {
+      console.log('🔍 No pending crop job - this was a full-screen recording');
+      return;
+    }
+
+    console.log('🚀 Starting background cropping for saved file:', savedFilePath);
     
     try {
-      // ⚡ PERFORMANCE BREAKTHROUGH: Save full-screen recording immediately 
-      const fullScreenFileName = `recording_${timestamp}_fullscreen.mp4`;
+      // Generate unique filename for processing
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const processingFileName = `crop_${timestamp}.webm`;
       
-      if (window.electronAPI) {
-        const buffer = await fullScreenBlob.arrayBuffer();
-        const savedPath = await window.electronAPI.saveFile(buffer, fullScreenFileName);
-        console.log('✅ Full screen recording saved immediately:', savedPath);
-      }
+      // Add job to processing queue
+      const jobId = await this.processingQueue.add(
+        processingFileName,
+        this.pendingCropBlob,
+        this.pendingCropMetadata.recordingArea!,
+        { method: 'canvas', preserveAudio: true },
+        'high'
+      );
+
+      console.log(`📋 Background crop job started: ${jobId}`);
+      console.log('💡 When complete, your saved file will be replaced with the cropped version');
       
-      // If we have a recording area, start background cropping
-      if (this.recordingMetadata?.recordingArea && this.processingQueue) {
-        console.log('✂️ Starting background crop processing...');
-        
-        const croppedFileName = `recording_${timestamp}_cropped.webm`;
-        
-        // Add job to processing queue - this will crop and save automatically
-        const jobId = await this.processingQueue.add(
-          croppedFileName,
-          fullScreenBlob,
-          this.recordingMetadata.recordingArea,
-          { method: 'canvas', preserveAudio: true },
-          'high' // High priority for immediate recordings
-        );
-
-        console.log(`📋 Crop job queued: ${jobId} for file: ${croppedFileName}`);
-        console.log('🎯 User has immediate full-screen file, cropped version will be ready shortly');
-        
-      } else {
-        console.log('🎯 Full screen recording - no cropping needed');
-      }
-
+      // Store the file path for replacement
+      this.savedFilePath = savedFilePath;
+      
     } catch (error) {
-      console.error('❌ Failed to handle recording completion:', error);
-      throw error;
+      console.error('❌ Failed to start background cropping:', error);
     }
   }
 
@@ -1360,8 +1408,11 @@ export class ComposedRecordingService {
     this.isRecording = false;
     this.isPaused = false;
     
-    // Reset recording metadata
-    this.recordingMetadata = null;
+    // DON'T reset recording metadata here - it's needed for background cropping
+    // Only reset pending crop data that's not needed anymore
+    // this.recordingMetadata = null; // Keep this for hasAreaRecording() check
+    this.latestCroppedBlob = null;
+    // Keep pendingCropBlob, pendingCropMetadata, savedFilePath for background processing
 
     console.log('🧹 Composed recording cleanup completed (including audio mixing)');
   }
@@ -1382,5 +1433,24 @@ export class ComposedRecordingService {
 
   isCurrentlyRecording(): boolean {
     return this.isRecording;
+  }
+
+  /**
+   * Check if the current recording has area recording data for post-processing
+   */
+  hasAreaRecording(): boolean {
+    const configArea = !!this.currentConfig?.recordingArea;
+    const metadataArea = !!this.recordingMetadata?.recordingArea;
+    const result = configArea || metadataArea;
+    
+    console.log('🔍 hasAreaRecording() debug:', {
+      configArea,
+      metadataArea,
+      result,
+      currentConfig: !!this.currentConfig,
+      recordingMetadata: !!this.recordingMetadata
+    });
+    
+    return result;
   }
 }

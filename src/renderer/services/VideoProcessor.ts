@@ -133,6 +133,14 @@ export class VideoProcessor extends EventEmitter {
 
       this.updateProgress(job.id, 25);
       console.log(`📹 Video loaded: ${video.videoWidth}×${video.videoHeight}, duration: ${video.duration}s`);
+      
+      // Validate video properties
+      if (!isFinite(video.duration) || video.duration <= 0) {
+        console.warn(`⚠️ Invalid video duration: ${video.duration}s - using frame counting method`);
+      }
+      if (video.videoWidth === 0 || video.videoHeight === 0) {
+        throw new Error(`Invalid video dimensions: ${video.videoWidth}×${video.videoHeight}`);
+      }
 
       // Create MediaRecorder to re-encode the cropped video
       const canvas = document.createElement('canvas');
@@ -147,9 +155,22 @@ export class VideoProcessor extends EventEmitter {
 
       // Create a MediaRecorder to capture the cropped video
       const canvasStream = canvas.captureStream(30); // 30fps
+      
+      // Choose the best available codec for compatibility
+      let mimeType = 'video/webm'; // Fallback
+      
+      if (MediaRecorder.isTypeSupported('video/mp4')) {
+        mimeType = 'video/mp4';
+      } else if (MediaRecorder.isTypeSupported('video/webm;codecs=h264')) {
+        mimeType = 'video/webm;codecs=h264';
+      } else if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9')) {
+        mimeType = 'video/webm;codecs=vp9';
+      }
+      
+      console.log(`🎥 Using output format: ${mimeType}`);
       const mediaRecorder = new MediaRecorder(canvasStream, {
-        mimeType: 'video/webm;codecs=vp9',
-        videoBitsPerSecond: 8000000 // 8 Mbps
+        mimeType,
+        videoBitsPerSecond: 5000000 // 5 Mbps for better compatibility
       });
 
       const chunks: Blob[] = [];
@@ -166,7 +187,8 @@ export class VideoProcessor extends EventEmitter {
 
       // Play video and draw cropped frames
       let frameCount = 0;
-      const totalFrames = Math.ceil(video.duration * 30); // Estimate frames at 30fps
+      const isValidDuration = isFinite(video.duration) && video.duration > 0;
+      const totalFrames = isValidDuration ? Math.ceil(video.duration * 30) : 1000; // Fallback estimate
       
       const drawFrame = () => {
         if (video.ended || video.paused) {
@@ -183,7 +205,18 @@ export class VideoProcessor extends EventEmitter {
 
         frameCount++;
         const progress = 50 + (frameCount / totalFrames) * 40; // 50-90% progress
-        this.updateProgress(job.id, Math.min(90, progress));
+        
+        // Only log at milestone percentages to reduce log spam
+        const currentProgress = Math.min(90, progress);
+        const milestones = [75, 90];
+        const lastProgress = job.progress;
+        
+        for (const milestone of milestones) {
+          if (lastProgress < milestone && currentProgress >= milestone) {
+            this.updateProgress(job.id, milestone);
+            break;
+          }
+        }
 
         // Continue to next frame
         requestAnimationFrame(drawFrame);
@@ -196,16 +229,22 @@ export class VideoProcessor extends EventEmitter {
       // Wait for recording to complete
       const croppedBlob = await new Promise<Blob>((resolve, reject) => {
         mediaRecorder.onstop = () => {
-          const finalBlob = new Blob(chunks, { type: 'video/webm' });
+          const finalBlob = new Blob(chunks, { type: mimeType });
+          console.log(`🎥 Created cropped video blob: ${mimeType}, ${(finalBlob.size / 1024 / 1024).toFixed(1)}MB`);
           resolve(finalBlob);
         };
         
         mediaRecorder.onerror = reject;
         
-        // Timeout after video duration + buffer
+        // Timeout after video duration + buffer (max 5 minutes for safety)
+        const timeoutMs = Math.min((video.duration + 5) * 1000, 5 * 60 * 1000);
+        const isValidDuration = isFinite(video.duration) && video.duration > 0;
+        const finalTimeout = isValidDuration ? timeoutMs : 60 * 1000; // 1 minute fallback
+        
+        console.log(`⏱️ Setting timeout: ${finalTimeout}ms (duration: ${video.duration}s, valid: ${isValidDuration})`);
         setTimeout(() => {
           reject(new Error('Recording timeout'));
-        }, (video.duration + 5) * 1000);
+        }, finalTimeout);
       });
 
       this.updateProgress(job.id, 95);
@@ -223,6 +262,7 @@ export class VideoProcessor extends EventEmitter {
         frames: frameCount
       });
       
+      console.log(`🎬 VideoProcessor emitting job-completed for: ${job.id}`);
       this.emit('job-completed', job.id, croppedBlob);
 
     } catch (error) {
@@ -252,7 +292,13 @@ export class VideoProcessor extends EventEmitter {
     const job = this.processingJobs.get(jobId);
     if (job) {
       job.progress = progress;
-      console.log(`📊 Job ${jobId} progress: ${progress}%`);
+      
+      // Only log at milestone percentages: 25%, 50%, 75%, 90%, 100%
+      const milestones = [25, 50, 75, 90, 100];
+      if (milestones.includes(Math.round(progress))) {
+        console.log(`📊 Job ${jobId} progress: ${progress}%`);
+      }
+      
       this.emit('progress', jobId, progress);
     }
   }

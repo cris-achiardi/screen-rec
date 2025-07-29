@@ -36,8 +36,8 @@ export class ProcessingQueue extends EventEmitter {
   private processing = new Map<string, QueuedJob>();
   private completed = new Map<string, QueuedJob>();
   private videoProcessor: VideoProcessor;
-  private maxConcurrent: number = 2; // Process up to 2 videos simultaneously
-  private isProcessing: boolean = false;
+  private maxConcurrent = 2; // Process up to 2 videos simultaneously
+  private isProcessing = false;
 
   private constructor() {
     super();
@@ -289,7 +289,7 @@ export class ProcessingQueue extends EventEmitter {
   /**
    * Clean up old completed jobs
    */
-  public cleanup(maxAge: number = 3600000): void { // 1 hour default
+  public cleanup(maxAge = 3600000): void { // 1 hour default
     const cutoff = Date.now() - maxAge;
     const toDelete: string[] = [];
 

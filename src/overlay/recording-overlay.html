@@ -289,6 +289,16 @@
       color: #ff4646;
     }
 
+    .control-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .control-btn:disabled svg {
+      color: #666;
+    }
+
     .timer {
       color: white;
       font-weight: 600;
@@ -380,7 +390,7 @@
     </button>
 
     <!-- Stop Button -->
-    <button class="control-btn stop" id="stop-btn" title="Stop Recording">
+    <button class="control-btn stop" id="stop-btn" title="Stop Recording" disabled>
       <svg viewBox="0 0 24 24" fill="currentColor">
         <rect x="6" y="6" width="12" height="12"/>
       </svg>
@@ -399,7 +409,8 @@
       systemMuted: false,
       webcamPosition: 'top-right',
       webcamSize: 'medium',
-      webcamShape: 'rounded-square'
+      webcamShape: 'rounded-square',
+      recordingStarted: false // Track if recording has actually started
     };
 
     // Initialize overlay
@@ -456,6 +467,20 @@
       ipcRenderer.on('recording-status-update', (event, status) => {
         console.log('📊 Recording status update received:', status);
         recordingState = { ...recordingState, ...status };
+        
+        // 🔒 CORRUPTION FIX: Enable stop button only when recording actually starts
+        if (status.isRecording && !recordingState.recordingStarted) {
+          recordingState.recordingStarted = true;
+          console.log('✅ Recording confirmed started - enabling stop button');
+        }
+        
+        updateUI();
+      });
+
+      // Listen for recording started confirmation
+      ipcRenderer.on('recording-started', () => {
+        console.log('✅ Recording started confirmation received');
+        recordingState.recordingStarted = true;
         updateUI();
       });
 
@@ -494,6 +519,12 @@
     }
 
     function stopRecording() {
+      // 🔒 CORRUPTION FIX: Prevent stopping if recording hasn't actually started
+      if (!recordingState.recordingStarted) {
+        console.warn('⚠️ Cannot stop recording - recording not yet started');
+        return;
+      }
+      
       console.log('🛑 Stopping recording');
       ipcRenderer.send('recording:stop');
     }
@@ -546,6 +577,11 @@
         `;
         pauseBtn.title = 'Pause Recording';
       }
+
+      // 🔒 CORRUPTION FIX: Update stop button state based on recording status
+      const stopBtn = document.getElementById('stop-btn');
+      stopBtn.disabled = !recordingState.recordingStarted;
+      stopBtn.title = recordingState.recordingStarted ? 'Stop Recording' : 'Waiting for recording to start...';
     }
 
     function updateAudioWaves(levels) {

@@ -18,6 +18,14 @@ interface ComposedRecordingConfig {
   };
 }
 
+// Pre-computed area coordinates for performance (calculated once at recording start)
+interface PrecomputedArea {
+  videoX: number;
+  videoY: number;
+  videoWidth: number;
+  videoHeight: number;
+}
+
 export class ComposedRecordingService {
   private static instance: ComposedRecordingService;
   private canvas: HTMLCanvasElement | null = null;
@@ -54,6 +62,9 @@ export class ComposedRecordingService {
   private recordingStartTime: number = 0;
   private recordingTimer: NodeJS.Timeout | null = null;
   private currentConfig: ComposedRecordingConfig | null = null;
+  
+  // Performance optimization: pre-computed area coordinates
+  private precomputedArea: PrecomputedArea | null = null;
   
   // Dynamic webcam controls
   private currentWebcamPosition: WebcamPosition = 'top-right';
@@ -411,49 +422,28 @@ export class ComposedRecordingService {
 
           // Draw screen video (crop to recording area if specified) if ready
           if (this.screenVideo.readyState >= 2 && this.screenVideo.videoWidth > 0) {
-            if (this.currentConfig?.recordingArea) {
-              // CRITICAL FIX: Handle video to screen coordinate scaling
-              const cssArea = this.currentConfig.recordingArea;
-              
-              // Calculate scaling factors between screen dimensions and actual video dimensions
-              const screenWidth = window.screen.width * window.devicePixelRatio;
-              const screenHeight = window.screen.height * window.devicePixelRatio;
-              const videoWidth = this.screenVideo.videoWidth;
-              const videoHeight = this.screenVideo.videoHeight;
-              
-              const scaleX = videoWidth / screenWidth;
-              const scaleY = videoHeight / screenHeight;
-              
-              // Convert CSS area to physical pixels, then scale to video coordinates
-              const physicalArea = toPhysicalPixels(cssArea);
-              const videoArea = {
-                x: physicalArea.x * scaleX,
-                y: physicalArea.y * scaleY,
-                width: physicalArea.width * scaleX,
-                height: physicalArea.height * scaleY
-              };
+            if (this.precomputedArea) {
+              // ⚡ PERFORMANCE: Use pre-computed coordinates (no calculations in render loop)
               
               // Log cropping details every 150 frames for debugging (reduced frequency)
               if (frameCount % 150 === 0) {
                 try {
-                  console.log(`🎬 Frame ${frameCount} - Area cropping:`, {
-                    cssArea: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
-                    videoArea: `${Math.round(videoArea.x)}, ${Math.round(videoArea.y)}, ${Math.round(videoArea.width)}×${Math.round(videoArea.height)}`,
-                    scaling: `${scaleX.toFixed(2)}x, ${scaleY.toFixed(2)}y`
+                  console.log(`🎬 Frame ${frameCount} - Using pre-computed area:`, {
+                    videoArea: `${this.precomputedArea.videoX}, ${this.precomputedArea.videoY}, ${this.precomputedArea.videoWidth}×${this.precomputedArea.videoHeight}`
                   });
                 } catch (logError) {
                   // Silently ignore logging errors to prevent EPIPE crashes
                 }
               }
               
-              // Use video-scaled coordinates for drawImage to ensure precise cropping
+              // Use pre-computed coordinates for drawImage (zero math operations!)
               this.ctx.drawImage(
                 this.screenVideo,
-                Math.round(videoArea.x), Math.round(videoArea.y), Math.round(videoArea.width), Math.round(videoArea.height), // Source rectangle (video coordinates)
+                this.precomputedArea.videoX, this.precomputedArea.videoY, this.precomputedArea.videoWidth, this.precomputedArea.videoHeight, // Source rectangle (pre-computed)
                 0, 0, canvasWidth, canvasHeight // Destination rectangle (scale to canvas)
               );
             } else {
-              // Full screen recording
+              // Full screen recording (no custom area)
               this.ctx.drawImage(this.screenVideo, 0, 0, canvasWidth, canvasHeight);
             }
           }
@@ -493,6 +483,46 @@ export class ComposedRecordingService {
 
     this.animationFrame = requestAnimationFrame(renderFrame);
     console.log('✅ Real-time composition loop started with dynamic webcam positioning');
+  }
+
+  /**
+   * ⚡ PERFORMANCE OPTIMIZATION: Pre-calculate area coordinates once at recording start
+   * This eliminates expensive coordinate calculations from the 30fps composition loop
+   */
+  private precomputeAreaCoordinates(): void {
+    if (!this.currentConfig?.recordingArea || !this.screenVideo) {
+      console.log('🎯 No custom area recording - skipping coordinate pre-computation');
+      this.precomputedArea = null;
+      return;
+    }
+
+    const cssArea = this.currentConfig.recordingArea;
+    
+    // Calculate scaling factors once (expensive operations)
+    const screenWidth = window.screen.width * window.devicePixelRatio;
+    const screenHeight = window.screen.height * window.devicePixelRatio;
+    const videoWidth = this.screenVideo.videoWidth || screenWidth; // Fallback if video not ready
+    const videoHeight = this.screenVideo.videoHeight || screenHeight;
+    
+    const scaleX = videoWidth / screenWidth;
+    const scaleY = videoHeight / screenHeight;
+    
+    // Convert to physical pixels once
+    const physicalArea = toPhysicalPixels(cssArea);
+    
+    // Pre-calculate final video coordinates (no math needed in render loop)
+    this.precomputedArea = {
+      videoX: Math.round(physicalArea.x * scaleX),
+      videoY: Math.round(physicalArea.y * scaleY),
+      videoWidth: Math.round(physicalArea.width * scaleX),
+      videoHeight: Math.round(physicalArea.height * scaleY)
+    };
+    
+    console.log('⚡ PERFORMANCE: Pre-computed area coordinates:', {
+      css: `${cssArea.x}, ${cssArea.y}, ${cssArea.width}×${cssArea.height}`,
+      video: `${this.precomputedArea.videoX}, ${this.precomputedArea.videoY}, ${this.precomputedArea.videoWidth}×${this.precomputedArea.videoHeight}`,
+      scaling: `${scaleX.toFixed(2)}x, ${scaleY.toFixed(2)}y`
+    });
   }
 
   /**
@@ -858,6 +888,9 @@ export class ComposedRecordingService {
       console.log('⚠️ Screen autoplay failed, but continuing:', error);
     }
 
+    // ⚡ PERFORMANCE OPTIMIZATION: Pre-calculate area coordinates once at recording start
+    this.precomputeAreaCoordinates();
+
     // Note: Webcam stream will be handled by floating window, not composited here
     if (webcamStream) {
       console.log('📹 Webcam stream available - will be handled by floating window');
@@ -1002,6 +1035,12 @@ export class ComposedRecordingService {
     this.startRecordingTimer();
     this.startAudioLevelMonitoring();
 
+    // 🔒 CORRUPTION FIX: Notify overlay that recording has actually started
+    if (this.windowManagerBridge) {
+      console.log('📡 Sending recording-started confirmation to overlay');
+      this.windowManagerBridge.sendRecordingStarted();
+    }
+
     console.log('✅ Real-time composed recording started with UI overlays!');
   }
 
@@ -1097,6 +1136,9 @@ export class ComposedRecordingService {
     this.chunks = [];
     this.isRecording = false;
     this.isPaused = false;
+    
+    // Reset performance optimization state
+    this.precomputedArea = null;
 
     console.log('🧹 Composed recording cleanup completed (including audio mixing)');
   }

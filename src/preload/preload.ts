@@ -44,6 +44,9 @@ const electronAPI = {
   sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => ipcRenderer.send('webcam:change-position', position),
   sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => ipcRenderer.send('webcam:change-size', size),
   
+  // 🔒 CORRUPTION FIX: Recording state management
+  sendRecordingStarted: () => ipcRenderer.send('window-manager:recording-started'),
+  
   // IPC event listeners
   onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
   onRecordingControlsPause: (callback: () => void) => ipcRenderer.on('recording-controls:pause', callback),
@@ -109,6 +112,9 @@ declare global {
       sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;
       sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => void;
       sendWebcamSizeChange: (size: 'small' | 'medium' | 'large') => void;
+      
+      // 🔒 CORRUPTION FIX: Recording state management
+      sendRecordingStarted: () => void;
       
       // IPC event listeners
       onRecordingControlsStop: (callback: () => void) => void;

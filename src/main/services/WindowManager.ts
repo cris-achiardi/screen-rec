@@ -612,6 +612,12 @@ export class WindowManager extends EventEmitter {
       this.updateRecordingAreaOverlay(area);
     });
 
+    // 🔒 CORRUPTION FIX: Recording started notification
+    ipcMain.on('window-manager:recording-started', () => {
+      console.log('📡 Recording started notification received - notifying overlay');
+      this.broadcastToRenderer('recording-started');
+    });
+
     // Area selection results
     ipcMain.on('area-selector:selection-complete', (event, areaData) => {
       console.log('📐 Area selection completed in WindowManager:', areaData);

@@ -160,6 +160,14 @@ export class WindowManagerBridge extends EventEmitter {
     }
   }
 
+  sendRecordingStarted(): void {
+    if (window.electronAPI) {
+      window.electronAPI.sendRecordingStarted();
+    } else {
+      console.warn('⚠️ Could not send recording started notification: electronAPI not available');
+    }
+  }
+
   destroy(): void {
     console.log('🔥 Destroying WindowManagerBridge');
     this.removeAllListeners();

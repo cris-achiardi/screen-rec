@@ -538,7 +538,7 @@ export class ComposedRecordingService {
     }
 
     const cssArea = this.currentConfig.recordingArea;
-    const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions();
+    const { width: canvasWidth, height: canvasHeight } = this.getCanvasDimensions(this.currentConfig.quality);
     
     this.recordingMetadata = {
       recordingArea: {

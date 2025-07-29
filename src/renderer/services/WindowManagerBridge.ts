@@ -73,6 +73,13 @@ export class WindowManagerBridge extends EventEmitter {
     throw new Error('Electron API not available');
   }
 
+  async createRecordingAreaOverlay(): Promise<void> {
+    if (window.electronAPI) {
+      return window.electronAPI.createRecordingAreaOverlay();
+    }
+    throw new Error('Electron API not available');
+  }
+
   async hasWebcamPreview(): Promise<boolean> {
     if (window.electronAPI) {
       const result = await window.electronAPI.hasWebcamPreview();
@@ -126,6 +133,30 @@ export class WindowManagerBridge extends EventEmitter {
       window.electronAPI.setRecordingArea(area);
     } else {
       console.warn('⚠️ Could not set recording area: electronAPI not available');
+    }
+  }
+
+  showRecordingAreaOverlay(): void {
+    if (window.electronAPI) {
+      window.electronAPI.showRecordingAreaOverlay();
+    } else {
+      console.warn('⚠️ Could not show recording area overlay: electronAPI not available');
+    }
+  }
+
+  hideRecordingAreaOverlay(): void {
+    if (window.electronAPI) {
+      window.electronAPI.hideRecordingAreaOverlay();
+    } else {
+      console.warn('⚠️ Could not hide recording area overlay: electronAPI not available');
+    }
+  }
+
+  updateRecordingAreaOverlay(area: RecordingArea): void {
+    if (window.electronAPI) {
+      window.electronAPI.updateRecordingAreaOverlay(area);
+    } else {
+      console.warn('⚠️ Could not update recording area overlay: electronAPI not available');
     }
   }
 

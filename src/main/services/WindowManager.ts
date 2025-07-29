@@ -258,6 +258,83 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  async createRecordingAreaOverlay(): Promise<BrowserWindow> {
+    try {
+      // Get display information for positioning
+      const displays = screen.getAllDisplays();
+      const primaryDisplay = displays[0];
+      const screenBounds = primaryDisplay.bounds;
+      
+      console.log('📺 Creating recording area overlay window...');
+      
+      // Create transparent fullscreen window to show recording boundaries
+      const overlayWindow = new BrowserWindow({
+        width: screenBounds.width,
+        height: screenBounds.height,
+        x: screenBounds.x,
+        y: screenBounds.y,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        transparent: true,
+        frame: false,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        hasShadow: false,
+        vibrancy: undefined,
+        visualEffectState: 'inactive',
+        titleBarStyle: 'hidden',
+        roundedCorners: false,
+        focusable: false, // Prevent window from taking focus
+        webPreferences: {
+          nodeIntegration: true,
+          contextIsolation: false,
+          backgroundThrottling: false
+        }
+      });
+
+      // Configure window for recording area overlay on macOS
+      if (process.platform === 'darwin') {
+        overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        
+        try {
+          const win = overlayWindow as any;
+          if (win.setWindowLevel) {
+            // Use floating window level to stay visible but not interfere
+            win.setWindowLevel(8); // kCGFloatingWindowLevel
+          }
+          
+          // Make window ignore mouse events to prevent interference
+          if (win.setIgnoreMouseEvents) {
+            win.setIgnoreMouseEvents(true, { forward: true });
+          }
+          
+          console.log('✅ Recording area overlay window configured for macOS');
+        } catch (error) {
+          console.warn('⚠️ Could not configure recording area overlay window:', error);
+        }
+      }
+
+      // Load recording area overlay HTML
+      await overlayWindow.loadFile('src/overlay/recording-area-overlay.html');
+      
+      // Initially hidden - will be shown when recording starts
+      overlayWindow.hide();
+      
+      this.windows.set('recording-area-overlay', overlayWindow);
+      
+      // Handle window events
+      this.setupWindowEventHandlers(overlayWindow, 'recording-area-overlay');
+      
+      console.log('✅ Recording area overlay created successfully');
+      return overlayWindow;
+    } catch (error) {
+      console.error('❌ Failed to create recording area overlay:', error);
+      throw error;
+    }
+  }
+
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
       // Get display information for bounds checking
@@ -484,6 +561,11 @@ export class WindowManager extends EventEmitter {
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
 
+    ipcMain.handle('window-manager:create-recording-area-overlay', async () => {
+      await this.createRecordingAreaOverlay();
+      return { success: true };
+    });
+
     ipcMain.handle('window-manager:has-webcam-preview', () => {
       return { exists: this.hasWindow('webcam-preview') };
     });
@@ -510,6 +592,18 @@ export class WindowManager extends EventEmitter {
 
     ipcMain.on('window-manager:close-all-overlays', () => {
       this.closeAllOverlays();
+    });
+
+    ipcMain.on('window-manager:show-recording-area-overlay', () => {
+      this.showRecordingAreaOverlay();
+    });
+
+    ipcMain.on('window-manager:hide-recording-area-overlay', () => {
+      this.hideRecordingAreaOverlay();
+    });
+
+    ipcMain.on('window-manager:update-recording-area-overlay', (event, area: RecordingArea) => {
+      this.updateRecordingAreaOverlay(area);
     });
 
     // Area selection results
@@ -726,6 +820,62 @@ export class WindowManager extends EventEmitter {
         previewWindow.webContents.send('webcam-position-update', position);
       } catch (error) {
         console.warn('⚠️ Failed to send webcam position update:', error);
+      }
+    }
+  }
+
+  showRecordingAreaOverlay(): void {
+    const overlayWindow = this.windows.get('recording-area-overlay');
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      try {
+        console.log('📺 Showing recording area overlay');
+        overlayWindow.show();
+        
+        // Send recording area data to overlay
+        if (this.recordingArea) {
+          overlayWindow.webContents.send('recording-area-overlay:update', {
+            x: this.recordingArea.x,
+            y: this.recordingArea.y,
+            width: this.recordingArea.width,
+            height: this.recordingArea.height,
+            aspectRatio: this.recordingArea.aspectRatio || (this.recordingArea.width / this.recordingArea.height).toFixed(2)
+          });
+        }
+        
+        // Show overlay
+        overlayWindow.webContents.send('recording-area-overlay:show');
+      } catch (error) {
+        console.warn('⚠️ Failed to show recording area overlay:', error);
+      }
+    }
+  }
+
+  hideRecordingAreaOverlay(): void {
+    const overlayWindow = this.windows.get('recording-area-overlay');
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      try {
+        console.log('📺 Hiding recording area overlay');
+        overlayWindow.webContents.send('recording-area-overlay:hide');
+        // Keep window open but hidden for reuse
+      } catch (error) {
+        console.warn('⚠️ Failed to hide recording area overlay:', error);
+      }
+    }
+  }
+
+  updateRecordingAreaOverlay(area: RecordingArea): void {
+    const overlayWindow = this.windows.get('recording-area-overlay');
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      try {
+        overlayWindow.webContents.send('recording-area-overlay:update', {
+          x: area.x,
+          y: area.y,
+          width: area.width,
+          height: area.height,
+          aspectRatio: area.aspectRatio || (area.width / area.height).toFixed(2)
+        });
+      } catch (error) {
+        console.warn('⚠️ Failed to update recording area overlay:', error);
       }
     }
   }

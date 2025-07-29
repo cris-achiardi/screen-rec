@@ -33,6 +33,12 @@ const electronAPI = {
   closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
   setRecordingArea: (area: any) => ipcRenderer.send('window-manager:set-recording-area', area),
   
+  // Recording area overlay APIs
+  createRecordingAreaOverlay: () => ipcRenderer.invoke('window-manager:create-recording-area-overlay'),
+  showRecordingAreaOverlay: () => ipcRenderer.send('window-manager:show-recording-area-overlay'),
+  hideRecordingAreaOverlay: () => ipcRenderer.send('window-manager:hide-recording-area-overlay'),
+  updateRecordingAreaOverlay: (area: any) => ipcRenderer.send('window-manager:update-recording-area-overlay', area),
+  
   // Direct IPC for webcam changes (from overlay windows)
   sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => ipcRenderer.send('webcam:change-shape', shape),
   sendWebcamPositionChange: (position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left') => ipcRenderer.send('webcam:change-position', position),
@@ -92,6 +98,12 @@ declare global {
       closeWebcamPreview: () => void;
       closeAllOverlays: () => void;
       setRecordingArea: (area: any) => void;
+      
+      // Recording area overlay APIs
+      createRecordingAreaOverlay: () => Promise<void>;
+      showRecordingAreaOverlay: () => void;
+      hideRecordingAreaOverlay: () => void;
+      updateRecordingAreaOverlay: (area: any) => void;
       
       // Direct IPC for webcam changes
       sendWebcamShapeChange: (shape: 'rounded-square' | 'circle') => void;

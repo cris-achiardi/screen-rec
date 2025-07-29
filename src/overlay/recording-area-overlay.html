@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recording Area Overlay</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            overflow: hidden;
+            user-select: none;
+            height: 100vh;
+            width: 100vw;
+            pointer-events: none; /* Allow clicks to pass through */
+        }
+        
+        .recording-area-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+        }
+
+        .recording-boundary {
+            position: absolute;
+            border: 3px solid #ff4757;
+            border-radius: 8px;
+            box-shadow: 
+                0 0 0 2px rgba(255, 71, 87, 0.3),
+                0 0 20px rgba(255, 71, 87, 0.2),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+            background: rgba(255, 71, 87, 0.05);
+            backdrop-filter: blur(1px);
+            transition: all 0.3s ease;
+            animation: recordingPulse 2s ease-in-out infinite;
+        }
+
+        .recording-boundary.recording {
+            border-color: #ff4757;
+            box-shadow: 
+                0 0 0 2px rgba(255, 71, 87, 0.4),
+                0 0 30px rgba(255, 71, 87, 0.3),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+        }
+
+        .recording-boundary.paused {
+            border-color: #ffa502;
+            box-shadow: 
+                0 0 0 2px rgba(255, 165, 2, 0.4),
+                0 0 30px rgba(255, 165, 2, 0.3),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+            animation: pausedBlink 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes recordingPulse {
+            0%, 100% {
+                box-shadow: 
+                    0 0 0 2px rgba(255, 71, 87, 0.4),
+                    0 0 20px rgba(255, 71, 87, 0.2),
+                    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+            }
+            50% {
+                box-shadow: 
+                    0 0 0 3px rgba(255, 71, 87, 0.6),
+                    0 0 40px rgba(255, 71, 87, 0.4),
+                    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+            }
+        }
+
+        @keyframes pausedBlink {
+            0% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+
+        .recording-label {
+            position: absolute;
+            top: -35px;
+            left: 0;
+            background: rgba(255, 71, 87, 0.9);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .recording-dot {
+            width: 8px;
+            height: 8px;
+            background: white;
+            border-radius: 50%;
+            animation: recordingDot 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes recordingDot {
+            0% { opacity: 1; }
+            100% { opacity: 0.3; }
+        }
+
+        .recording-label.paused {
+            background: rgba(255, 165, 2, 0.9);
+        }
+
+        .recording-label.paused .recording-dot {
+            animation: none;
+            opacity: 1;
+            background: white;
+        }
+
+        /* Corner indicators for precise positioning */
+        .corner-indicator {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 71, 87, 0.8);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(2px);
+        }
+
+        .corner-indicator.top-left {
+            top: -3px;
+            left: -3px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 8px;
+        }
+
+        .corner-indicator.top-right {
+            top: -3px;
+            right: -3px;
+            border-left: none;
+            border-bottom: none;
+            border-top-right-radius: 8px;
+        }
+
+        .corner-indicator.bottom-left {
+            bottom: -3px;
+            left: -3px;
+            border-right: none;
+            border-top: none;
+            border-bottom-left-radius: 8px;
+        }
+
+        .corner-indicator.bottom-right {
+            bottom: -3px;
+            right: -3px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 8px;
+        }
+
+        /* Hide overlay during initial fade-in */
+        .recording-area-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .recording-area-overlay.visible {
+            opacity: 1;
+            transition: opacity 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="recording-area-overlay hidden" id="recordingAreaOverlay">
+        <div class="recording-boundary recording" id="recordingBoundary">
+            <!-- Corner indicators for precise positioning -->
+            <div class="corner-indicator top-left"></div>
+            <div class="corner-indicator top-right"></div>
+            <div class="corner-indicator bottom-left"></div>
+            <div class="corner-indicator bottom-right"></div>
+            
+            <!-- Recording status label -->
+            <div class="recording-label" id="recordingLabel">
+                <div class="recording-dot"></div>
+                <span id="recordingText">Recording Area</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { ipcRenderer } = require('electron');
+        
+        // DOM elements
+        const overlay = document.getElementById('recordingAreaOverlay');
+        const boundary = document.getElementById('recordingBoundary');
+        const label = document.getElementById('recordingLabel');
+        const labelText = document.getElementById('recordingText');
+        
+        console.log('📺 Recording Area Overlay initialized');
+        
+        // Listen for recording area updates
+        ipcRenderer.on('recording-area-overlay:update', (event, data) => {
+            console.log('📺 Recording area overlay update:', data);
+            updateOverlay(data);
+        });
+        
+        // Listen for recording status updates
+        ipcRenderer.on('recording-status-update', (event, status) => {
+            console.log('📺 Recording status update:', status);
+            updateRecordingStatus(status);
+        });
+        
+        // Listen for overlay show/hide commands
+        ipcRenderer.on('recording-area-overlay:show', () => {
+            console.log('📺 Showing recording area overlay');
+            showOverlay();
+        });
+        
+        ipcRenderer.on('recording-area-overlay:hide', () => {
+            console.log('📺 Hiding recording area overlay');
+            hideOverlay();
+        });
+        
+        function updateOverlay(data) {
+            const { x, y, width, height, aspectRatio } = data;
+            
+            // Position the boundary rectangle
+            boundary.style.left = `${x}px`;
+            boundary.style.top = `${y}px`;
+            boundary.style.width = `${width}px`;
+            boundary.style.height = `${height}px`;
+            
+            // Update label text with area info
+            const ratio = aspectRatio || (width / height).toFixed(2);
+            labelText.textContent = `Recording ${width}×${height} (${ratio})`;
+            
+            console.log(`📺 Overlay positioned: ${width}×${height} at (${x}, ${y})`);
+        }
+        
+        function updateRecordingStatus(status) {
+            // Remove existing status classes
+            boundary.classList.remove('recording', 'paused');
+            label.classList.remove('paused');
+            
+            switch (status.state) {
+                case 'recording':
+                    boundary.classList.add('recording');
+                    labelText.textContent = labelText.textContent.replace('Paused', 'Recording');
+                    break;
+                    
+                case 'paused':
+                    boundary.classList.add('paused');
+                    label.classList.add('paused');
+                    labelText.textContent = labelText.textContent.replace('Recording', 'Paused');
+                    break;
+                    
+                default:
+                    boundary.classList.add('recording');
+                    break;
+            }
+        }
+        
+        function showOverlay() {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('visible');
+        }
+        
+        function hideOverlay() {
+            overlay.classList.remove('visible');
+            overlay.classList.add('hidden');
+        }
+        
+        // Handle window focus/blur for subtle opacity changes
+        window.addEventListener('focus', () => {
+            overlay.style.opacity = '1';
+        });
+        
+        window.addEventListener('blur', () => {
+            overlay.style.opacity = '0.8';
+        });
+        
+        console.log('✅ Recording Area Overlay ready');
+    </script>
+</body>
+</html>

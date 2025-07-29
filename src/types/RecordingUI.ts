@@ -28,6 +28,7 @@ export interface RecordingArea {
   y: number;
   width: number;
   height: number;
+  aspectRatio?: string;
 }
 
 export interface WindowConfig {

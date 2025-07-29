@@ -686,6 +686,24 @@ export class ComposedRecordingService {
       
       console.log('📹 Created webcam position preview to show recording area');
 
+      // Create recording area overlay for custom area recording
+      if (this.currentConfig?.recordingArea) {
+        console.log('📺 Creating recording area overlay for custom area recording');
+        try {
+          await this.windowManagerBridge.createRecordingAreaOverlay();
+          console.log('📺 Recording area overlay created successfully');
+          
+          // Show the overlay with recording area boundaries
+          this.windowManagerBridge.showRecordingAreaOverlay();
+          console.log('📺 Recording area overlay shown with boundaries');
+        } catch (error) {
+          console.warn('⚠️ Failed to create recording area overlay:', error);
+          // Don't fail recording if overlay creation fails
+        }
+      } else {
+        console.log('📺 Skipping recording area overlay - fullscreen recording');
+      }
+
       // Send initial recording status
       this.updateRecordingStatus();
 
@@ -745,6 +763,12 @@ export class ComposedRecordingService {
     console.log('🧹 Cleaning up UI overlays');
     
     if (this.windowManagerBridge) {
+      // Hide recording area overlay if it was shown
+      if (this.currentConfig?.recordingArea) {
+        console.log('📺 Hiding recording area overlay');
+        this.windowManagerBridge.hideRecordingAreaOverlay();
+      }
+      
       this.windowManagerBridge.closeAllOverlays();
     }
     

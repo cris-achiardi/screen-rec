@@ -1,0 +1,191 @@
+# Phase 3 Development Log: Post-Processing Video Crop System
+
+**Branch**: `phase-3-post-processing`  
+**Start Date**: January 29, 2025  
+**Phase Objective**: Implement OBS-style background video processing to eliminate custom area recording performance bottlenecks
+
+## 📋 Phase 3 Requirements Analysis
+
+### Core Challenge Solved
+**Performance Bottleneck**: Custom area recording uses 100% CPU due to real-time canvas cropping operations (30fps).
+**Solution**: Record full screen (30% CPU) → Post-process crop in background → Replace file when complete.
+
+### Phase 3 Goals
+- **Eliminate real-time cropping bottleneck** during recording
+- **Implement OBS-style UX flow** for immediate user feedback
+- **Build foundation for Multi-Format Studio mode** (future phases)
+- **Maintain all existing functionality** with improved performance
+
+## 🏗️ Implementation Strategy
+
+### Phase 3A: Core Architecture (Days 5-7)
+1. **VideoProcessor Service** - Handle background video cropping
+2. **ProcessingQueue System** - Manage concurrent processing jobs
+3. **TempFileManager** - Handle temporary files and final replacement
+4. **Recording Flow Updates** - Remove real-time cropping, add post-processing
+
+### Phase 3B: Advanced Features (Days 8-10)
+1. **Progress & Notifications** - System tray indicators, desktop alerts
+2. **Error Handling & Fallbacks** - Graceful failures, uncropped fallback option
+3. **Metadata System** - Embed recording data for future editor features
+
+## 🎯 Technical Architecture
+
+### Video Processing Pipeline
+```
+Recording: Full screen capture (30% CPU) ✅
+Stop Recording: Save temp file immediately (instant feedback) ✅
+Background: Crop video using FFmpeg/Canvas (non-blocking) ✅
+Complete: Replace temp file with final cropped video ✅
+```
+
+### Core Services Design
+
+#### **VideoProcessor Service**
+```typescript
+class VideoProcessor {
+  async cropVideo(inputBlob: Blob, area: Area): Promise<Blob>
+  on(event: 'progress', callback: (percent: number) => void)
+  on(event: 'complete', callback: (outputBlob: Blob) => void)
+  on(event: 'error', callback: (error: Error) => void)
+}
+```
+
+#### **ProcessingQueue Service**
+```typescript
+class ProcessingQueue {
+  add(job: ProcessingJob): Promise<string>
+  cancel(jobId: string): boolean
+  getStatus(jobId: string): ProcessingStatus
+  cleanup(): Promise<void>
+}
+```
+
+#### **TempFileManager Service**
+```typescript
+class TempFileManager {
+  createTemp(blob: Blob, fileName: string): Promise<string>
+  replaceWithFinal(tempPath: string, finalBlob: Blob): Promise<void>
+  cleanup(tempPath: string): Promise<void>
+}
+```
+
+### Updated Recording Flow
+```typescript
+// Before: Real-time cropping (100% CPU)
+async stopRecording() {
+  const blob = await this.stopWithCropping(); // Expensive!
+  await this.saveFile(blob);
+}
+
+// After: Post-processing (30% CPU during recording)
+async stopRecording() {
+  const fullBlob = await this.stopFullScreen(); // Fast!
+  const tempPath = await this.saveTemp(fullBlob);
+  this.showToast('✅ Recording saved! Processing...');
+  this.startBackgroundCrop(tempPath, recordingArea);
+}
+```
+
+## 💡 Key Design Decisions
+
+### Video Processing Method
+**Selected: FFmpeg Integration**
+- **Pros**: Fast, hardware acceleration, professional quality
+- **Cons**: Bundle size increase (~50MB)
+- **Alternative**: Canvas-based (slower, smaller bundle)
+
+### File Management Strategy
+```
+/recordings/
+├── temp/
+│   ├── recording_123.temp.mp4    # Full screen recording
+│   └── processing_123.json       # Job metadata
+└── final/
+    └── recording_123.mp4          # Final cropped video
+```
+
+### Background Processing Architecture
+- **Main Process Worker**: CPU-intensive video processing
+- **IPC Communication**: Progress updates and completion notifications
+- **Non-blocking UI**: User can continue using app during processing
+
+## 🔄 Phase 2 Backlog Integration
+
+### Carried Forward from Phase 2
+- ✅ **Recording corruption fix**: Completed - prevents premature stop clicks
+- ✅ **Performance optimization**: Coordinate calculations moved out of render loop
+- 🔄 **Webcam positioning bug**: Minor issue - to be addressed in Phase 3 if time permits
+
+### New Phase 3 Requirements
+- **High Priority**: Post-processing video crop system
+- **High Priority**: OBS-style UX flow with progress indicators
+- **Medium Priority**: Metadata embedding for future editor features
+- **Medium Priority**: Error handling and graceful fallbacks
+- **Low Priority**: System tray progress and desktop notifications
+
+## 📊 Success Metrics
+
+### Performance Targets
+- **Recording Phase**: <40% CPU usage during 4K custom area recording
+- **Processing Speed**: <30 seconds background crop for 5-minute 4K video
+- **User Experience**: <3 seconds from "Stop" to "Recording Saved" notification
+
+### Quality Standards
+- **Video Quality**: No degradation from original recording
+- **Audio Sync**: Perfect synchronization maintained  
+- **File Size**: <10% size increase from compression artifacts
+
+### User Experience Goals
+- **Non-blocking workflow**: User can continue using app during processing
+- **Clear feedback**: Progress indicators and completion notifications
+- **Reliable fallbacks**: Always provide uncropped version if processing fails
+
+## 🧪 Testing Strategy
+
+### Performance Validation
+- Record 4K custom areas and monitor CPU usage during recording
+- Measure background processing times for various video lengths
+- Compare final video quality with current real-time cropping approach
+
+### User Experience Testing
+- Test immediate save feedback and background processing flow
+- Validate progress indicators and completion notifications
+- Ensure graceful handling of app closure during processing
+
+### Edge Case Testing
+- Processing failures and fallback to uncropped version
+- Multiple concurrent processing jobs
+- Large file handling and disk space management
+
+## 🚀 Future Architecture Benefits
+
+### Multi-Format Studio Foundation
+This architecture enables future features:
+- **Multi-format exports**: Export single recording to multiple aspect ratios
+- **Timeline editor**: Edit recordings with embedded metadata
+- **Batch processing**: Process multiple recordings simultaneously
+- **Advanced cropping**: Re-crop recordings from original full-screen source
+
+### Strategic Product Positioning
+- **Quick Export Mode** (Free/Premium): Single crop, fast workflow
+- **Multi-Format Studio** (Premium): Multiple exports, advanced editing
+- **Metadata-driven editing**: Future-proof for professional features
+
+---
+
+## 📝 Development Process Notes
+
+*This section will be updated as development progresses through Phase 3*
+
+### Development Philosophy
+- **Performance first**: Eliminate bottlenecks before adding features
+- **User experience focus**: Non-blocking workflows and clear feedback
+- **Future-proof architecture**: Build foundation for advanced features
+- **Incremental testing**: Validate each component before integration
+
+### Phase 3 Development Rules
+- **Test performance impact** of each architectural change
+- **Maintain backward compatibility** with existing recordings
+- **Document processing workflows** for future debugging
+- **Implement graceful degradation** for all failure scenarios

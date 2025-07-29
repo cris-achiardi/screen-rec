@@ -310,6 +310,12 @@ export class WindowManager extends EventEmitter {
             win.setIgnoreMouseEvents(true, { forward: true });
           }
           
+          // CRITICAL: Exclude overlay from screen capture
+          if (win.setContentProtection) {
+            win.setContentProtection(true);
+            console.log('🔒 Recording area overlay excluded from screen capture');
+          }
+          
           console.log('✅ Recording area overlay window configured for macOS');
         } catch (error) {
           console.warn('⚠️ Could not configure recording area overlay window:', error);

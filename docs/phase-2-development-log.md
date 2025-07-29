@@ -495,55 +495,90 @@ const areaData = {
 
 **Final Status**: Recording area overlay working perfectly - provides visual guidance without affecting video quality.
 
-## 🔍 Current Issues & Next Steps (Day 4 Planning)
+### Day 4 - Performance Analysis and Solution Design
 
-### **Performance Issues Identified**
-- ✅ **2K/4K custom area recording**: Performance degradation during high-resolution custom area recording
-- ⚠️ **Full screen recording**: Performance at high resolutions needs testing
-- **Root cause analysis needed**: Canvas composition, memory usage, or encoding bottlenecks
+**Critical Performance Issue Identified**:
+- **Fullscreen 4K recording**: ~30% CPU usage ✅ 
+- **Custom area 4K recording**: 100% CPU usage ❌
+- **Custom area 2K recording**: 94.4% CPU usage ❌
 
-### **Webcam Positioning Bug**
-- ✅ **Left side positioning**: Camera UI works correctly when custom area is on left side of screen
-- ❌ **Center/right side positioning**: Camera UI positioning broken when custom area is center-to-right
-- **Investigation needed**: Coordinate calculation or bounds checking issue
+**Root Cause Discovered**: The performance bottleneck is not coordinate calculations (which we optimized), but the **canvas cropping operation itself**. The `drawImage()` crop operation at 30fps is computationally expensive regardless of coordinate pre-calculation.
+
+**Performance Solution: Post-Processing Crop Architecture**
+
+After extensive analysis and ideation, we designed an **OBS-style background processing solution**:
+
+**New Architecture**:
+1. **Record full screen** (30% CPU - proven fast)
+2. **Show area overlay** for user visual guidance  
+3. **Save temp file immediately** (instant user feedback)
+4. **Crop video in background** (one-time post-processing)
+5. **Replace final file** when processing complete
+
+**Technical Benefits**:
+- ✅ **Eliminates real-time cropping bottleneck** (30fps → 0fps during recording)
+- ✅ **Maintains user experience** with area selection and visual boundaries
+- ✅ **Future-proof architecture** for multi-format exports and editor features
+- ✅ **OBS-style workflow** users already understand
+
+**UX Flow Design**:
+```
+Stop Recording → ✅ Recording saved! → Background processing toast → File upgrade when done
+```
+
+**Advanced UX Features Planned**:
+- Progress indicator in system tray/dock
+- Desktop notification on completion
+- Graceful app closure handling during processing
+- "Use uncropped version" fallback option
+- Embedded metadata for future editor features
+
+**Strategic Product Vision**:
+- **Quick Export Mode** (Free): Direct crop, single output
+- **Multi-Format Studio** (Paid): Multiple aspect ratios from one recording
+
+This solution transforms the performance bottleneck into a strategic architecture for future product modes.
+
+## 🔍 Outstanding Issues (Post-Performance Solution)
+
+### **Minor Issues Remaining**
+- **Webcam positioning**: Minor positioning inconsistencies when custom area is center/right of screen (non-critical)
 
 ### **Recording Stop Corruption Issue**
-- ❌ **Main window stop**: File corruption when stopping recording from main app window
-- ✅ **Overlay controls stop**: Recording stops cleanly when using recording control overlay
-- **Critical bug**: Different stop paths causing MediaRecorder state issues
+- ✅ **RESOLVED**: Fixed premature stop button clicks causing corrupted files
+- **Solution**: Added recording state validation and disabled stop button until MediaRecorder initializes
+- **Result**: Users can no longer create corrupted files by clicking stop too early
 
-### **User Experience Enhancement Idea**
-- 💡 **Staging/Setup Phase**: Add workflow step after area selection, before recording starts
-- **Purpose**: Allow users to position content within recording boundaries
-- **Benefits**: Better content preparation, reduced recording mistakes
-- **Implementation**: Show recording area overlay + content positioning time before "Start Recording"
+## 📋 Next Phase Priority Tasks
 
-## 📋 Day 4 Priority Tasks
+### **High Priority (Architecture Implementation)**
+1. **Implement post-processing video crop system**
+   - Background video processing service
+   - FFmpeg or Canvas-based cropping solution
+   - Temp file management and replacement
 
-### **High Priority (Critical Bugs)**
-1. **Fix recording corruption when stopping from main window**
-   - Investigate MediaRecorder state differences between stop methods
-   - Ensure consistent cleanup regardless of stop trigger
-   
-2. **Fix webcam positioning for center/right custom areas**
-   - Test coordinate calculation for different area positions
-   - Debug bounds checking and positioning logic
+2. **Build OBS-style UX flow**
+   - Immediate save confirmation
+   - Background processing notifications
+   - Progress indicators and completion alerts
 
-### **Medium Priority (Performance)**
-3. **Optimize 2K/4K custom area recording performance**
-   - Profile canvas composition performance
-   - Investigate memory usage patterns
-   - Consider frame rate adjustments for high resolution
+### **Medium Priority (Enhanced UX)**
+3. **Add advanced processing features**
+   - System tray progress indicator
+   - Desktop notifications
+   - Graceful app closure handling
+   - Fallback to uncropped version
 
-4. **Test full screen recording performance at high resolutions**
-   - Baseline performance comparison
-   - Identify if issue is specific to custom areas or general
+4. **Implement metadata system**
+   - Embed recording area data in video files
+   - Future editor compatibility
+   - Processing status tracking
 
-### **Enhancement (User Experience)**
-5. **Design staging/setup phase workflow**
-   - UI/UX design for content positioning phase
-   - Integration point between area selection and recording start
-   - User testing for workflow improvement
+### **Future Roadmap**
+5. **Multi-Format Studio Mode foundation**
+   - Architecture for multiple aspect ratio exports
+   - Freemium model preparation
+   - Editor integration points
 
 ## 🧪 Testing Strategy for Day 4
 

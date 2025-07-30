@@ -1352,7 +1352,7 @@ export class ComposedRecordingService {
         processingFileName,
         this.pendingCropBlob,
         this.pendingCropMetadata.recordingArea!,
-        { method: 'canvas', preserveAudio: true },
+        { method: 'ffmpeg', preserveAudio: true },
         'high'
       );
 

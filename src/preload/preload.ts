@@ -47,6 +47,9 @@ const electronAPI = {
   // 🔒 CORRUPTION FIX: Recording state management
   sendRecordingStarted: () => ipcRenderer.send('window-manager:recording-started'),
   
+  // FFmpeg processing APIs
+  processVideoWithFFmpeg: (request: any) => ipcRenderer.invoke('ffmpeg:process-video', request),
+  
   // IPC event listeners
   onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
   onRecordingControlsPause: (callback: () => void) => ipcRenderer.on('recording-controls:pause', callback),

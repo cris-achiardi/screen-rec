@@ -1,6 +1,4 @@
 import { EventEmitter } from 'events';
-import ffmpeg from 'fluent-ffmpeg';
-import ffmpegStatic from 'ffmpeg-static';
 
 export interface ProcessingArea {
   x: number;
@@ -41,22 +39,7 @@ export class VideoProcessor extends EventEmitter {
 
   private constructor() {
     super();
-    this.initializeFFmpeg();
     this.initializeWorker();
-  }
-
-  private initializeFFmpeg(): void {
-    try {
-      // Set FFmpeg binary path
-      if (ffmpegStatic) {
-        ffmpeg.setFfmpegPath(ffmpegStatic);
-        console.log('✅ FFmpeg binary path set:', ffmpegStatic);
-      } else {
-        console.warn('⚠️ FFmpeg static binary not found, falling back to system FFmpeg');
-      }
-    } catch (error) {
-      console.error('❌ Failed to initialize FFmpeg:', error);
-    }
   }
 
   public static getInstance(): VideoProcessor {
@@ -299,8 +282,7 @@ export class VideoProcessor extends EventEmitter {
   }
 
   /**
-   * FFmpeg-based video processing (preferred method)
-   * TODO: Implement FFmpeg integration
+   * FFmpeg-based video processing via main process IPC
    */
   private async processWithFFmpeg(job: ProcessingJob, options: ProcessingOptions): Promise<void> {
     try {
@@ -308,79 +290,33 @@ export class VideoProcessor extends EventEmitter {
       this.emit('job-started', job.id);
       this.updateProgress(job.id, 10);
 
-      console.log(`🎬 FFmpeg processing for job ${job.id}`);
+      console.log(`🎬 FFmpeg processing for job ${job.id} via main process`);
       console.log(`📐 Crop area: ${job.area.width}×${job.area.height} at (${job.area.x}, ${job.area.y})`);
 
-      // Create temporary input file from blob
-      const tempInputPath = `/tmp/input_${job.id}.mp4`;
-      const tempOutputPath = `/tmp/output_${job.id}.mp4`;
-
-      // Write blob to temporary file
+      // Convert blob to array buffer for IPC transfer
       const arrayBuffer = await job.inputBlob.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
       
-      await new Promise<void>((resolve, reject) => {
-        require('fs').writeFile(tempInputPath, buffer, (err: any) => {
-          if (err) reject(err);
-          else resolve();
-        });
-      });
-      
-      this.updateProgress(job.id, 30);
-
-      // Process video with FFmpeg
-      await new Promise<void>((resolve, reject) => {
-        ffmpeg(tempInputPath)
-          .videoFilters(`crop=${job.area.width}:${job.area.height}:${job.area.x}:${job.area.y}`)
-          .audioCodec('copy') // Copy audio without re-encoding
-          .videoCodec('libx264') // Use H.264 for compatibility
-          .format('mp4')
-          .on('start', (commandLine: string) => {
-            console.log('🚀 FFmpeg command:', commandLine);
-            this.updateProgress(job.id, 40);
-          })
-          .on('progress', (progress: any) => {
-            if (progress.percent) {
-              const currentProgress = 40 + (progress.percent * 0.5); // 40-90%
-              this.updateProgress(job.id, Math.min(90, currentProgress));
-            }
-          })
-          .on('end', () => {
-            console.log('✅ FFmpeg processing completed');
-            this.updateProgress(job.id, 95);
-            resolve();
-          })
-          .on('error', (err: any) => {
-            console.error('❌ FFmpeg error:', err);
-            reject(err);
-          })
-          .save(tempOutputPath);
+      // Call main process FFmpeg handler via IPC
+      const result = await window.electronAPI.processVideoWithFFmpeg({
+        jobId: job.id,
+        videoData: arrayBuffer,
+        area: job.area,
+        options: options
       });
 
-      // Read processed file back to blob
-      const outputBuffer = await new Promise<Buffer>((resolve, reject) => {
-        require('fs').readFile(tempOutputPath, (err: any, data: Buffer) => {
-          if (err) reject(err);
-          else resolve(data);
-        });
-      });
-
-      const outputBlob = new Blob([outputBuffer], { type: 'video/mp4' });
-      
-      // Cleanup temporary files
-      try {
-        require('fs').unlinkSync(tempInputPath);
-        require('fs').unlinkSync(tempOutputPath);
-      } catch (cleanupError) {
-        console.warn('⚠️ Failed to cleanup temp files:', cleanupError);
+      if (result.success) {
+        // Convert processed data back to blob
+        const outputBlob = new Blob([result.processedData], { type: 'video/mp4' });
+        
+        console.log(`✅ FFmpeg processing completed for job ${job.id}: originalSize: ${(job.inputBlob.size / 1024 / 1024).toFixed(1)}MB, croppedSize: ${(outputBlob.size / 1024 / 1024).toFixed(1)}MB`);
+        
+        this.updateProgress(job.id, 100);
+        job.status = 'completed';
+        
+        this.emit('job-completed', job.id, outputBlob);
+      } else {
+        throw new Error(result.error || 'FFmpeg processing failed');
       }
-
-      console.log(`✅ FFmpeg processing completed for job ${job.id}: {originalSize: '${(job.inputBlob.size / 1024 / 1024).toFixed(1)}MB', croppedSize: '${(outputBlob.size / 1024 / 1024).toFixed(1)}MB'}`);
-      
-      this.updateProgress(job.id, 100);
-      job.status = 'completed';
-      
-      this.emit('job-completed', job.id, outputBlob);
       
     } catch (error) {
       console.error(`❌ FFmpeg processing failed for job ${job.id}:`, error);

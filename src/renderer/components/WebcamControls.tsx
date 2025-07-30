@@ -97,17 +97,9 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
   };
 
   const cyclePosition = () => {
-    const positions: Array<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'> = 
-      ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
-    const currentIndex = positions.indexOf(webcamPosition);
-    const nextIndex = (currentIndex + 1) % positions.length;
-    const newPosition = positions[nextIndex];
-    setWebcamPosition(newPosition);
-    
-    // Notify WindowManager about position change for preview window
-    if (window.electronAPI?.sendWebcamPositionChange) {
-      window.electronAPI.sendWebcamPositionChange(newPosition);
-    }
+    // For now, disabled as we're moving to coordinate-based positioning
+    // TODO: Update UI to use drag-based positioning instead of cycling
+    console.log('🔄 Position cycling disabled - using coordinate-based positioning');
   };
 
   const cycleSize = () => {
@@ -124,6 +116,10 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
   };
 
   const getPositionDisplay = () => {
+    if (typeof webcamPosition === 'object' && 'x' in webcamPosition) {
+      return `X: ${webcamPosition.x}, Y: ${webcamPosition.y}`;
+    }
+    // Legacy string position support
     return webcamPosition.split('-').map(word => 
       word.charAt(0).toUpperCase() + word.slice(1)
     ).join(' ');

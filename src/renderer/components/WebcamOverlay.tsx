@@ -80,11 +80,9 @@ export const WebcamOverlay: React.FC<WebcamOverlayProps> = ({ isVisible, onClose
   };
 
   const cyclePosition = () => {
-    const positions: Array<'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'> = 
-      ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
-    const currentIndex = positions.indexOf(webcamPosition);
-    const nextIndex = (currentIndex + 1) % positions.length;
-    setWebcamPosition(positions[nextIndex]);
+    // For now, disabled as we're moving to coordinate-based positioning
+    // TODO: Update UI to use drag-based positioning instead of cycling
+    console.log('🔄 Position cycling disabled - using coordinate-based positioning');
   };
 
   const cycleSize = () => {
@@ -218,7 +216,9 @@ export const WebcamOverlay: React.FC<WebcamOverlayProps> = ({ isVisible, onClose
 
         {/* Position Indicator */}
         <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-2 py-1 rounded">
-          {webcamPosition.replace('-', ' ')} • {webcamSize}
+          {typeof webcamPosition === 'object' && 'x' in webcamPosition 
+            ? `X: ${webcamPosition.x}, Y: ${webcamPosition.y}` 
+            : webcamPosition.replace('-', ' ')} • {webcamSize}
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@ import { TempFileManager, RecordingMetadata } from './TempFileManager';
 
 interface ComposedRecordingConfig {
   quality: VideoQuality;
-  webcamPosition: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  webcamPosition: WebcamPosition;
   webcamSize: 'small' | 'medium' | 'large';
   webcamStyle?: WebcamStyle; // Optional webcam styling
   recordingArea?: {
@@ -790,7 +790,9 @@ export class ComposedRecordingService {
         shape: this.currentWebcamStyle.shape
       });
       await this.windowManagerBridge.createRecordingOverlay({
-        position: this.currentWebcamPosition,
+        position: typeof this.currentWebcamPosition === 'string' 
+          ? this.currentWebcamPosition 
+          : 'top-right', // Fallback for coordinate positioning
         size: this.currentWebcamSize,
         shape: this.currentWebcamStyle.shape
       });
@@ -816,6 +818,11 @@ export class ComposedRecordingService {
         try {
           await this.windowManagerBridge.createRecordingAreaOverlay();
           console.log('📺 Recording area overlay created successfully');
+          
+          // Set recording area coordinates AFTER overlay is created
+          const recordingArea = this.currentConfig.recordingArea;
+          this.windowManagerBridge.setRecordingArea(recordingArea);
+          console.log('📺 Recording area coordinates sent to overlay:', recordingArea);
           
           // Show the overlay with recording area boundaries
           this.windowManagerBridge.showRecordingAreaOverlay();

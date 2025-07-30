@@ -6,11 +6,15 @@ export class WindowManager extends EventEmitter {
   private windows: Map<string, BrowserWindow> = new Map();
   private recordingArea: RecordingArea | null = null;
   
-  // Shared constants
-  private static readonly SHADOW_PADDING = 80; // Padding around webcam content for shadow space
+  // Webcam window sizing constants
+  private static readonly WEBCAM_PADDING = 20; // Padding around webcam content
+  private static readonly WEBCAM_SIZES = {
+    small: { content: 200, window: 240 },   // 200px + 20px padding
+    medium: { content: 240, window: 280 },  // 240px + 20px padding  
+    large: { content: 280, window: 320 }    // 280px + 20px padding
+  };
   
-  // Track current webcam settings for preview positioning
-  private currentWebcamPosition: WebcamPosition = 'top-right';
+  // Track current webcam settings
   private currentWebcamSize: 'small' | 'medium' | 'large' = 'medium';
   private currentWebcamShape: 'rounded-square' | 'circle' = 'rounded-square';
 
@@ -147,7 +151,6 @@ export class WindowManager extends EventEmitter {
       overlayWindow.webContents.once('dom-ready', () => {
         console.log('🎛️ Overlay DOM ready, sending initial settings');
         overlayWindow.webContents.send('initial-webcam-settings', {
-          position: this.currentWebcamPosition,
           size: this.currentWebcamSize,
           shape: this.currentWebcamShape
         });
@@ -343,146 +346,73 @@ export class WindowManager extends EventEmitter {
 
   async createWebcamPreview(): Promise<BrowserWindow> {
     try {
-      // Get display information for bounds checking
+      // Get current webcam window size based on setting
+      const sizeConfig = WindowManager.WEBCAM_SIZES[this.currentWebcamSize];
+      const windowSize = sizeConfig.window;
+      
+      console.log(`📐 Creating simplified webcam window: ${windowSize}x${windowSize} (${this.currentWebcamSize})`);
+      
+      // Get display information for center positioning
       const displays = screen.getAllDisplays();
       const primaryDisplay = displays[0];
       const workArea = primaryDisplay.workArea;
       
-      // Use recording area if available, otherwise default to screen work area for fullscreen window
-      let windowArea;
-      if (this.recordingArea) {
-        // CRITICAL FIX: Webcam window should match EXACT area selector position
-        // The recording area coordinates are already in screen coordinates (absolute positioning)
-        console.log(`📐 Raw recording area received:`, {
-          x: this.recordingArea.x,
-          y: this.recordingArea.y,
-          width: this.recordingArea.width,
-          height: this.recordingArea.height
-        });
-        
-        // For custom area recording, webcam window should cover EXACTLY the selected area
-        // No need for additional work area clamping since area selector already handles bounds
-        windowArea = {
-          width: this.recordingArea.width,
-          height: this.recordingArea.height,
-          x: this.recordingArea.x,
-          y: this.recordingArea.y
-        };
-        
-        // Only clamp if the window would extend beyond screen bounds (safety check)
-        const screenBounds = primaryDisplay.bounds;
-        if (windowArea.x < screenBounds.x) windowArea.x = screenBounds.x;
-        if (windowArea.y < screenBounds.y) windowArea.y = screenBounds.y;
-        if (windowArea.x + windowArea.width > screenBounds.x + screenBounds.width) {
-          windowArea.width = (screenBounds.x + screenBounds.width) - windowArea.x;
-        }
-        if (windowArea.y + windowArea.height > screenBounds.y + screenBounds.height) {
-          windowArea.height = (screenBounds.y + screenBounds.height) - windowArea.y;
-        }
-        
-        try {
-          console.log(`📐 Creating webcam window for exact area selector position:`, {
-            selectedArea: `${this.recordingArea.width}x${this.recordingArea.height} at (${this.recordingArea.x}, ${this.recordingArea.y})`,
-            windowArea: `${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`
-          });
-        } catch (logError) {
-          // Silently ignore logging errors to prevent EPIPE crashes
-        }
-      } else {
-        // Default to full work area for fullscreen recording
-        windowArea = { width: workArea.width, height: workArea.height, x: workArea.x, y: workArea.y };
-        console.log(`📐 Creating fullscreen webcam window: ${windowArea.width}x${windowArea.height} at (${windowArea.x}, ${windowArea.y})`);
-      }
+      // Center the window in the work area
+      const centerX = workArea.x + (workArea.width - windowSize) / 2;
+      const centerY = workArea.y + (workArea.height - windowSize) / 2;
       
-      // Create transparent window that covers the recording area
-      // This eliminates all OS window positioning limitations
+      // Create compact draggable window sized to webcam content + padding
       const previewWindow = new BrowserWindow({
-        width: windowArea.width,
-        height: windowArea.height,
-        x: windowArea.x,
-        y: windowArea.y,
+        width: windowSize,
+        height: windowSize,
+        x: centerX,
+        y: centerY,
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,
         frame: false,
         resizable: false,
-        movable: false,
+        movable: true, // Enable dragging
         minimizable: false,
         maximizable: false,
-        hasShadow: false, // Disable OS shadow to prevent border artifacts
-        vibrancy: undefined, // Disable macOS vibrancy effects
-        visualEffectState: 'inactive', // Disable visual effects
-        titleBarStyle: 'hidden', // Hide title bar completely
-        roundedCorners: false, // Disable rounded corners on macOS
+        hasShadow: true, // Enable shadow for better visibility
         webPreferences: {
           nodeIntegration: true,
           contextIsolation: false,
-          backgroundThrottling: false // Prevent video throttling
+          backgroundThrottling: false
         }
       });
 
-      // Set window to show webcam position preview (should be visible but not interfere)
+      // Configure for macOS
       if (process.platform === 'darwin') {
         previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         
         try {
-          // Make this window visible but at a level that shows webcam position
           const win = previewWindow as any;
           if (win.setWindowLevel) {
-            // Use floating window level to stay above Mission Control
-            win.setWindowLevel(8); // kCGFloatingWindowLevel - prevents Mission Control shrinking
+            // Use a lower window level to ensure draggability
+            win.setWindowLevel(3); // kCGNormalWindowLevel + 3 (above normal windows but still draggable)
           }
-          
-          // Additional macOS specific settings to prevent Mission Control interference and borders
-          if (win.setIgnoreMouseEvents) {
-            // Make window ignore mouse events to prevent interference
-            win.setIgnoreMouseEvents(true, { forward: true });
-          }
-          
-          // Try to remove any remaining window decorations on macOS
-          if (win.setWindowButtonVisibility) {
-            win.setWindowButtonVisibility(false);
-          }
-          
-          // Additional attempts to eliminate window borders
-          if (win.setOpacity) {
-            win.setOpacity(1.0); // Ensure full opacity for content
-          }
-          
-          console.log('✅ Webcam preview window configured for Mission Control immunity');
+          console.log('✅ Webcam preview window configured for macOS with draggable window level');
         } catch (error) {
           console.warn('⚠️ Could not configure webcam preview window:', error);
         }
       }
 
-      // Force window to be visible and ensure it's not hidden
-      previewWindow.show();
-      previewWindow.focus();
-      
-      console.log(`📹 Webcam window created: ${previewWindow.getSize()} at ${previewWindow.getPosition()}`);
-
-      // No need to position overlay - window covers recording area, positioning handled by CSS
-      
       await previewWindow.loadFile('src/overlay/webcam-preview.html');
-      
-      // The webcam preview window will handle its own camera access directly
-
       this.windows.set('webcam-preview', previewWindow);
       
-      // Send initial settings to preview window when DOM is ready
+      // Send initial settings when DOM is ready
       previewWindow.webContents.once('dom-ready', () => {
-        // Send all current settings to sync the fullscreen window
-        previewWindow.webContents.send('webcam-position-update', this.currentWebcamPosition);
         previewWindow.webContents.send('webcam-size-update', this.currentWebcamSize);
         previewWindow.webContents.send('webcam-shape-update', this.currentWebcamShape);
-        
-        console.log(`📹 Synced webcam window with position: ${this.currentWebcamPosition}, size: ${this.currentWebcamSize}, shape: ${this.currentWebcamShape}`);
+        console.log(`📹 Webcam window initialized: size=${this.currentWebcamSize}, shape=${this.currentWebcamShape}`);
       });
       
-      // Handle window events
       this.setupWindowEventHandlers(previewWindow, 'webcam-preview');
+      previewWindow.show();
       
-      console.log('✅ Webcam preview created successfully');
+      console.log('✅ Simplified webcam preview created successfully');
       return previewWindow;
     } catch (error) {
       console.error('❌ Failed to create webcam preview:', error);
@@ -521,8 +451,8 @@ export class WindowManager extends EventEmitter {
     console.log(`📍 Positioned ${type} at (${x}, ${y})`);
   }
 
-  // Update webcam settings and send to fullscreen window
-  updateWebcamPreviewSettings(position: WebcamPosition, size: 'small' | 'medium' | 'large'): void {
+  // Update webcam settings - resize window and update content
+  updateWebcamPreviewSettings(size: 'small' | 'medium' | 'large'): void {
     const previewWindow = this.windows.get('webcam-preview');
     if (!previewWindow) {
       console.warn('⚠️ Cannot update webcam preview - window not found');
@@ -530,14 +460,28 @@ export class WindowManager extends EventEmitter {
     }
 
     // Update internal state
-    this.currentWebcamPosition = position;
     this.currentWebcamSize = size;
 
-    // Send updates to webcam window - positioning is handled by CSS
-    previewWindow.webContents.send('webcam-position-update', position);
+    // Get new window size
+    const sizeConfig = WindowManager.WEBCAM_SIZES[size];
+    const newWindowSize = sizeConfig.window;
+
+    // Get current window position and center the new size
+    const [currentX, currentY] = previewWindow.getPosition();
+    const [currentWidth, currentHeight] = previewWindow.getSize();
+    
+    // Calculate new position to keep window centered during resize
+    const newX = currentX + (currentWidth - newWindowSize) / 2;
+    const newY = currentY + (currentHeight - newWindowSize) / 2;
+    
+    // Resize and reposition window
+    previewWindow.setSize(newWindowSize, newWindowSize);
+    previewWindow.setPosition(Math.round(newX), Math.round(newY));
+
+    // Send size update to webcam content
     previewWindow.webContents.send('webcam-size-update', size);
     
-    console.log(`📹 Updated webcam window with position: ${position}, size: ${size}`);
+    console.log(`📹 Resized webcam window: ${size} (${newWindowSize}x${newWindowSize})`);
   }
 
   private setupIPCHandlers(): void {
@@ -546,7 +490,6 @@ export class WindowManager extends EventEmitter {
       console.log('🎛️ Received create-recording-overlay IPC call with settings:', webcamSettings);
       // Update current webcam settings if provided
       if (webcamSettings) {
-        this.currentWebcamPosition = webcamSettings.position || this.currentWebcamPosition;
         this.currentWebcamSize = webcamSettings.size || this.currentWebcamSize;
         this.currentWebcamShape = webcamSettings.shape || this.currentWebcamShape;
         console.log('🎛️ Updated webcam settings from renderer:', webcamSettings);
@@ -655,22 +598,14 @@ export class WindowManager extends EventEmitter {
     });
 
     // Webcam controls from overlay windows
-    ipcMain.on('webcam:change-position', (_event, position: WebcamPosition) => {
-      console.log(`📹 Webcam position change requested: ${position}`);
-      this.currentWebcamPosition = position;
-      // Forward to renderer process
-      this.broadcastToRenderer('recording-controls:webcam-position-change', position);
-      // Update the fullscreen preview window settings
-      this.updateWebcamPreviewSettings(this.currentWebcamPosition, this.currentWebcamSize);
-    });
 
     ipcMain.on('webcam:change-size', (_event, size: 'small' | 'medium' | 'large') => {
       console.log(`📹 Webcam size change requested: ${size}`);
       this.currentWebcamSize = size;
       // Forward to renderer process  
       this.broadcastToRenderer('recording-controls:webcam-size-change', size);
-      // Update the fullscreen preview window settings
-      this.updateWebcamPreviewSettings(this.currentWebcamPosition, this.currentWebcamSize);
+      // Update the webcam window size
+      this.updateWebcamPreviewSettings(this.currentWebcamSize);
     });
 
     ipcMain.on('webcam:change-shape', (_event, shape: 'rounded-square' | 'circle') => {

@@ -8,7 +8,6 @@
       --content-size: 200px; /* Default content size (small) */
       --border-radius-square: 58px; /* 58px for 200px (29% ratio), scales to 70px for 240px medium */
       --border-radius-circle: 50%;
-      --margin: 20px; /* Margin from screen edges */
     }
 
     * {
@@ -22,22 +21,24 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       user-select: none;
       overflow: hidden;
-      /* Fullscreen body covers entire recording area */
       width: 100vw;
       height: 100vh;
       margin: 0;
       padding: 0;
-      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /* Enable window dragging by allowing the body to be draggable */
+      -webkit-app-region: drag;
     }
 
     .preview-container {
-      position: absolute;
-      /* Dynamic content size - positioned absolutely within fullscreen window */
+      /* Dynamic content size - centered in window */
       width: var(--content-size);
       height: var(--content-size);
       /* Perfect 1:1 aspect ratio enforcement */
       aspect-ratio: 1 / 1;
-      /* Beautiful drop shadow with generous space */
+      /* Beautiful drop shadow */
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 
                   0 6px 16px rgba(0, 0, 0, 0.2),
                   0 2px 6px rgba(0, 0, 0, 0.1);
@@ -49,44 +50,17 @@
       outline: none;
       /* Force the container to match the video shape */
       overflow: hidden;
-      /* Smooth transitions for size changes and corner positioning */
+      /* Smooth transitions for size changes */
       transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                  height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                  top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                  left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                  right 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                  bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    /* Corner-anchored positioning - container positioned absolutely within fullscreen window */
-    .preview-container.position-top-left {
-      top: var(--margin);
-      left: var(--margin);
-      transform-origin: top left;
-    }
-
-    .preview-container.position-top-right {
-      top: var(--margin);
-      right: var(--margin);
-      transform-origin: top right;
-    }
-
-    .preview-container.position-bottom-left {
-      bottom: var(--margin);
-      left: var(--margin);
-      transform-origin: bottom left;
-    }
-
-    .preview-container.position-bottom-right {
-      bottom: var(--margin);
-      right: var(--margin);
-      transform-origin: bottom right;
+                  height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      /* Default to rounded square shape */
+      border-radius: var(--border-radius-square);
+      /* Make container draggable as backup */
+      -webkit-app-region: drag;
     }
 
     #webcam-video {
-      position: absolute;
-      top: 0;
-      left: 0;
+      /* Natural block element - no absolute positioning */
       width: 100%;
       height: 100%;
       /* Force 1:1 aspect ratio with cover */
@@ -109,14 +83,14 @@
       /* Smooth transitions for size changes */
       transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
                   height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      /* Inherit border radius from container */
+      border-radius: inherit;
+      /* Allow dragging from the video element */
+      -webkit-app-region: drag;
     }
 
-    /* Shape switching with CSS custom properties - apply to BOTH container and video */
+    /* Shape switching with CSS custom properties */
     .preview-container.shape-rounded-square {
-      border-radius: var(--border-radius-square);
-    }
-    
-    .preview-container.shape-rounded-square #webcam-video {
       border-radius: var(--border-radius-square);
     }
 
@@ -124,15 +98,8 @@
       border-radius: var(--border-radius-circle);
     }
 
-    .preview-container.shape-circle #webcam-video {
-      border-radius: var(--border-radius-circle);
-    }
-
-    /* Video inherits transform-origin from container for natural corner resizing */
-
-    /* Remove border overlay - it was causing conflicts with OS styling */
-
     .preview-overlay {
+      /* Overlay on top of video using absolute positioning (needed for layering) */
       position: absolute;
       top: 0;
       left: 0;
@@ -147,91 +114,12 @@
         transparent 50%,
         rgba(255, 255, 255, 0.02) 100%
       );
-      pointer-events: none;
       z-index: 1;
+      /* Inherit border radius from container */
+      border-radius: inherit;
+      /* Make overlay draggable so users can drag from anywhere */
+      -webkit-app-region: drag;
     }
-
-    /* Shape-specific overlay styling */
-    .preview-container.shape-rounded-square .preview-overlay {
-      border-radius: var(--border-radius-square);
-    }
-
-    .preview-container.shape-circle .preview-overlay {
-      border-radius: var(--border-radius-circle);
-    }
-
-    /* Recording indicator removed - not needed for floating webcam */
-
-    .position-controls {
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 4px;
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 6px 8px;
-      border-radius: 8px;
-      backdrop-filter: blur(10px);
-    }
-
-    .preview-container:hover .position-controls {
-      opacity: 1;
-    }
-
-    .position-btn {
-      width: 20px;
-      height: 20px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 4px;
-      color: white;
-      font-size: 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s ease;
-      transform-origin: center;
-      will-change: transform, background-color;
-    }
-
-    .position-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-      transform: scale(1.05);
-    }
-
-    .position-btn:focus {
-      outline: 2px solid #007AFF;
-      outline-offset: 2px;
-    }
-
-    .position-btn.active {
-      background: #007AFF;
-      border-color: #007AFF;
-    }
-
-    .preview-label {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      background: rgba(0, 0, 0, 0.6);
-      color: white;
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 500;
-      backdrop-filter: blur(10px);
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    }
-    
-    .preview-container:hover .preview-label {
-      opacity: 1;
-    }
-
 
     .no-video-placeholder {
       display: flex;
@@ -261,49 +149,26 @@
     </div>
     
     <div class="preview-overlay"></div>
-    <!-- Recording indicator removed - not needed for floating webcam -->
   </div>
 
   <script>
     const { ipcRenderer } = require('electron');
 
     let previewState = {
-      position: 'top-right',
       shape: 'rounded-square'
     };
 
     function initializePreview() {
-      console.log('🎥 Initializing webcam preview');
-      setupEventListeners();
+      console.log('🎥 Initializing simplified webcam preview');
       setupIPCListeners();
       updateUI();
     }
 
-    function setupEventListeners() {
-      // Position controls
-      document.querySelectorAll('.position-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const position = e.target.dataset.position;
-          updatePreviewPosition(position);
-        });
-      });
-    }
-
     function setupIPCListeners() {
-      // Recording status updates (not needed for floating webcam)
-      // Removed recording status tracking
-
       // Size updates from controls
       ipcRenderer.on('webcam-size-update', (event, size) => {
         console.log('📏 Webcam size update:', size);
         updateSizeIndicator(size);
-      });
-
-      // Position updates (window itself will be repositioned by WindowManager)
-      ipcRenderer.on('webcam-position-update', (event, position) => {
-        console.log('📍 Webcam position update:', position);
-        previewState.position = position;
-        updatePositionStyle(); // Update corner anchoring
       });
 
       // Shape updates
@@ -315,13 +180,7 @@
     }
 
     function updateSizeIndicator(size) {
-      const sizeText = {
-        small: 'Small',
-        medium: 'Medium', 
-        large: 'Large'
-      };
-      
-      // Update content size within fixed window (window size never changes)
+      // Update content size within window
       const contentSizeMap = {
         small: '200px',  // 200x200px content
         medium: '240px', // 240x240px content
@@ -331,13 +190,13 @@
       // Calculate proportional border radius (29% of content size)
       const borderRadiusMap = {
         small: '58px',   // 29% of 200px
-        medium: '70px',  // 29% of 240px (target: ~70px)
+        medium: '70px',  // 29% of 240px
         large: '81px'    // 29% of 280px
       };
       
-      // Update CSS custom properties in a single batch to prevent layout thrashing
+      // Update CSS custom properties
       const root = document.documentElement;
-      const newContentSize = contentSizeMap[size] || '200px'; // Default content size
+      const newContentSize = contentSizeMap[size] || '200px';
       const newRadius = borderRadiusMap[size] || '58px';
       
       // Use requestAnimationFrame for smooth updates
@@ -346,28 +205,8 @@
         root.style.setProperty('--border-radius-square', newRadius);
       });
       
-      const indicatorSize = document.getElementById('indicator-size');
-      if (indicatorSize) {
-        indicatorSize.textContent = sizeText[size] || 'Medium';
-      }
-      
       console.log(`📏 Updated webcam size to ${size} (${newContentSize}) with border radius ${newRadius}`);
     }
-
-    function updatePreviewPosition(position) {
-      console.log(`📍 Preview position changed to: ${position}`);
-      previewState.position = position;
-      ipcRenderer.send('preview:change-position', position);
-      updatePositionButtons();
-    }
-
-    function updatePositionButtons() {
-      document.querySelectorAll('.position-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.position === previewState.position);
-      });
-    }
-
-    // Recording indicator function removed - not needed for floating webcam
 
     function updateShapeStyle() {
       const container = document.querySelector('.preview-container');
@@ -381,36 +220,8 @@
       console.log(`🎨 Applied shape style: ${previewState.shape}`);
     }
 
-    function updatePositionStyle() {
-      const container = document.querySelector('.preview-container');
-      
-      // Check if position is coordinate-based (draggable mode) or corner-based (legacy mode)
-      if (typeof previewState.position === 'object' && previewState.position.x !== undefined) {
-        // Draggable mode: Use absolute positioning
-        container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
-        container.style.position = 'absolute';
-        container.style.left = `${previewState.position.x}px`;
-        container.style.top = `${previewState.position.y}px`;
-        container.style.right = 'auto';
-        container.style.bottom = 'auto';
-        console.log(`📍 Applied draggable position: (${previewState.position.x}, ${previewState.position.y})`);
-      } else {
-        // Legacy mode: Use corner positioning
-        container.classList.remove('position-top-left', 'position-top-right', 'position-bottom-left', 'position-bottom-right');
-        container.classList.add(`position-${previewState.position}`);
-        container.style.position = '';
-        container.style.left = '';
-        container.style.top = '';
-        container.style.right = '';
-        container.style.bottom = '';
-        console.log(`📍 Applied corner position style: ${previewState.position}`);
-      }
-    }
-
     function updateUI() {
-      updatePositionButtons();
       updateShapeStyle();
-      updatePositionStyle();
       // Size will be updated via IPC from WindowManager
     }
 
@@ -424,7 +235,7 @@
         <div>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-bottom: 8px;">
             <path d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11z"/>
-            <path d="M3.27 2L2 3.27 20.73 22 22 20.73 3.27 2z"/>
+            <path d="M3.27 2L2 20.73 22 20.73 3.27 2z"/>
           </svg>
           <div>Camera Error</div>
         </div>
@@ -496,7 +307,7 @@
 
     // Initialize when DOM is ready
     document.addEventListener('DOMContentLoaded', () => {
-      console.log('🎥 DOM Content Loaded - starting webcam preview initialization');
+      console.log('🎥 DOM Content Loaded - starting simplified webcam preview initialization');
       
       initializePreview();
       
@@ -517,80 +328,6 @@
     document.getElementById('webcam-video').addEventListener('error', (error) => {
       console.error('📹 Webcam video error:', error);
       showVideoError();
-    });
-
-    // Drag functionality for webcam positioning
-    let isDragging = false;
-    let dragOffset = { x: 0, y: 0 };
-
-    function setupDragHandlers() {
-      const container = document.querySelector('.preview-container');
-      
-      container.addEventListener('mousedown', (e) => {
-        // Only start drag on the container itself, not on buttons
-        if (e.target === container || e.target.closest('.webcam-container')) {
-          isDragging = true;
-          container.style.cursor = 'grabbing';
-          
-          // Calculate offset from container top-left to mouse position
-          const rect = container.getBoundingClientRect();
-          dragOffset.x = e.clientX - rect.left;
-          dragOffset.y = e.clientY - rect.top;
-          
-          console.log('🖱️ Starting drag:', { x: e.clientX, y: e.clientY, offset: dragOffset });
-          e.preventDefault();
-        }
-      });
-
-      document.addEventListener('mousemove', (e) => {
-        if (isDragging) {
-          // Calculate new position relative to the viewport
-          const newX = e.clientX - dragOffset.x;
-          const newY = e.clientY - dragOffset.y;
-          
-          // Get viewport bounds for boundary checking
-          const viewportWidth = window.innerWidth;
-          const viewportHeight = window.innerHeight;
-          const containerRect = container.getBoundingClientRect();
-          
-          // Constrain to viewport bounds
-          const clampedX = Math.max(0, Math.min(newX, viewportWidth - containerRect.width));
-          const clampedY = Math.max(0, Math.min(newY, viewportHeight - containerRect.height));
-          
-          // Update position immediately for smooth dragging
-          container.style.left = `${clampedX}px`;
-          container.style.top = `${clampedY}px`;
-          
-          // Update internal state
-          previewState.position = { x: clampedX, y: clampedY };
-        }
-      });
-
-      document.addEventListener('mouseup', (e) => {
-        if (isDragging) {
-          isDragging = false;
-          container.style.cursor = 'grab';
-          
-          // Send final position to main process
-          const finalPosition = { x: previewState.position.x, y: previewState.position.y };
-          console.log('🖱️ Drag completed, sending position update:', finalPosition);
-          
-          // Send position update via IPC (this will need to be updated in the IPC handlers)
-          ipcRenderer.send('webcam:change-position', finalPosition);
-        }
-      });
-
-      // Set initial cursor
-      container.style.cursor = 'grab';
-      console.log('🖱️ Drag handlers initialized');
-    }
-
-    // Initialize drag handlers after DOM is ready
-    document.addEventListener('DOMContentLoaded', () => {
-      // Add drag setup to existing initialization
-      setTimeout(() => {
-        setupDragHandlers();
-      }, 100);
     });
   </script>
 </body>

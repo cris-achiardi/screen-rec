@@ -3,7 +3,7 @@ import { useAppStore } from '../stores/appStore';
 import { CaptureService } from '../services/CaptureService';
 import { WEBCAM_STYLE_PRESETS } from '../services/WebcamStyleService';
 import { WindowManagerBridge } from '../services/WindowManagerBridge';
-import { Video, VideoOff, Move, RotateCcw, Square, Circle } from 'lucide-react';
+import { Video, VideoOff, RotateCcw, Square, Circle } from 'lucide-react';
 
 interface WebcamControlsProps {
   className?: string;
@@ -12,13 +12,11 @@ interface WebcamControlsProps {
 export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }) => {
   const {
     webcamEnabled,
-    webcamPosition,
     webcamSize,
     webcamStyle,
     webcamStream,
     isRecording,
     setWebcamEnabled,
-    setWebcamPosition,
     setWebcamSize,
     setWebcamStyle,
     setWebcamStream
@@ -96,11 +94,6 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     }
   };
 
-  const cyclePosition = () => {
-    // For now, disabled as we're moving to coordinate-based positioning
-    // TODO: Update UI to use drag-based positioning instead of cycling
-    console.log('🔄 Position cycling disabled - using coordinate-based positioning');
-  };
 
   const cycleSize = () => {
     const sizes: Array<'small' | 'medium' | 'large'> = ['small', 'medium', 'large'];
@@ -115,15 +108,6 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
     }
   };
 
-  const getPositionDisplay = () => {
-    if (typeof webcamPosition === 'object' && 'x' in webcamPosition) {
-      return `X: ${webcamPosition.x}, Y: ${webcamPosition.y}`;
-    }
-    // Legacy string position support
-    return webcamPosition.split('-').map(word => 
-      word.charAt(0).toUpperCase() + word.slice(1)
-    ).join(' ');
-  };
 
   const getSizeDisplay = () => {
     return webcamSize.charAt(0).toUpperCase() + webcamSize.slice(1);
@@ -186,23 +170,14 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
         
         {webcamEnabled && (
           <span className="text-xs text-gray-400 bg-gray-800 px-2 py-1 rounded">
-            {getPositionDisplay()} • {getSizeDisplay()} • {getStyleDisplay()}
+            {getSizeDisplay()} • {getStyleDisplay()}
           </span>
         )}
       </div>
 
-      {/* Webcam Position, Size & Style Controls - Only show when webcam is enabled and not recording */}
+      {/* Webcam Size & Style Controls - Only show when webcam is enabled and not recording */}
       {webcamEnabled && !isRecording && (
-        <div className="grid grid-cols-3 gap-2">
-          {/* Position Control */}
-          <button
-            onClick={cyclePosition}
-            className="flex items-center justify-center space-x-2 px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors text-sm"
-          >
-            <Move size={14} />
-            <span>{getPositionDisplay()}</span>
-          </button>
-
+        <div className="grid grid-cols-2 gap-2">
           {/* Size Control */}
           <button
             onClick={cycleSize}
@@ -240,7 +215,7 @@ export const WebcamControls: React.FC<WebcamControlsProps> = ({ className = '' }
       {/* Webcam Disabled Message */}
       {!webcamEnabled && !isToggling && !error && (
         <p className="text-xs text-gray-500 italic">
-          Enable webcam to record picture-in-picture overlay
+          Enable webcam for draggable video overlay
         </p>
       )}
 

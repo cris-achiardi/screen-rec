@@ -350,3 +350,94 @@ const physicalArea = {
 - ✅ **Non-blocking UI**: User can continue using app during processing
 - ✅ **Quality preservation**: No video degradation detected
 - ✅ **Reliable processing**: Job system handles failures gracefully
+
+### ✅ Day 8: Draggable Webcam Window Implementation Complete
+
+**Major Breakthrough**: Completely redesigned webcam window architecture for intuitive drag-and-drop functionality.
+
+#### **Problem Solved: Undraggable Webcam Window**
+**Root Cause**: Fullscreen transparent window with small webcam content created unusable drag behavior
+- **Issue**: Users could only drag from invisible padding areas around webcam content
+- **Impact**: Webcam positioning was frustrating and unintuitive
+- **Solution**: Dynamic window sizing + simplified drag architecture
+
+#### **New Webcam Window Architecture** ✅
+
+**Dynamic Window Sizing System**
+```typescript
+// Window size = content + padding (eliminates dead space)
+private static readonly WEBCAM_SIZES = {
+  small: { content: 200, window: 240 },   // 200px + 20px padding
+  medium: { content: 240, window: 280 },  // 240px + 20px padding  
+  large: { content: 280, window: 320 }    // 280px + 20px padding
+};
+```
+
+**Simplified CSS Structure**
+```css
+/* Before: Complex absolute positioning with CSS variables */
+.preview-container {
+  position: absolute;
+  width: var(--content-size);
+  top: var(--margin);
+  /* Complex corner positioning logic... */
+}
+
+/* After: Simple fill-window approach */
+.preview-container {
+  width: 100%;
+  height: 100%;
+  -webkit-app-region: drag; /* Entire container draggable */
+}
+```
+
+**Drag Interaction Hierarchy**
+```css
+body { -webkit-app-region: drag; }           /* Fallback */
+.preview-container { -webkit-app-region: drag; }  /* Container */
+#webcam-video { -webkit-app-region: drag; }       /* Video content */
+.preview-overlay { -webkit-app-region: drag; }    /* Top overlay */
+```
+
+#### **Key Improvements** ✅
+
+1. **Intuitive Dragging**: Users can drag from anywhere on the webcam video
+2. **Perfect Sizing**: Window matches content exactly (no wasted space)
+3. **Center-Aligned Resizing**: Window maintains center position when changing sizes
+4. **OS Shadows**: Leverages native macOS window shadows instead of CSS shadows
+5. **Simplified UI**: Removed complex position controls, kept size and shape only
+
+#### **Technical Innovations**
+
+**Window-First Architecture**
+- Window size controls everything (240px/280px/320px)
+- Content fills window completely (100% width/height)
+- No CSS variables or complex sizing calculations needed
+- Eliminates sync issues between window and content
+
+**Enhanced macOS Compatibility**
+```typescript
+// Optimized window level for draggability
+win.setWindowLevel(3); // Lower than previous 8 (kCGFloatingWindowLevel)
+// Maintains always-on-top while preserving drag behavior
+```
+
+**Visual Refinements**
+- Removed CSS shadows that were cropped by window bounds
+- Leveraged native `hasShadow: true` for proper OS shadow rendering
+- Default circle shape for testing (professional video call appearance)
+- Smooth transitions without timing dependencies
+
+#### **Code Simplification Stats**
+- **Files Modified**: 3 (WindowManager.ts, webcam-preview.html, WebcamControls.tsx)
+- **Lines Removed**: ~350+ lines of complex positioning logic
+- **CSS Complexity**: Reduced from 15+ positioning classes to simple fill-window approach
+- **Maintainability**: Much easier to understand and modify
+
+#### **User Experience Validation**
+- ✅ **Drag from video**: Works perfectly - users can grab the webcam feed directly
+- ✅ **Responsive sizing**: Window and content stay synchronized during size changes
+- ✅ **Professional appearance**: Circle shape with OS shadows looks polished
+- ✅ **Intuitive controls**: Size and shape controls are clear and responsive
+
+**Current Status**: Solid proof of concept complete. Draggable webcam window fully functional with excellent user experience.

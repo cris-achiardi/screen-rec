@@ -54,8 +54,39 @@ export class FFmpegProcessor extends EventEmitter {
     try {
       // Set FFmpeg binary path
       if (ffmpegStatic) {
-        ffmpeg.setFfmpegPath(ffmpegStatic);
-        console.log('✅ FFmpeg binary path set in main process:', ffmpegStatic);
+        console.log('🔍 FFmpeg static path from package:', ffmpegStatic);
+        
+        // Check if the path exists and fix it if needed
+        const fs = require('fs');
+        if (fs.existsSync(ffmpegStatic)) {
+          ffmpeg.setFfmpegPath(ffmpegStatic);
+          console.log('✅ FFmpeg binary path set in main process:', ffmpegStatic);
+        } else {
+          // Try to find FFmpeg in node_modules
+          const path = require('path');
+          const possiblePaths = [
+            path.join(__dirname, '../../node_modules/ffmpeg-static/ffmpeg'),
+            path.join(process.cwd(), 'node_modules/ffmpeg-static/ffmpeg'),
+            ffmpegStatic // fallback to original
+          ];
+          
+          let foundPath = null;
+          for (const testPath of possiblePaths) {
+            if (fs.existsSync(testPath)) {
+              foundPath = testPath;
+              break;
+            }
+          }
+          
+          if (foundPath) {
+            ffmpeg.setFfmpegPath(foundPath);
+            console.log('✅ FFmpeg binary found and set:', foundPath);
+          } else {
+            console.error('❌ FFmpeg binary not found at any expected location');
+            console.log('🔍 Tried paths:', possiblePaths);
+            throw new Error('FFmpeg binary not found');
+          }
+        }
       } else {
         console.warn('⚠️ FFmpeg static binary not found, falling back to system FFmpeg');
       }

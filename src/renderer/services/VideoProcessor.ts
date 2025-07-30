@@ -304,7 +304,9 @@ export class VideoProcessor extends EventEmitter {
         options: options
       });
 
-      if (result.success) {
+      console.log('🔍 FFmpeg IPC result:', { success: result.success, hasData: !!result.processedData, error: result.error });
+
+      if (result.success && result.processedData) {
         // Convert processed data back to blob
         const outputBlob = new Blob([result.processedData], { type: 'video/mp4' });
         
@@ -315,14 +317,24 @@ export class VideoProcessor extends EventEmitter {
         
         this.emit('job-completed', job.id, outputBlob);
       } else {
-        throw new Error(result.error || 'FFmpeg processing failed');
+        const errorMessage = result.error || 'FFmpeg processing failed - no processed data returned';
+        console.error('❌ FFmpeg processing failed:', errorMessage);
+        throw new Error(errorMessage);
       }
       
     } catch (error) {
       console.error(`❌ FFmpeg processing failed for job ${job.id}:`, error);
-      job.status = 'failed';
-      job.error = error instanceof Error ? error.message : 'Unknown FFmpeg error';
-      this.emit('job-failed', job.id, job.error);
+      console.log('🔄 Falling back to Canvas processing to ensure video is cropped...');
+      
+      // Fallback to Canvas processing if FFmpeg fails
+      try {
+        await this.processWithCanvas(job, { ...options, method: 'canvas' });
+      } catch (canvasError) {
+        console.error(`❌ Canvas fallback also failed for job ${job.id}:`, canvasError);
+        job.status = 'failed';
+        job.error = `FFmpeg failed: ${error instanceof Error ? error.message : 'Unknown FFmpeg error'}. Canvas fallback failed: ${canvasError instanceof Error ? canvasError.message : 'Unknown Canvas error'}`;
+        this.emit('job-failed', job.id, job.error);
+      }
     }
   }
 

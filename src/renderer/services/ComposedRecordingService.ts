@@ -1347,7 +1347,7 @@ export class ComposedRecordingService {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const processingFileName = `crop_${timestamp}.webm`;
       
-      // Add job to processing queue
+      // Add job to processing queue - try FFmpeg first, fallback to Canvas if needed
       const jobId = await this.processingQueue.add(
         processingFileName,
         this.pendingCropBlob,

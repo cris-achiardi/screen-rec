@@ -1,4 +1,6 @@
 import { EventEmitter } from 'events';
+import ffmpeg from 'fluent-ffmpeg';
+import ffmpegStatic from 'ffmpeg-static';
 
 export interface ProcessingArea {
   x: number;
@@ -39,7 +41,22 @@ export class VideoProcessor extends EventEmitter {
 
   private constructor() {
     super();
+    this.initializeFFmpeg();
     this.initializeWorker();
+  }
+
+  private initializeFFmpeg(): void {
+    try {
+      // Set FFmpeg binary path
+      if (ffmpegStatic) {
+        ffmpeg.setFfmpegPath(ffmpegStatic);
+        console.log('✅ FFmpeg binary path set:', ffmpegStatic);
+      } else {
+        console.warn('⚠️ FFmpeg static binary not found, falling back to system FFmpeg');
+      }
+    } catch (error) {
+      console.error('❌ Failed to initialize FFmpeg:', error);
+    }
   }
 
   public static getInstance(): VideoProcessor {
@@ -68,7 +85,7 @@ export class VideoProcessor extends EventEmitter {
     inputBlob: Blob, 
     area: ProcessingArea, 
     outputPath: string,
-    options: ProcessingOptions = { method: 'canvas', preserveAudio: true }
+    options: ProcessingOptions = { method: 'ffmpeg', preserveAudio: true }
   ): Promise<string> {
     const jobId = this.generateJobId();
     
@@ -90,10 +107,12 @@ export class VideoProcessor extends EventEmitter {
     });
 
     // Start processing based on selected method
-    if (options.method === 'canvas') {
+    if (options.method === 'ffmpeg') {
+      this.processWithFFmpeg(job, options);
+    } else if (options.method === 'canvas') {
       this.processWithCanvas(job, options);
     } else {
-      this.processWithFFmpeg(job, options);
+      throw new Error(`Unsupported processing method: ${options.method}`);
     }
 
     return jobId;
@@ -168,6 +187,12 @@ export class VideoProcessor extends EventEmitter {
       }
       
       console.log(`🎥 Using output format: ${mimeType}`);
+      
+      // TODO: Audio preservation for cropped videos
+      // Current limitation: Canvas-based cropping loses audio tracks
+      // Future solution: Use FFmpeg or WebCodecs API for proper video processing
+      console.warn('⚠️ Canvas cropping method currently loses audio - will be fixed with FFmpeg integration');
+      
       const mediaRecorder = new MediaRecorder(canvasStream, {
         mimeType,
         videoBitsPerSecond: 5000000 // 5 Mbps for better compatibility
@@ -278,11 +303,91 @@ export class VideoProcessor extends EventEmitter {
    * TODO: Implement FFmpeg integration
    */
   private async processWithFFmpeg(job: ProcessingJob, options: ProcessingOptions): Promise<void> {
-    console.log(`🎬 FFmpeg processing for job ${job.id} - not yet implemented`);
-    console.log('🔄 Falling back to Canvas method');
-    
-    // For now, fallback to canvas processing
-    await this.processWithCanvas(job, options);
+    try {
+      job.status = 'processing';
+      this.emit('job-started', job.id);
+      this.updateProgress(job.id, 10);
+
+      console.log(`🎬 FFmpeg processing for job ${job.id}`);
+      console.log(`📐 Crop area: ${job.area.width}×${job.area.height} at (${job.area.x}, ${job.area.y})`);
+
+      // Create temporary input file from blob
+      const tempInputPath = `/tmp/input_${job.id}.mp4`;
+      const tempOutputPath = `/tmp/output_${job.id}.mp4`;
+
+      // Write blob to temporary file
+      const arrayBuffer = await job.inputBlob.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      
+      await new Promise<void>((resolve, reject) => {
+        require('fs').writeFile(tempInputPath, buffer, (err: any) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+      
+      this.updateProgress(job.id, 30);
+
+      // Process video with FFmpeg
+      await new Promise<void>((resolve, reject) => {
+        ffmpeg(tempInputPath)
+          .videoFilters(`crop=${job.area.width}:${job.area.height}:${job.area.x}:${job.area.y}`)
+          .audioCodec('copy') // Copy audio without re-encoding
+          .videoCodec('libx264') // Use H.264 for compatibility
+          .format('mp4')
+          .on('start', (commandLine: string) => {
+            console.log('🚀 FFmpeg command:', commandLine);
+            this.updateProgress(job.id, 40);
+          })
+          .on('progress', (progress: any) => {
+            if (progress.percent) {
+              const currentProgress = 40 + (progress.percent * 0.5); // 40-90%
+              this.updateProgress(job.id, Math.min(90, currentProgress));
+            }
+          })
+          .on('end', () => {
+            console.log('✅ FFmpeg processing completed');
+            this.updateProgress(job.id, 95);
+            resolve();
+          })
+          .on('error', (err: any) => {
+            console.error('❌ FFmpeg error:', err);
+            reject(err);
+          })
+          .save(tempOutputPath);
+      });
+
+      // Read processed file back to blob
+      const outputBuffer = await new Promise<Buffer>((resolve, reject) => {
+        require('fs').readFile(tempOutputPath, (err: any, data: Buffer) => {
+          if (err) reject(err);
+          else resolve(data);
+        });
+      });
+
+      const outputBlob = new Blob([outputBuffer], { type: 'video/mp4' });
+      
+      // Cleanup temporary files
+      try {
+        require('fs').unlinkSync(tempInputPath);
+        require('fs').unlinkSync(tempOutputPath);
+      } catch (cleanupError) {
+        console.warn('⚠️ Failed to cleanup temp files:', cleanupError);
+      }
+
+      console.log(`✅ FFmpeg processing completed for job ${job.id}: {originalSize: '${(job.inputBlob.size / 1024 / 1024).toFixed(1)}MB', croppedSize: '${(outputBlob.size / 1024 / 1024).toFixed(1)}MB'}`);
+      
+      this.updateProgress(job.id, 100);
+      job.status = 'completed';
+      
+      this.emit('job-completed', job.id, outputBlob);
+      
+    } catch (error) {
+      console.error(`❌ FFmpeg processing failed for job ${job.id}:`, error);
+      job.status = 'failed';
+      job.error = error instanceof Error ? error.message : 'Unknown FFmpeg error';
+      this.emit('job-failed', job.id, job.error);
+    }
   }
 
   /**

@@ -51,18 +51,23 @@ export class WindowManager extends EventEmitter {
       if (process.platform === 'darwin') {
         overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         
-        // Configure window to be visible in screen recordings (for testing)
+        // Configure window to be HIDDEN from screen recordings
         try {
-          // REMOVED: setContentProtection(true) - now allows screen capture for testing
-          
-          // Set window level to stay above other windows but be capturable
           const win = overlayWindow as any;
+          
+          // CRITICAL: Hide recording controls from screen capture
+          if (win.setContentProtection) {
+            win.setContentProtection(true);
+            console.log('🔒 Recording overlay HIDDEN from screen capture');
+          }
+          
+          // Set window level to stay above other windows
           if (win.setWindowLevel) {
             // Use floating window level (above most windows)
             win.setWindowLevel(8); // kCGFloatingWindowLevel
           }
           
-          console.log('✅ Overlay window configured to be visible in screen capture');
+          console.log('✅ Overlay window configured to be hidden from recordings');
         } catch (error) {
           console.warn('⚠️ Could not configure overlay window:', error);
         }

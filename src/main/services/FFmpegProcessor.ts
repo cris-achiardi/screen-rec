@@ -84,32 +84,41 @@ export class FFmpegProcessor extends EventEmitter {
       await fs.writeFile(tempInputPath, buffer);
       console.log(`📁 Temporary input file created: ${tempInputPath}`);
 
-      // First, analyze input video to check for audio tracks
-      console.log('🔍 Analyzing input video for audio tracks...');
-      const inputInfo = await new Promise<any>((resolve, reject) => {
-        ffmpeg.ffprobe(tempInputPath, (err: any, data: any) => {
-          if (err) {
-            console.error('❌ FFprobe error:', err);
-            reject(err);
-          } else {
-            resolve(data);
-          }
+      // Try to analyze input video for audio tracks (optional - proceed if fails)
+      console.log('🔍 Attempting to analyze input video for audio tracks...');
+      let audioStreams: any[] = [];
+      let videoStreams: any[] = [];
+      
+      try {
+        const inputInfo = await new Promise<any>((resolve, reject) => {
+          ffmpeg.ffprobe(tempInputPath, (err: any, data: any) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(data);
+            }
+          });
         });
-      });
 
-      // Check for audio streams
-      const audioStreams = inputInfo.streams?.filter((stream: any) => stream.codec_type === 'audio') || [];
-      const videoStreams = inputInfo.streams?.filter((stream: any) => stream.codec_type === 'video') || [];
-      
-      console.log(`📊 Input analysis: ${videoStreams.length} video stream(s), ${audioStreams.length} audio stream(s)`);
-      
-      if (audioStreams.length > 0) {
-        console.log('🎵 Audio streams found:');
-        audioStreams.forEach((stream: any, index: number) => {
-          console.log(`  Stream ${index}: ${stream.codec_name}, ${stream.channels} channels, ${stream.sample_rate}Hz`);
-        });
-      } else {
-        console.warn('⚠️ No audio streams found in input video');
+        // Check for audio streams
+        audioStreams = inputInfo.streams?.filter((stream: any) => stream.codec_type === 'audio') || [];
+        videoStreams = inputInfo.streams?.filter((stream: any) => stream.codec_type === 'video') || [];
+        
+        console.log(`📊 Input analysis: ${videoStreams.length} video stream(s), ${audioStreams.length} audio stream(s)`);
+        
+        if (audioStreams.length > 0) {
+          console.log('🎵 Audio streams found:');
+          audioStreams.forEach((stream: any, index: number) => {
+            console.log(`  Stream ${index}: ${stream.codec_name}, ${stream.channels} channels, ${stream.sample_rate}Hz`);
+          });
+        } else {
+          console.warn('⚠️ No audio streams found in input video');
+        }
+      } catch (probeError) {
+        console.warn('⚠️ Could not analyze input video with ffprobe:', probeError);
+        console.log('🔄 Proceeding with FFmpeg processing assuming audio tracks exist...');
+        // Assume audio exists and let FFmpeg handle it
+        audioStreams = [{ assumed: true }]; // Dummy entry to enable audio processing
       }
 
       // Process video with FFmpeg
@@ -147,20 +156,19 @@ export class FFmpegProcessor extends EventEmitter {
           .save(tempOutputPath);
       });
 
-      // Analyze output video to verify audio preservation
-      console.log('🔍 Analyzing output video...');
-      const outputInfo = await new Promise<any>((resolve, reject) => {
-        ffmpeg.ffprobe(tempOutputPath, (err: any, data: any) => {
-          if (err) {
-            console.warn('⚠️ Could not analyze output video:', err);
-            resolve(null); // Continue even if analysis fails
-          } else {
-            resolve(data);
-          }
+      // Try to analyze output video to verify audio preservation (optional)
+      console.log('🔍 Attempting to analyze output video...');
+      try {
+        const outputInfo = await new Promise<any>((resolve, reject) => {
+          ffmpeg.ffprobe(tempOutputPath, (err: any, data: any) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(data);
+            }
+          });
         });
-      });
 
-      if (outputInfo) {
         const outputAudioStreams = outputInfo.streams?.filter((stream: any) => stream.codec_type === 'audio') || [];
         const outputVideoStreams = outputInfo.streams?.filter((stream: any) => stream.codec_type === 'video') || [];
         
@@ -174,6 +182,9 @@ export class FFmpegProcessor extends EventEmitter {
         } else {
           console.warn('⚠️ No audio streams in output video - audio may have been lost');
         }
+      } catch (probeError) {
+        console.warn('⚠️ Could not analyze output video with ffprobe:', probeError);
+        console.log('📊 Output video created - audio preservation cannot be verified but likely successful');
       }
 
       // Read processed file back

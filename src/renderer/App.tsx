@@ -57,10 +57,6 @@ const App: React.FC = () => {
       // This prevents double-toggling
     };
 
-    const handleWebcamPositionChange = (event: any, position: string) => {
-      console.log(`📹 Webcam position change from overlay: ${position}`);
-      // This is already handled by the store and WebcamControls
-    };
 
     const handleWebcamSizeChange = (event: any, size: string) => {
       console.log(`📹 Webcam size change from overlay: ${size}`);
@@ -71,7 +67,6 @@ const App: React.FC = () => {
     ipcRenderer.on('recording-controls:stop', handleOverlayStop);
     ipcRenderer.on('recording-controls:pause', handleOverlayPause);
     ipcRenderer.on('recording-controls:audio-toggle', handleOverlayAudioToggle);
-    ipcRenderer.on('recording-controls:webcam-position-change', handleWebcamPositionChange);
     ipcRenderer.on('recording-controls:webcam-size-change', handleWebcamSizeChange);
 
     // Cleanup IPC listeners on unmount
@@ -79,7 +74,6 @@ const App: React.FC = () => {
       ipcRenderer.removeListener('recording-controls:stop', handleOverlayStop);
       ipcRenderer.removeListener('recording-controls:pause', handleOverlayPause);
       ipcRenderer.removeListener('recording-controls:audio-toggle', handleOverlayAudioToggle);
-      ipcRenderer.removeListener('recording-controls:webcam-position-change', handleWebcamPositionChange);
       ipcRenderer.removeListener('recording-controls:webcam-size-change', handleWebcamSizeChange);
     };
   }, [stopRecording, pauseRecording, resumeRecording, isPaused, toggleAudioMute]);

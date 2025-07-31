@@ -89,101 +89,6 @@
     .size-dot.medium { width: 16px; height: 16px; }
     .size-dot.large { width: 20px; height: 20px; }
 
-    .position-grid {
-      display: grid;
-      grid-template-columns: 16px 16px;
-      grid-template-rows: 16px 16px;
-      gap: 4px;
-      width: 36px;
-      height: 36px;
-    }
-
-    .position-dot {
-      width: 16px;
-      height: 16px;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      position: relative;
-      display: flex;
-    }
-
-    .position-dot:hover .position-circle {
-      background: transparent;
-    }
-
-    .position-dot:focus {
-      outline: none;
-    }
-
-    .position-dot.active .position-circle {
-      background: rgba(255, 255, 255, 1.0);
-    }
-
-    .position-circle {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: transparent;
-      transition: all 0.2s ease;
-    }
-
-    .position-dot.top-left { 
-      grid-area: 1 / 1;
-      border-top: 3px solid rgba(255, 255, 255, 0.4);
-      border-left: 3px solid rgba(255, 255, 255, 0.4);
-      border-top-left-radius: 8px;
-      align-items: flex-end;
-      justify-content: flex-end;
-    }
-
-    .position-dot.top-left.active {
-      border-top-color: rgba(255, 255, 255, 1.0);
-      border-left-color: rgba(255, 255, 255, 1.0);
-    }
-
-    .position-dot.top-right { 
-      grid-area: 1 / 2;
-      border-top: 3px solid rgba(255, 255, 255, 0.4);
-      border-right: 3px solid rgba(255, 255, 255, 0.4);
-      border-top-right-radius: 8px;
-      align-items: flex-end;
-      justify-content: flex-start;
-    }
-
-    .position-dot.top-right.active {
-      border-top-color: rgba(255, 255, 255, 1.0);
-      border-right-color: rgba(255, 255, 255, 1.0);
-    }
-
-    .position-dot.bottom-left { 
-      grid-area: 2 / 1;
-      border-bottom: 3px solid rgba(255, 255, 255, 0.4);
-      border-left: 3px solid rgba(255, 255, 255, 0.4);
-      border-bottom-left-radius: 8px;
-      align-items: flex-start;
-      justify-content: flex-end;
-    }
-
-    .position-dot.bottom-left.active {
-      border-bottom-color: rgba(255, 255, 255, 1.0);
-      border-left-color: rgba(255, 255, 255, 1.0);
-    }
-
-    .position-dot.bottom-right { 
-      grid-area: 2 / 2;
-      border-bottom: 3px solid rgba(255, 255, 255, 0.4);
-      border-right: 3px solid rgba(255, 255, 255, 0.4);
-      border-bottom-right-radius: 8px;
-      align-items: flex-start;
-      justify-content: flex-start;
-    }
-
-    .position-dot.bottom-right.active {
-      border-bottom-color: rgba(255, 255, 255, 1.0);
-      border-right-color: rgba(255, 255, 255, 1.0);
-    }
 
 
     .audio-control {
@@ -331,21 +236,6 @@
       <button class="size-dot large" data-size="large"></button>
     </div>
 
-    <!-- Position Grid -->
-    <div class="position-grid">
-      <button class="position-dot top-left" data-position="top-left">
-        <div class="position-circle"></div>
-      </button>
-      <button class="position-dot top-right active" data-position="top-right">
-        <div class="position-circle"></div>
-      </button>
-      <button class="position-dot bottom-left" data-position="bottom-left">
-        <div class="position-circle"></div>
-      </button>
-      <button class="position-dot bottom-right" data-position="bottom-right">
-        <div class="position-circle"></div>
-      </button>
-    </div>
 
     <!-- Mic Control -->
     <button class="audio-control" id="mic-btn" data-audio="mic" title="Toggle Microphone">
@@ -407,7 +297,6 @@
       elapsed: 0,
       micMuted: false,
       systemMuted: false,
-      webcamPosition: 'top-right',
       webcamSize: 'medium',
       webcamShape: 'rounded-square',
       recordingStarted: false // Track if recording has actually started
@@ -430,16 +319,6 @@
         });
       });
 
-      // Webcam position controls
-      document.querySelectorAll('.position-dot').forEach(dot => {
-        dot.addEventListener('click', (e) => {
-          const position = e.target.closest('.position-dot').dataset.position;
-          // Only update if clicking on a different position
-          if (position !== recordingState.webcamPosition) {
-            updateWebcamPosition(position);
-          }
-        });
-      });
 
       // Audio controls
       document.querySelectorAll('.audio-control').forEach(btn => {
@@ -458,7 +337,6 @@
       // Listen for initial webcam settings from WindowManager
       ipcRenderer.on('initial-webcam-settings', (event, settings) => {
         console.log('🎛️ Initial webcam settings received:', settings);
-        recordingState.webcamPosition = settings.position;
         recordingState.webcamSize = settings.size;
         recordingState.webcamShape = settings.shape;
         updateUI();
@@ -501,12 +379,6 @@
       updateUI();
     }
 
-    function updateWebcamPosition(position) {
-      console.log(`📹 Webcam position changed to: ${position}`);
-      recordingState.webcamPosition = position;
-      ipcRenderer.send('webcam:change-position', position);
-      updateUI();
-    }
 
     function toggleAudio(audioType) {
       console.log(`🔊 Toggling ${audioType} audio`);
@@ -541,10 +413,6 @@
         dot.classList.toggle('active', dot.dataset.size === recordingState.webcamSize);
       });
 
-      // Update position selector
-      document.querySelectorAll('.position-dot').forEach(dot => {
-        dot.classList.toggle('active', dot.dataset.position === recordingState.webcamPosition);
-      });
 
       // Update audio buttons
       const micBtn = document.getElementById('mic-btn');

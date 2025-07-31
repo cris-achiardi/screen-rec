@@ -12,8 +12,8 @@ const electronAPI = {
   requestMicrophonePermission: () => ipcRenderer.invoke('request-microphone-permission'),
   
   // File system APIs
-  saveFile: (buffer: ArrayBuffer, fileName: string) => 
-    ipcRenderer.invoke('save-file', buffer, fileName),
+  saveFile: (buffer: ArrayBuffer, fileName: string, recordingType?: 'fullscreen' | 'cropped' | 'backup') => 
+    ipcRenderer.invoke('save-file', buffer, fileName, recordingType),
   
   openFileLocation: (filePath: string) => 
     ipcRenderer.invoke('open-file-location', filePath),
@@ -85,7 +85,7 @@ declare global {
       }[]>;
       requestCameraPermission: () => Promise<boolean>;
       requestMicrophonePermission: () => Promise<boolean>;
-      saveFile: (buffer: ArrayBuffer, fileName: string) => Promise<string>;
+      saveFile: (buffer: ArrayBuffer, fileName: string, recordingType?: 'fullscreen' | 'cropped' | 'backup') => Promise<string>;
       openFileLocation: (filePath: string) => Promise<void>;
       getSystemInfo: () => Promise<{
         platform: string;

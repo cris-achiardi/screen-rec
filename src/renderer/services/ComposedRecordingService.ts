@@ -177,14 +177,20 @@ export class ComposedRecordingService {
         outputBlobSize: `${(outputBlob.size / 1024 / 1024).toFixed(1)}MB`
       });
       
-      // Replace the saved file with the cropped version
+      // Save the cropped version to the 'cropped' directory (separate from backup)
       if (this.savedFilePath && window.electronAPI) {
         try {
-          console.log('🔄 Replacing saved file with cropped version...');
+          console.log('✂️ Saving cropped version to cropped directory...');
           const buffer = await outputBlob.arrayBuffer();
-          await window.electronAPI.saveFile(buffer, this.savedFilePath);
-          console.log('🎉 File successfully replaced with cropped version!');
-          console.log(`✅ Final file: ${this.savedFilePath} (${(outputBlob.size / 1024 / 1024).toFixed(1)}MB)`);
+          
+          // Generate filename for cropped version (same base name as backup)
+          const backupFileName = this.savedFilePath ? this.savedFilePath.split('/').pop() || 'cropped_video.mp4' : 'cropped_video.mp4';
+          
+          // Save to 'cropped' directory
+          const croppedFilePath = await window.electronAPI.saveFile(buffer, backupFileName, 'cropped');
+          console.log('🎉 Cropped version saved successfully!');
+          console.log(`✅ Cropped file: ${croppedFilePath} (${(outputBlob.size / 1024 / 1024).toFixed(1)}MB)`);
+          console.log(`📁 Backup file remains at: ${this.savedFilePath}`);
           
           // Clean up pending data
           this.pendingCropBlob = null;

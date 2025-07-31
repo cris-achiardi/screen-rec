@@ -25,17 +25,17 @@ export class FileService {
     return `${prefix}_${timestamp}.${extension}`;
   }
   
-  async saveRecording(blob: Blob, fileName?: string): Promise<string> {
+  async saveRecording(blob: Blob, fileName?: string, recordingType?: 'fullscreen' | 'cropped' | 'backup'): Promise<string> {
     try {
       const finalFileName = fileName || this.generateFileName();
       
       // Convert blob to array buffer
       const arrayBuffer = await blob.arrayBuffer();
       
-      // Try Electron's native file dialog first
+      // Try Electron's native auto-save first
       if (window.electronAPI) {
-        console.log('Using Electron native file save dialog');
-        const filePath = await window.electronAPI.saveFile(arrayBuffer, finalFileName);
+        console.log(`Auto-saving ${recordingType || 'fullscreen'} recording to default path`);
+        const filePath = await window.electronAPI.saveFile(arrayBuffer, finalFileName, recordingType);
         return filePath;
       }
       

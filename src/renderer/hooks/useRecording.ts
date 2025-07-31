@@ -160,9 +160,13 @@ export const useRecording = () => {
       // Generate base filename with correct extension
       const baseName = fileService.generateFileName('screenrec', currentFormat);
       
-      // Save the single combined file (like Loom!)
-      const savedFileName = await fileService.saveRecording(composedBlob, baseName);
-      console.log('✅ Combined recording saved:', savedFileName);
+      // Determine recording type for automatic saving
+      const hasArea = composedRecordingService.hasAreaRecording();
+      const recordingType = hasArea ? 'backup' : 'fullscreen';
+      
+      // Save the single combined file to appropriate directory
+      const savedFileName = await fileService.saveRecording(composedBlob, baseName, recordingType);
+      console.log(`✅ ${recordingType} recording auto-saved:`, savedFileName);
       console.log('🔍 About to check for area recording...');
       
       // ⚡ PHASE 3: Start background cropping if area recording

@@ -355,23 +355,24 @@ export class WindowManager extends EventEmitter {
       const sizeConfig = WindowManager.WEBCAM_SIZES[this.currentWebcamSize];
       const windowSize = sizeConfig.window;
       
-      console.log(`📐 Creating simplified webcam window: ${windowSize}x${windowSize} (${this.currentWebcamSize})`);
-      
-      // Get display information for center positioning
+      // Get display information for top-right positioning
       const displays = screen.getAllDisplays();
       const primaryDisplay = displays[0];
       const workArea = primaryDisplay.workArea;
       
-      // Center the window in the work area
-      const centerX = workArea.x + (workArea.width - windowSize) / 2;
-      const centerY = workArea.y + (workArea.height - windowSize) / 2;
+      // Position window at top-right corner with 24px margins
+      const margin = 24;
+      const topRightX = workArea.x + workArea.width - windowSize - margin;
+      const topRightY = workArea.y + margin;
+      
+      console.log(`📐 Creating webcam window at top-right: ${windowSize}x${windowSize} at (${topRightX}, ${topRightY}) with ${margin}px margins`);
       
       // Create compact draggable window sized to webcam content + padding
       const previewWindow = new BrowserWindow({
         width: windowSize,
         height: windowSize,
-        x: centerX,
-        y: centerY,
+        x: topRightX,
+        y: topRightY,
         alwaysOnTop: true,
         skipTaskbar: true,
         transparent: true,

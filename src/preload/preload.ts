@@ -25,11 +25,14 @@ const electronAPI = {
   createRecordingOverlay: (webcamSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-overlay', webcamSettings),
   createWebcamPreview: () => ipcRenderer.invoke('window-manager:create-webcam-preview'),
   createAreaSelector: () => ipcRenderer.invoke('window-manager:create-area-selector'),
+  createSpeakerNotes: () => ipcRenderer.invoke('window-manager:create-speaker-notes'),
   hasWebcamPreview: () => ipcRenderer.invoke('window-manager:has-webcam-preview'),
+  hasSpeakerNotes: () => ipcRenderer.invoke('window-manager:has-speaker-notes'),
   updateRecordingStatus: (status: any) => ipcRenderer.send('window-manager:update-recording-status', status),
   updateAudioLevels: (levels: any) => ipcRenderer.send('window-manager:update-audio-levels', levels),
   updateWebcamPosition: (position: any) => ipcRenderer.send('window-manager:update-webcam-position', position),
   closeWebcamPreview: () => ipcRenderer.send('window-manager:close-webcam-preview'),
+  closeSpeakerNotes: () => ipcRenderer.send('window-manager:close-speaker-notes'),
   closeAllOverlays: () => ipcRenderer.send('window-manager:close-all-overlays'),
   setRecordingArea: (area: any) => ipcRenderer.send('window-manager:set-recording-area', area),
   
@@ -97,11 +100,14 @@ declare global {
       createRecordingOverlay: (webcamSettings?: any) => Promise<void>;
       createWebcamPreview: () => Promise<void>;
       createAreaSelector: () => Promise<void>;
+      createSpeakerNotes: () => Promise<void>;
       hasWebcamPreview: () => Promise<{ exists: boolean }>;
+      hasSpeakerNotes: () => Promise<{ exists: boolean }>;
       updateRecordingStatus: (status: any) => void;
       updateAudioLevels: (levels: any) => void;
       updateWebcamPosition: (position: any) => void;
       closeWebcamPreview: () => void;
+      closeSpeakerNotes: () => void;
       closeAllOverlays: () => void;
       setRecordingArea: (area: any) => void;
       

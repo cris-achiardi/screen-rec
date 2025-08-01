@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Speaker Notes</title>
+  <style>
+    :root {
+      --bg-color: rgba(20, 20, 25, 0.95);
+      --border-color: rgba(255, 255, 255, 0.1);
+      --text-color: rgba(255, 255, 255, 0.9);
+      --text-secondary: rgba(255, 255, 255, 0.6);
+      --accent-color: #3b82f6;
+      --resize-handle-color: rgba(255, 255, 255, 0.3);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+      user-select: none;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      -webkit-app-region: no-drag; /* Prevent body from being draggable */
+    }
+
+    .speaker-notes-container {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      position: relative;
+      -webkit-app-region: no-drag; /* Container should not be draggable */
+    }
+
+    .title-bar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      -webkit-app-region: drag;
+      cursor: move;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .title {
+      color: var(--text-color);
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-icon {
+      width: 14px;
+      height: 14px;
+      opacity: 0.7;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .control-button {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .control-button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text-color);
+    }
+
+    .transparency-slider {
+      width: 60px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .transparency-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      cursor: pointer;
+    }
+
+    .editor-container {
+      flex: 1;
+      padding: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .editor {
+      flex: 1;
+      color: var(--text-color);
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      -webkit-app-region: no-drag;
+      user-select: text;
+      font-family: inherit;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+
+    .editor::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .editor::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .editor::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+
+    .editor::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .editor::placeholder {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .format-toolbar {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .format-button {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    .format-button:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text-color);
+    }
+
+    .format-button.active {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    .resize-handles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .resize-handle {
+      position: absolute;
+      pointer-events: all;
+      background: var(--resize-handle-color);
+      transition: background 0.2s ease;
+      -webkit-app-region: no-drag;
+    }
+
+    .resize-handle:hover {
+      background: var(--accent-color);
+    }
+
+    .resize-handle.corner {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      background: transparent; /* Hide corner indicators */
+    }
+
+    .resize-handle.edge {
+      background: transparent;
+    }
+
+    .resize-handle.top {
+      top: 0;
+      left: 12px;
+      right: 12px;
+      height: 4px;
+      cursor: n-resize;
+    }
+
+    .resize-handle.bottom {
+      bottom: 0;
+      left: 12px;
+      right: 12px;
+      height: 4px;
+      cursor: s-resize;
+    }
+
+    .resize-handle.left {
+      left: 0;
+      top: 12px;
+      bottom: 12px;
+      width: 4px;
+      cursor: w-resize;
+    }
+
+    .resize-handle.right {
+      right: 0;
+      top: 12px;
+      bottom: 12px;
+      width: 4px;
+      cursor: e-resize;
+    }
+
+    .resize-handle.top-left {
+      top: 0;
+      left: 0;
+      cursor: nw-resize;
+    }
+
+    .resize-handle.top-right {
+      top: 0;
+      right: 0;
+      cursor: ne-resize;
+    }
+
+    .resize-handle.bottom-left {
+      bottom: 0;
+      left: 0;
+      cursor: sw-resize;
+    }
+
+    .resize-handle.bottom-right {
+      bottom: 0;
+      right: 0;
+      cursor: se-resize;
+    }
+
+    .word-count {
+      color: var(--text-secondary);
+      font-size: 11px;
+      text-align: right;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+
+    /* Auto-save indicator */
+    .auto-save-indicator {
+      color: var(--text-secondary);
+      font-size: 10px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .auto-save-indicator.saving {
+      opacity: 1;
+      color: var(--accent-color);
+    }
+
+    .auto-save-indicator.saved {
+      opacity: 1;
+      color: #10b981;
+    }
+  </style>
+</head>
+<body>
+  <div class="speaker-notes-container" id="container">
+    <!-- Title bar with drag handle -->
+    <div class="title-bar">
+      <div class="title">
+        <svg class="title-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"/>
+        </svg>
+        Speaker Notes
+      </div>
+      <div class="controls">
+        <span class="auto-save-indicator" id="autoSaveIndicator">Saved</span>
+        <input type="range" class="transparency-slider" id="transparencySlider" min="30" max="100" value="95">
+        <button class="control-button" id="closeButton" title="Close Speaker Notes">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Format toolbar -->
+    <div class="format-toolbar">
+      <button class="format-button" data-format="bold" title="Bold">B</button>
+      <button class="format-button" data-format="italic" title="Italic">I</button>
+      <button class="format-button" data-format="underline" title="Underline">U</button>
+      <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 4px;"></div>
+      <button class="format-button" data-action="alignLeft" title="Align Left">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3,3H21V5H3V3M3,7H15V9H3V7M3,11H21V13H3V11M3,15H15V17H3V15M3,19H21V21H3V19Z"/>
+        </svg>
+      </button>
+      <button class="format-button" data-action="alignCenter" title="Align Center">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3,3H21V5H3V3M7,7H17V9H7V7M3,11H21V13H3V11M7,15H17V17H7V15M3,19H21V21H3V19Z"/>
+        </svg>
+      </button>
+      <button class="format-button" data-action="alignRight" title="Align Right">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3,3H21V5H3V3M9,7H21V9H9V7M3,11H21V13H3V11M9,15H21V17H9V15M3,19H21V21H3V19Z"/>
+        </svg>
+      </button>
+      <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 4px;"></div>
+      <button class="format-button" data-action="increaseFontSize" title="Increase Font Size" style="font-size: 16px;">A+</button>
+      <button class="format-button" data-action="decreaseFontSize" title="Decrease Font Size" style="font-size: 10px;">A-</button>
+    </div>
+
+    <!-- Editor area -->
+    <div class="editor-container">
+      <div class="editor" 
+           id="editor" 
+           contenteditable="true" 
+           data-placeholder="Type your speaker notes here...
+
+• Key points and reminders
+• Important statistics or quotes  
+• Transitions between topics
+• Call-to-action items
+
+📝 Pro tip: Use bullet points for quick reference during recording."></div>
+      
+      <div class="word-count" id="wordCount">0 words</div>
+    </div>
+
+    <!-- Resize handles (edges only, no corner indicators) -->
+    <div class="resize-handles">
+      <div class="resize-handle edge top"></div>
+      <div class="resize-handle edge bottom"></div>
+      <div class="resize-handle edge left"></div>
+      <div class="resize-handle edge right"></div>
+      <div class="resize-handle corner top-left"></div>
+      <div class="resize-handle corner top-right"></div>
+      <div class="resize-handle corner bottom-left"></div>
+      <div class="resize-handle corner bottom-right"></div>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    let notesState = {
+      transparency: 95,
+      content: '',
+      autoSaveTimer: null,
+      fontSize: 14
+    };
+
+    function initializeSpeakerNotes() {
+      setupEventListeners();
+      setupFormatting();
+      loadSavedContent();
+      updateWordCount();
+      setupAutoSave();
+      updatePlaceholder();
+    }
+
+    function setupEventListeners() {
+      // Transparency control
+      const transparencySlider = document.getElementById('transparencySlider');
+      transparencySlider.addEventListener('input', (e) => {
+        notesState.transparency = parseInt(e.target.value);
+        updateTransparency();
+      });
+
+
+      // Close button
+      const closeButton = document.getElementById('closeButton');
+      closeButton.addEventListener('click', () => {
+        saveContent();
+        ipcRenderer.send('speaker-notes:close-requested');
+      });
+
+      // Editor content changes
+      const editor = document.getElementById('editor');
+      editor.addEventListener('input', () => {
+        notesState.content = editor.innerHTML;
+        updateWordCount();
+        scheduleAutoSave();
+      });
+
+      // Resize functionality
+      setupResizeHandles();
+    }
+
+    function setupFormatting() {
+      const formatButtons = document.querySelectorAll('.format-button');
+      formatButtons.forEach(button => {
+        button.addEventListener('click', (e) => {
+          const format = button.dataset.format;
+          const action = button.dataset.action;
+          const value = button.dataset.value;
+          
+          if (format) {
+            // Standard formatting commands
+            document.execCommand(format, false, value);
+          } else if (action) {
+            // Custom actions
+            handleCustomAction(action);
+          }
+          
+          // Update button state
+          updateFormatButtonStates();
+          
+          // Focus back to editor
+          document.getElementById('editor').focus();
+        });
+      });
+    }
+
+    function handleCustomAction(action) {
+      const editor = document.getElementById('editor');
+      
+      switch (action) {
+        case 'alignLeft':
+          document.execCommand('justifyLeft', false, null);
+          break;
+        case 'alignCenter':
+          document.execCommand('justifyCenter', false, null);
+          break;
+        case 'alignRight':
+          document.execCommand('justifyRight', false, null);
+          break;
+        case 'increaseFontSize':
+          notesState.fontSize = Math.min(24, notesState.fontSize + 2);
+          updateFontSize();
+          break;
+        case 'decreaseFontSize':
+          notesState.fontSize = Math.max(10, notesState.fontSize - 2);
+          updateFontSize();
+          break;
+      }
+    }
+
+    function updateFontSize() {
+      const editor = document.getElementById('editor');
+      editor.style.fontSize = notesState.fontSize + 'px';
+    }
+
+    function updateFormatButtonStates() {
+      const formatButtons = document.querySelectorAll('.format-button');
+      formatButtons.forEach(button => {
+        const format = button.dataset.format;
+        if (format && format !== 'fontSize') {
+          const isActive = document.queryCommandState(format);
+          button.classList.toggle('active', isActive);
+        }
+      });
+    }
+
+    function updateTransparency() {
+      const container = document.getElementById('container');
+      const opacity = notesState.transparency / 100;
+      
+      // Only affect the background, not the text content
+      const bgOpacity = Math.max(0.3, opacity); // Minimum 30% for visibility
+      container.style.setProperty('--bg-color', `rgba(20, 20, 25, ${bgOpacity})`);
+      
+      ipcRenderer.send('speaker-notes:transparency-changed', notesState.transparency);
+    }
+
+
+    function updateWordCount() {
+      const editor = document.getElementById('editor');
+      const wordCount = document.getElementById('wordCount');
+      const text = editor.innerText || editor.textContent || '';
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      wordCount.textContent = `${words} word${words !== 1 ? 's' : ''}`;
+    }
+
+    function updatePlaceholder() {
+      const editor = document.getElementById('editor');
+      const placeholder = editor.dataset.placeholder;
+      
+      if (!editor.innerHTML.trim()) {
+        editor.innerHTML = '';
+        editor.setAttribute('data-empty', 'true');
+      } else {
+        editor.removeAttribute('data-empty');
+      }
+    }
+
+    function setupAutoSave() {
+      const editor = document.getElementById('editor');
+      
+      editor.addEventListener('blur', () => {
+        saveContent();
+      });
+      
+      // Also save on focus out
+      window.addEventListener('blur', () => {
+        saveContent();
+      });
+    }
+
+    function scheduleAutoSave() {
+      const indicator = document.getElementById('autoSaveIndicator');
+      indicator.textContent = 'Saving...';
+      indicator.className = 'auto-save-indicator saving';
+      
+      clearTimeout(notesState.autoSaveTimer);
+      notesState.autoSaveTimer = setTimeout(() => {
+        saveContent();
+      }, 2000);
+    }
+
+    function saveContent() {
+      const content = document.getElementById('editor').innerHTML;
+      notesState.content = content;
+      
+      ipcRenderer.send('speaker-notes:content-changed', {
+        content: content,
+        transparency: notesState.transparency,
+        fontSize: notesState.fontSize
+      });
+      
+      const indicator = document.getElementById('autoSaveIndicator');
+      indicator.textContent = 'Saved';
+      indicator.className = 'auto-save-indicator saved';
+      
+      setTimeout(() => {
+        indicator.style.opacity = '0';
+      }, 2000);
+    }
+
+    function loadSavedContent() {
+      ipcRenderer.send('speaker-notes:request-saved-content');
+    }
+
+    function setupResizeHandles() {
+      const handles = document.querySelectorAll('.resize-handle');
+      let isResizing = false;
+      let startX, startY, startWidth, startHeight;
+      
+      handles.forEach(handle => {
+        handle.addEventListener('mousedown', (e) => {
+          isResizing = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          
+          const rect = document.getElementById('container').getBoundingClientRect();
+          startWidth = rect.width;
+          startHeight = rect.height;
+          
+          e.preventDefault();
+          
+          ipcRenderer.send('speaker-notes:resize-start', {
+            handle: handle.className,
+            startWidth,
+            startHeight
+          });
+        });
+      });
+      
+      document.addEventListener('mousemove', (e) => {
+        if (!isResizing) return;
+        
+        const deltaX = e.clientX - startX;
+        const deltaY = e.clientY - startY;
+        
+        ipcRenderer.send('speaker-notes:resize-delta', { deltaX, deltaY });
+      });
+      
+      document.addEventListener('mouseup', () => {
+        if (isResizing) {
+          isResizing = false;
+          ipcRenderer.send('speaker-notes:resize-end');
+        }
+      });
+    }
+
+    // IPC Listeners
+    ipcRenderer.on('speaker-notes:saved-content', (event, data) => {
+      if (data) {
+        document.getElementById('editor').innerHTML = data.content || '';
+        notesState.transparency = data.transparency || 95;
+        notesState.fontSize = data.fontSize || 14;
+        
+        // Update UI
+        document.getElementById('transparencySlider').value = notesState.transparency;
+        updateTransparency();
+        updateFontSize();
+        updateWordCount();
+      }
+    });
+
+    // Handle placeholder showing/hiding
+    const editor = document.getElementById('editor');
+    editor.addEventListener('focus', () => {
+      if (editor.getAttribute('data-empty') === 'true') {
+        editor.innerHTML = '';
+      }
+    });
+
+    editor.addEventListener('blur', updatePlaceholder);
+    editor.addEventListener('input', updatePlaceholder);
+
+    // Initialize when DOM is ready
+    document.addEventListener('DOMContentLoaded', () => {
+      initializeSpeakerNotes();
+    });
+
+    // Cleanup on window close
+    window.addEventListener('beforeunload', () => {
+      saveContent();
+    });
+  </script>
+</body>
+</html>

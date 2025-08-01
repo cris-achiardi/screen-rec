@@ -4,13 +4,17 @@ import { useAppStore } from './stores/appStore';
 import SourceSelector from './components/SourceSelector';
 import WebcamControls from './components/WebcamControls';
 import { DesktopSource } from './types';
-import { Play, Square, Pause, Settings, AlertCircle } from 'lucide-react';
+import { Play, Square, Pause, Settings, AlertCircle, FileText } from 'lucide-react';
+import { WindowManagerBridge } from './services/WindowManagerBridge';
 
 const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showSourceSelector, setShowSourceSelector] = useState(false);
   const [showWebcamPreview, setShowWebcamPreview] = useState(true);
+  const [speakerNotesOpen, setSpeakerNotesOpen] = useState(false);
   const { currentQuality, setQuality, currentFormat, setFormat, webcamEnabled } = useAppStore();
+  
+  const windowManager = WindowManagerBridge.getInstance();
   
   const {
     isRecording,
@@ -115,6 +119,51 @@ const App: React.FC = () => {
     if (isRecording && !isPaused) return <Square size={16} />;
     return <Play size={16} />;
   };
+
+  const handleToggleSpeakerNotes = async () => {
+    try {
+      if (speakerNotesOpen) {
+        // Close Speaker Notes
+        windowManager.closeSpeakerNotes();
+        setSpeakerNotesOpen(false);
+      } else {
+        // Open Speaker Notes
+        await windowManager.createSpeakerNotes();
+        setSpeakerNotesOpen(true);
+      }
+    } catch (error) {
+      console.error('❌ Failed to toggle Speaker Notes:', error);
+    }
+  };
+
+  // Check if Speaker Notes are already open on startup
+  useEffect(() => {
+    const checkSpeakerNotesStatus = async () => {
+      try {
+        const exists = await windowManager.hasSpeakerNotes();
+        setSpeakerNotesOpen(exists);
+      } catch (error) {
+        console.warn('⚠️ Could not check Speaker Notes status:', error);
+      }
+    };
+    
+    checkSpeakerNotesStatus();
+  }, [windowManager]);
+
+  // Listen for Speaker Notes window being closed
+  useEffect(() => {
+    const { ipcRenderer } = window.require('electron');
+
+    const handleSpeakerNotesClosed = () => {
+      setSpeakerNotesOpen(false);
+    };
+
+    ipcRenderer.on('speaker-notes:closed', handleSpeakerNotesClosed);
+
+    return () => {
+      ipcRenderer.removeListener('speaker-notes:closed', handleSpeakerNotesClosed);
+    };
+  }, []);
 
   return (
     <div className="h-screen bg-gray-900 text-white flex flex-col">
@@ -242,6 +291,27 @@ const App: React.FC = () => {
               <WebcamControls />
             </div>
           )}
+
+          {/* Speaker Notes Controls */}
+          <div className="mt-8">
+            <label className="block text-sm font-medium text-gray-300 mb-3">
+              Speaker Notes
+            </label>
+            <button
+              onClick={handleToggleSpeakerNotes}
+              className={`w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center space-x-2 ${
+                speakerNotesOpen
+                  ? 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+              }`}
+            >
+              <FileText size={16} />
+              <span>{speakerNotesOpen ? 'Close Speaker Notes' : 'Open Speaker Notes'}</span>
+            </button>
+            <p className="text-xs text-gray-500 mt-2">
+              Floating notes visible to you, invisible in recordings
+            </p>
+          </div>
         </div>
       </div>
 

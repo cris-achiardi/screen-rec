@@ -426,6 +426,76 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  async createSpeakerNotes(): Promise<BrowserWindow> {
+    try {
+      // Get display information for positioning
+      const displays = screen.getAllDisplays();
+      const primaryDisplay = displays[0];
+      const workArea = primaryDisplay.workArea;
+      
+      // Default size and position (left side of screen)
+      const defaultWidth = 400;
+      const defaultHeight = 500;
+      const margin = 40;
+      const leftX = workArea.x + margin;
+      const centerY = workArea.y + (workArea.height - defaultHeight) / 2;
+      
+      // Create floating Speaker Notes window
+      const speakerNotesWindow = new BrowserWindow({
+        width: defaultWidth,
+        height: defaultHeight,
+        x: leftX,
+        y: centerY,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        transparent: true,
+        frame: false,
+        resizable: true, // Enable resizing
+        movable: true, // Enable dragging
+        minimizable: false,
+        maximizable: false,
+        hasShadow: true,
+        webPreferences: {
+          nodeIntegration: true,
+          contextIsolation: false,
+          backgroundThrottling: false
+        }
+      });
+
+      // Configure for macOS
+      if (process.platform === 'darwin') {
+        speakerNotesWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        
+        try {
+          const win = speakerNotesWindow as any;
+          
+          // CRITICAL: Hide Speaker Notes from screen recordings
+          if (win.setContentProtection) {
+            win.setContentProtection(true);
+          }
+          
+          if (win.setWindowLevel) {
+            // Use floating window level for easy access but not too intrusive
+            win.setWindowLevel(8); // kCGFloatingWindowLevel
+          }
+        } catch (error) {
+          console.warn('⚠️ Could not configure Speaker Notes window:', error);
+        }
+      }
+
+      await speakerNotesWindow.loadFile('src/overlay/speaker-notes.html');
+      this.windows.set('speaker-notes', speakerNotesWindow);
+      
+      this.setupWindowEventHandlers(speakerNotesWindow, 'speaker-notes');
+      speakerNotesWindow.show();
+      
+      return speakerNotesWindow;
+    } catch (error) {
+      console.error('❌ Failed to create Speaker Notes window:', error);
+      throw error;
+    }
+  }
+
   private positionOverlay(window: BrowserWindow, type: 'recording-controls' | 'webcam-preview'): void {
     const displays = screen.getAllDisplays();
     const primaryDisplay = displays[0];
@@ -521,8 +591,17 @@ export class WindowManager extends EventEmitter {
       return { success: true };
     });
 
+    ipcMain.handle('window-manager:create-speaker-notes', async () => {
+      await this.createSpeakerNotes();
+      return { success: true };
+    });
+
     ipcMain.handle('window-manager:has-webcam-preview', () => {
       return { exists: this.hasWindow('webcam-preview') };
+    });
+
+    ipcMain.handle('window-manager:has-speaker-notes', () => {
+      return { exists: this.hasWindow('speaker-notes') };
     });
 
     ipcMain.on('window-manager:update-recording-status', (event, status: RecordingStatus) => {
@@ -639,6 +718,49 @@ export class WindowManager extends EventEmitter {
     ipcMain.on('window-manager:set-recording-area', (event, area: RecordingArea) => {
       console.log(`📏 Recording area set:`, area);
       this.setRecordingArea(area);
+    });
+
+    // Speaker Notes controls
+    ipcMain.on('speaker-notes:content-changed', (event, data) => {
+      this.saveSpeakerNotesContent(data);
+    });
+
+    ipcMain.on('speaker-notes:transparency-changed', (event, transparency) => {
+      // Handle transparency updates if needed
+    });
+
+    ipcMain.on('speaker-notes:request-saved-content', (event) => {
+      const content = this.loadSpeakerNotesContent();
+      const speakerNotesWindow = this.windows.get('speaker-notes');
+      if (speakerNotesWindow && !speakerNotesWindow.isDestroyed()) {
+        speakerNotesWindow.webContents.send('speaker-notes:saved-content', content);
+      }
+    });
+
+    ipcMain.on('speaker-notes:resize-start', (event, data) => {
+      // Handle resize start if needed
+    });
+
+    ipcMain.on('speaker-notes:resize-delta', (event, data) => {
+      const speakerNotesWindow = this.windows.get('speaker-notes');
+      if (speakerNotesWindow && !speakerNotesWindow.isDestroyed()) {
+        const [currentWidth, currentHeight] = speakerNotesWindow.getSize();
+        const newWidth = Math.max(300, currentWidth + data.deltaX);
+        const newHeight = Math.max(200, currentHeight + data.deltaY);
+        speakerNotesWindow.setSize(newWidth, newHeight);
+      }
+    });
+
+    ipcMain.on('speaker-notes:resize-end', (event) => {
+      // Handle resize end if needed
+    });
+
+    ipcMain.on('window-manager:close-speaker-notes', () => {
+      this.closeSpeakerNotes();
+    });
+
+    ipcMain.on('speaker-notes:close-requested', () => {
+      this.closeSpeakerNotes();
     });
   }
 
@@ -863,6 +985,19 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  closeSpeakerNotes(): void {
+    const speakerNotesWindow = this.windows.get('speaker-notes');
+    if (speakerNotesWindow && !speakerNotesWindow.isDestroyed()) {
+      try {
+        speakerNotesWindow.close();
+        this.windows.delete('speaker-notes');
+        this.broadcastToRenderer('speaker-notes:closed');
+      } catch (error) {
+        console.warn('⚠️ Error closing Speaker Notes window:', error);
+      }
+    }
+  }
+
   closeAllOverlays(): void {
     console.log('🚪 Closing all overlay windows');
     
@@ -911,6 +1046,21 @@ export class WindowManager extends EventEmitter {
     const window = this.windows.get(type);
     return window != null && !window.isDestroyed();
   }
+
+  // Speaker Notes content management
+  private speakerNotesData: any = null;
+
+  saveSpeakerNotesContent(data: any): void {
+    this.speakerNotesData = {
+      ...data,
+      lastSaved: new Date().toISOString()
+    };
+  }
+
+  loadSpeakerNotesContent(): any {
+    return this.speakerNotesData;
+  }
+
 
   private async ensureOverlayDirectory(): Promise<void> {
     const fs = await import('fs');

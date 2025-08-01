@@ -88,6 +88,21 @@ export class WindowManagerBridge extends EventEmitter {
     return false;
   }
 
+  async createSpeakerNotes(): Promise<void> {
+    if (window.electronAPI) {
+      return window.electronAPI.createSpeakerNotes();
+    }
+    throw new Error('Electron API not available');
+  }
+
+  async hasSpeakerNotes(): Promise<boolean> {
+    if (window.electronAPI) {
+      const result = await window.electronAPI.hasSpeakerNotes();
+      return result.exists;
+    }
+    return false;
+  }
+
   updateRecordingStatus(status: RecordingStatus): void {
     if (window.electronAPI) {
       window.electronAPI.updateRecordingStatus(status);
@@ -125,6 +140,14 @@ export class WindowManagerBridge extends EventEmitter {
       window.electronAPI.closeAllOverlays();
     } else {
       console.warn('⚠️ Could not close overlays: electronAPI not available');
+    }
+  }
+
+  closeSpeakerNotes(): void {
+    if (window.electronAPI) {
+      window.electronAPI.closeSpeakerNotes();
+    } else {
+      console.warn('⚠️ Could not close Speaker Notes: electronAPI not available');
     }
   }
 

@@ -23,6 +23,11 @@ interface AppState {
   // Audio settings
   microphoneEnabled: boolean;
   
+  // Demo settings - UI visibility in recordings
+  showControlsInRecording: boolean;
+  showSpeakerNotesInRecording: boolean;
+  showAreaSelectorInRecording: boolean;
+  
   // Hardware info
   hardwareInfo?: HardwareInfo;
   
@@ -45,6 +50,12 @@ interface AppState {
   
   // Audio actions
   setMicrophoneEnabled: (enabled: boolean) => void;
+  
+  // Demo settings actions
+  setShowControlsInRecording: (show: boolean) => void;
+  setShowSpeakerNotesInRecording: (show: boolean) => void;
+  setShowAreaSelectorInRecording: (show: boolean) => void;
+  
   setHardwareInfo: (info: HardwareInfo) => void;
   setScreenStream: (stream?: MediaStream) => void;
   setWebcamStream: (stream?: MediaStream) => void;
@@ -77,6 +88,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   
   // Audio initial state
   microphoneEnabled: true, // Enable microphone by default
+  
+  // Demo settings initial state - all UI elements hidden by default
+  showControlsInRecording: false,
+  showSpeakerNotesInRecording: false,
+  showAreaSelectorInRecording: false,
   
   // Actions
   setRecordingState: (isRecording: boolean, isPaused: boolean = false) => {
@@ -123,6 +139,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   
   // Audio actions
   setMicrophoneEnabled: (microphoneEnabled: boolean) => set({ microphoneEnabled }),
+  
+  // Demo settings actions
+  setShowControlsInRecording: (showControlsInRecording: boolean) => set({ showControlsInRecording }),
+  setShowSpeakerNotesInRecording: (showSpeakerNotesInRecording: boolean) => set({ showSpeakerNotesInRecording }),
+  setShowAreaSelectorInRecording: (showAreaSelectorInRecording: boolean) => set({ showAreaSelectorInRecording }),
   
   setHardwareInfo: (hardwareInfo: HardwareInfo) => set({ hardwareInfo }),
   

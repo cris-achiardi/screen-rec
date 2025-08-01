@@ -57,9 +57,9 @@ export class WindowManagerBridge extends EventEmitter {
     }
   }
 
-  async createRecordingOverlay(webcamSettings?: { position?: string, size?: string, shape?: string }): Promise<void> {
+  async createRecordingOverlay(webcamSettings?: { position?: string, size?: string, shape?: string }, demoSettings?: any): Promise<void> {
     if (window.electronAPI) {
-      return window.electronAPI.createRecordingOverlay(webcamSettings);
+      return window.electronAPI.createRecordingOverlay(webcamSettings, demoSettings);
     }
     throw new Error('Electron API not available');
   }
@@ -73,9 +73,9 @@ export class WindowManagerBridge extends EventEmitter {
     throw new Error('Electron API not available');
   }
 
-  async createRecordingAreaOverlay(): Promise<void> {
+  async createRecordingAreaOverlay(demoSettings?: any): Promise<void> {
     if (window.electronAPI) {
-      return window.electronAPI.createRecordingAreaOverlay();
+      return window.electronAPI.createRecordingAreaOverlay(demoSettings);
     }
     throw new Error('Electron API not available');
   }
@@ -88,9 +88,9 @@ export class WindowManagerBridge extends EventEmitter {
     return false;
   }
 
-  async createSpeakerNotes(): Promise<void> {
+  async createSpeakerNotes(demoSettings?: any): Promise<void> {
     if (window.electronAPI) {
-      return window.electronAPI.createSpeakerNotes();
+      return window.electronAPI.createSpeakerNotes(demoSettings);
     }
     throw new Error('Electron API not available');
   }

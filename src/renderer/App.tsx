@@ -12,7 +12,19 @@ const App: React.FC = () => {
   const [showSourceSelector, setShowSourceSelector] = useState(false);
   const [showWebcamPreview, setShowWebcamPreview] = useState(true);
   const [speakerNotesOpen, setSpeakerNotesOpen] = useState(false);
-  const { currentQuality, setQuality, currentFormat, setFormat, webcamEnabled } = useAppStore();
+  const { 
+    currentQuality, 
+    setQuality, 
+    currentFormat, 
+    setFormat, 
+    webcamEnabled,
+    showControlsInRecording,
+    showSpeakerNotesInRecording,
+    showAreaSelectorInRecording,
+    setShowControlsInRecording,
+    setShowSpeakerNotesInRecording,
+    setShowAreaSelectorInRecording
+  } = useAppStore();
   
   const windowManager = WindowManagerBridge.getInstance();
   
@@ -127,8 +139,11 @@ const App: React.FC = () => {
         windowManager.closeSpeakerNotes();
         setSpeakerNotesOpen(false);
       } else {
-        // Open Speaker Notes
-        await windowManager.createSpeakerNotes();
+        // Open Speaker Notes with demo settings
+        const demoSettings = {
+          showSpeakerNotesInRecording
+        };
+        await windowManager.createSpeakerNotes(demoSettings);
         setSpeakerNotesOpen(true);
       }
     } catch (error) {
@@ -320,18 +335,122 @@ const App: React.FC = () => {
         <p>100% Local Storage • No Cloud Upload • Privacy First</p>
       </div>
 
-      {/* Settings Modal Placeholder */}
+      {/* Settings Modal */}
       {showSettings && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-gray-800 rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">Settings</h2>
-            <p className="text-gray-400 mb-4">Settings panel coming soon...</p>
-            <button
-              onClick={() => setShowSettings(false)}
-              className="w-full px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-            >
-              Close
-            </button>
+            <h2 className="text-xl font-bold mb-6">Demo Settings</h2>
+            
+            <div className="space-y-4">
+              <p className="text-sm text-gray-400 mb-4">
+                Control which UI elements are visible in screen recordings for demo purposes.
+              </p>
+
+              {/* Show Controls UI Toggle */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-gray-300">Show Controls UI</label>
+                  <p className="text-xs text-gray-500">Recording controls visible in final video</p>
+                </div>
+                <button
+                  onClick={() => setShowControlsInRecording(!showControlsInRecording)}
+                  className="relative inline-flex items-center justify-center focus:outline-none transition-all duration-300 ease-in-out"
+                  style={{
+                    width: '56px',
+                    height: '32px',
+                    borderRadius: '16px',
+                    backgroundColor: showControlsInRecording ? 'rgba(81, 70, 230, 0.2)' : '#e5e7eb',
+                    border: 'none'
+                  }}
+                  aria-label={`Toggle controls UI visibility: ${showControlsInRecording ? 'On' : 'Off'}`}
+                >
+                  <span
+                    className="absolute rounded-full transition-all duration-300 ease-in-out"
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      backgroundColor: showControlsInRecording ? '#5146E6' : '#9ca3af',
+                      transform: showControlsInRecording ? 'translateX(12px)' : 'translateX(-12px)'
+                    }}
+                  />
+                  <span className="sr-only">{showControlsInRecording ? 'On' : 'Off'}</span>
+                </button>
+              </div>
+
+              {/* Show Speaker Notes Toggle */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-gray-300">Show Speaker Notes</label>
+                  <p className="text-xs text-gray-500">Speaker Notes window visible in final video</p>
+                </div>
+                <button
+                  onClick={() => setShowSpeakerNotesInRecording(!showSpeakerNotesInRecording)}
+                  className="relative inline-flex items-center justify-center focus:outline-none transition-all duration-300 ease-in-out"
+                  style={{
+                    width: '56px',
+                    height: '32px',
+                    borderRadius: '16px',
+                    backgroundColor: showSpeakerNotesInRecording ? 'rgba(81, 70, 230, 0.2)' : '#e5e7eb',
+                    border: 'none'
+                  }}
+                  aria-label={`Toggle speaker notes visibility: ${showSpeakerNotesInRecording ? 'On' : 'Off'}`}
+                >
+                  <span
+                    className="absolute rounded-full transition-all duration-300 ease-in-out"
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      backgroundColor: showSpeakerNotesInRecording ? '#5146E6' : '#9ca3af',
+                      transform: showSpeakerNotesInRecording ? 'translateX(12px)' : 'translateX(-12px)'
+                    }}
+                  />
+                  <span className="sr-only">{showSpeakerNotesInRecording ? 'On' : 'Off'}</span>
+                </button>
+              </div>
+
+              {/* Show Area Selector Toggle */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-gray-300">Show Area Selector</label>
+                  <p className="text-xs text-gray-500">Area selection overlay visible in final video</p>
+                </div>
+                <button
+                  onClick={() => setShowAreaSelectorInRecording(!showAreaSelectorInRecording)}
+                  className="relative inline-flex items-center justify-center focus:outline-none transition-all duration-300 ease-in-out"
+                  style={{
+                    width: '56px',
+                    height: '32px',
+                    borderRadius: '16px',
+                    backgroundColor: showAreaSelectorInRecording ? 'rgba(81, 70, 230, 0.2)' : '#e5e7eb',
+                    border: 'none'
+                  }}
+                  aria-label={`Toggle area selector visibility: ${showAreaSelectorInRecording ? 'On' : 'Off'}`}
+                >
+                  <span
+                    className="absolute rounded-full transition-all duration-300 ease-in-out"
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      backgroundColor: showAreaSelectorInRecording ? '#5146E6' : '#9ca3af',
+                      transform: showAreaSelectorInRecording ? 'translateX(12px)' : 'translateX(-12px)'
+                    }}
+                  />
+                  <span className="sr-only">{showAreaSelectorInRecording ? 'On' : 'Off'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-gray-700">
+              <p className="text-xs text-gray-500 mb-4">
+                These settings only affect demo recordings. By default, all UI elements are hidden from recordings for privacy.
+              </p>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="w-full px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+              >
+                Close Settings
+              </button>
+            </div>
           </div>
         </div>
       )}

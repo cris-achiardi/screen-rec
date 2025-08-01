@@ -22,10 +22,10 @@ const electronAPI = {
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
   
   // WindowManager APIs
-  createRecordingOverlay: (webcamSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-overlay', webcamSettings),
+  createRecordingOverlay: (webcamSettings?: any, demoSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-overlay', webcamSettings, demoSettings),
   createWebcamPreview: () => ipcRenderer.invoke('window-manager:create-webcam-preview'),
   createAreaSelector: () => ipcRenderer.invoke('window-manager:create-area-selector'),
-  createSpeakerNotes: () => ipcRenderer.invoke('window-manager:create-speaker-notes'),
+  createSpeakerNotes: (demoSettings?: any) => ipcRenderer.invoke('window-manager:create-speaker-notes', demoSettings),
   hasWebcamPreview: () => ipcRenderer.invoke('window-manager:has-webcam-preview'),
   hasSpeakerNotes: () => ipcRenderer.invoke('window-manager:has-speaker-notes'),
   updateRecordingStatus: (status: any) => ipcRenderer.send('window-manager:update-recording-status', status),
@@ -37,7 +37,7 @@ const electronAPI = {
   setRecordingArea: (area: any) => ipcRenderer.send('window-manager:set-recording-area', area),
   
   // Recording area overlay APIs
-  createRecordingAreaOverlay: () => ipcRenderer.invoke('window-manager:create-recording-area-overlay'),
+  createRecordingAreaOverlay: (demoSettings?: any) => ipcRenderer.invoke('window-manager:create-recording-area-overlay', demoSettings),
   showRecordingAreaOverlay: () => ipcRenderer.send('window-manager:show-recording-area-overlay'),
   hideRecordingAreaOverlay: () => ipcRenderer.send('window-manager:hide-recording-area-overlay'),
   updateRecordingAreaOverlay: (area: any) => ipcRenderer.send('window-manager:update-recording-area-overlay', area),
@@ -97,10 +97,10 @@ declare global {
       }>;
       
       // WindowManager APIs
-      createRecordingOverlay: (webcamSettings?: any) => Promise<void>;
+      createRecordingOverlay: (webcamSettings?: any, demoSettings?: any) => Promise<void>;
       createWebcamPreview: () => Promise<void>;
       createAreaSelector: () => Promise<void>;
-      createSpeakerNotes: () => Promise<void>;
+      createSpeakerNotes: (demoSettings?: any) => Promise<void>;
       hasWebcamPreview: () => Promise<{ exists: boolean }>;
       hasSpeakerNotes: () => Promise<{ exists: boolean }>;
       updateRecordingStatus: (status: any) => void;
@@ -112,7 +112,7 @@ declare global {
       setRecordingArea: (area: any) => void;
       
       // Recording area overlay APIs
-      createRecordingAreaOverlay: () => Promise<void>;
+      createRecordingAreaOverlay: (demoSettings?: any) => Promise<void>;
       showRecordingAreaOverlay: () => void;
       hideRecordingAreaOverlay: () => void;
       updateRecordingAreaOverlay: (area: any) => void;

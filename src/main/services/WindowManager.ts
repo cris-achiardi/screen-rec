@@ -23,7 +23,7 @@ export class WindowManager extends EventEmitter {
     this.setupIPCHandlers();
   }
 
-  async createRecordingOverlay(): Promise<BrowserWindow> {
+  async createRecordingOverlay(demoSettings?: { showControlsInRecording?: boolean }): Promise<BrowserWindow> {
     try {
       const overlayWindow = new BrowserWindow({
         // Set initial small size, will resize to content after load
@@ -55,10 +55,13 @@ export class WindowManager extends EventEmitter {
         try {
           const win = overlayWindow as any;
           
-          // CRITICAL: Hide recording controls from screen capture
-          if (win.setContentProtection) {
+          // CONDITIONAL: Hide recording controls from screen capture (unless demo mode)
+          const shouldHideControls = !demoSettings?.showControlsInRecording;
+          if (win.setContentProtection && shouldHideControls) {
             win.setContentProtection(true);
             console.log('🔒 Recording overlay HIDDEN from screen capture');
+          } else if (demoSettings?.showControlsInRecording) {
+            console.log('📺 Recording overlay VISIBLE in screen capture (demo mode)');
           }
           
           // Set window level to stay above other windows
@@ -266,7 +269,7 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  async createRecordingAreaOverlay(): Promise<BrowserWindow> {
+  async createRecordingAreaOverlay(demoSettings?: { showAreaSelectorInRecording?: boolean }): Promise<BrowserWindow> {
     try {
       // Get display information for positioning
       const displays = screen.getAllDisplays();
@@ -318,10 +321,13 @@ export class WindowManager extends EventEmitter {
             win.setIgnoreMouseEvents(true, { forward: true });
           }
           
-          // CRITICAL: Exclude overlay from screen capture
-          if (win.setContentProtection) {
+          // CONDITIONAL: Exclude overlay from screen capture (unless demo mode)
+          const shouldHideAreaSelector = !demoSettings?.showAreaSelectorInRecording;
+          if (win.setContentProtection && shouldHideAreaSelector) {
             win.setContentProtection(true);
             console.log('🔒 Recording area overlay excluded from screen capture');
+          } else if (demoSettings?.showAreaSelectorInRecording) {
+            console.log('📺 Recording area overlay VISIBLE in screen capture (demo mode)');
           }
           
           console.log('✅ Recording area overlay window configured for macOS');
@@ -426,7 +432,7 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  async createSpeakerNotes(): Promise<BrowserWindow> {
+  async createSpeakerNotes(demoSettings?: { showSpeakerNotesInRecording?: boolean }): Promise<BrowserWindow> {
     try {
       // Get display information for positioning
       const displays = screen.getAllDisplays();
@@ -469,9 +475,13 @@ export class WindowManager extends EventEmitter {
         try {
           const win = speakerNotesWindow as any;
           
-          // CRITICAL: Hide Speaker Notes from screen recordings
-          if (win.setContentProtection) {
+          // CONDITIONAL: Hide Speaker Notes from screen recordings (unless demo mode)
+          const shouldHideNotes = !demoSettings?.showSpeakerNotesInRecording;
+          if (win.setContentProtection && shouldHideNotes) {
             win.setContentProtection(true);
+            console.log('🔒 Speaker Notes HIDDEN from screen capture');
+          } else if (demoSettings?.showSpeakerNotesInRecording) {
+            console.log('📺 Speaker Notes VISIBLE in screen capture (demo mode)');
           }
           
           if (win.setWindowLevel) {
@@ -562,7 +572,7 @@ export class WindowManager extends EventEmitter {
 
   private setupIPCHandlers(): void {
     // IPC handlers for renderer process communication
-    ipcMain.handle('window-manager:create-recording-overlay', async (_, webcamSettings) => {
+    ipcMain.handle('window-manager:create-recording-overlay', async (_, webcamSettings, demoSettings) => {
       console.log('🎛️ Received create-recording-overlay IPC call with settings:', webcamSettings);
       // Update current webcam settings if provided
       if (webcamSettings) {
@@ -571,7 +581,7 @@ export class WindowManager extends EventEmitter {
         console.log('🎛️ Updated webcam settings from renderer:', webcamSettings);
       }
       console.log('🎛️ About to call createRecordingOverlay()');
-      await this.createRecordingOverlay();
+      await this.createRecordingOverlay(demoSettings);
       console.log('✅ createRecordingOverlay() completed successfully');
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
@@ -586,13 +596,13 @@ export class WindowManager extends EventEmitter {
       return { success: true }; // Return serializable object instead of BrowserWindow
     });
 
-    ipcMain.handle('window-manager:create-recording-area-overlay', async () => {
-      await this.createRecordingAreaOverlay();
+    ipcMain.handle('window-manager:create-recording-area-overlay', async (_, demoSettings) => {
+      await this.createRecordingAreaOverlay(demoSettings);
       return { success: true };
     });
 
-    ipcMain.handle('window-manager:create-speaker-notes', async () => {
-      await this.createSpeakerNotes();
+    ipcMain.handle('window-manager:create-speaker-notes', async (_, demoSettings) => {
+      await this.createSpeakerNotes(demoSettings);
       return { success: true };
     });
 

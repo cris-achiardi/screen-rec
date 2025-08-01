@@ -1,37 +1,52 @@
-# ScreenRec Pro - Product Brief & Roadmap v2.0
-*Updated with Phase 2 developments and future studio vision*
+# Weave - Product Brief & Roadmap v3.0
+*Updated with fresh rebuild architecture and branding evolution*
+
+> 🧵 **Weave Philosophy**: Every feature is a thread in the fabric. Core threads provide structure, feature threads add richness. When woven together seamlessly, they create a professional recording experience that adapts to any workflow.
 
 ## Product Brief
 
 ### Vision
-A powerful desktop screen recording application with **dual-mode architecture**: Quick Export for immediate results and Multi-Format Studio for professional content creation. 4K recording, 100% local storage, zero subscriptions for core features.
+**Weave** (useweave.app) - A modular, plugin-first screen recording application that adapts to any workflow. Built on a revolutionary **plugin architecture** where every feature is an optional thread that can be woven together or disabled cleanly. 4K recording, cross-platform compatibility, 100% local storage, maximum flexibility.
 
 ### Problem & Evolution
-Initial problem remains valid, but user research revealed **two distinct content creation needs**:
+The recording software landscape forces users into rigid workflows that don't match their actual needs. ScreenRec Pro proved our technical capabilities but revealed architectural limitations when features couldn't be cleanly disabled.
 
-**Quick Recording Need**: Tutorials, demos, quick shares - "Record, crop, done"
-**Multi-Format Content Need**: Social media creators - "Record once, export everywhere"
+**The Plugin Architecture Revolution**: Instead of dual-mode complexity, Weave uses a **modular plugin system** where users compose their perfect recording setup:
 
-Current tools force users to choose between simple (limited) or complex (overwhelming). We provide both modes in one application.
+**Core Threads (Always Active)**:
+- Screen capture, audio mixing, file management
+
+**Feature Threads (Optional)**:
+- Webcam overlay, area selection, video processing, speaker notes
+
+**Result**: One application that scales from simple screen recording to professional content creation workflows based on which plugins users enable.
 
 ### Solution Architecture
 
-**Dual-Mode Product Strategy**:
+**Plugin-First Architecture**:
 
-#### **Quick Export Mode** (Free/Premium)
-- Real-time screen + webcam recording up to 4K
-- Custom area selection with visual boundaries  
-- Post-processing crop (OBS-style background processing)
-- Instant save with background optimization
-- Perfect for: Tutorials, demos, presentations
+#### **Core Plugin System**
+```typescript
+// Essential plugins that provide structure
+- ScreenCapturePlugin: desktopCapturer + MediaRecorder
+- AudioMixerPlugin: Professional mixing (system 80% + mic 100%)
+- FileManagerPlugin: Auto-save to organized directories
+- PlatformServicePlugin: Cross-platform compatibility (macOS/Windows)
+```
 
-#### **Multi-Format Studio Mode** (Premium/Subscription)
-- Same recording foundation
-- Advanced editor with timeline
-- Multiple aspect ratio exports from single recording
-- Subtitle generation and positioning
-- Embedded metadata for re-editing
-- Perfect for: Content creators, social media
+#### **Feature Plugin Ecosystem**
+```typescript
+// Optional plugins users can enable/disable
+- WebcamPlugin: Floating camera overlay with permissions
+- AreaSelectionPlugin: Custom recording regions with visual overlay
+- VideoProcessingPlugin: Background FFmpeg cropping and optimization
+- SpeakerNotesPlugin: Content-protected floating notes window
+```
+
+#### **User Experience Modes**
+**Simple Mode**: Core plugins only - instant screen recording
+**Professional Mode**: All plugins enabled - full content creation suite
+**Custom Mode**: User-selected plugin combinations
 
 ### Target Users
 
@@ -48,11 +63,12 @@ Current tools force users to choose between simple (limited) or complex (overwhe
 ### Competitive Positioning
 
 **Unique Value Propositions**:
-1. **Dual-mode architecture** - Serve both quick and professional needs
-2. **Post-processing crop** - High performance during recording, perfect output
-3. **Multi-format from single recording** - 3x time savings for content creators
-4. **Metadata-driven editing** - Future-proof for advanced editing features
-5. **100% local processing** - No cloud dependency, maximum privacy
+1. **Plugin architecture** - Users compose their perfect recording setup
+2. **Cross-platform modularity** - Same codebase, consistent experience on macOS/Windows
+3. **Pay-for-what-you-use** - No forced bundling of unwanted features
+4. **Community extensibility** - Plugin marketplace for specialized needs
+5. **Performance isolation** - Plugin failures don't break core recording
+6. **100% local processing** - No cloud dependency, maximum privacy
 
 ---
 
@@ -70,6 +86,32 @@ Current tools force users to choose between simple (limited) or complex (overwhe
 - [x] Cross-platform Electron build system
 
 **Result**: Solid foundation for advanced features
+
+---
+
+## 🚀 **MAJOR PIVOT: Fresh Rebuild with Plugin Architecture**
+
+### **Why Rebuild vs Refactor**
+- **Current build time**: 8-9 days (proven velocity)
+- **Refactor estimate**: 4-6 weeks (3-4x slower) 
+- **Coupling issues**: Webcam disable incident revealed tight dependencies
+- **Knowledge advantage**: We have working solutions for all complex problems
+
+### **Success Criteria for Plugin System**
+```typescript
+// This should work without breaking anything:
+pluginManager.disable('webcam');
+pluginManager.disable('area-selection');
+// → App still records fullscreen perfectly
+```
+
+### **Rebuild Strategy**
+- **References folder**: Complete ScreenRec Pro codebase available during rebuild
+- **Cross-platform design**: Single codebase for macOS and Windows
+- **Brand evolution**: ScreenRec Pro → **Weave** (useweave.app)
+- **8-day timeline**: Proven architecture with validated solutions
+
+---
 
 ### ✅ **Phase 2: Area Selection & Performance** (Completed)
 **Objective**: Custom recording areas with optimized performance
@@ -119,6 +161,57 @@ recordFullScreen() → autoSave() → backgroundCrop() → separateFile()
 
 **Success Criteria**: Users always know when background processing completes
 
+---
+
+## 🧵 **WEAVE REBUILD ROADMAP**
+
+### 🏗️ **Phase 1: Fresh Rebuild Foundation** (8 Days)
+**Objective**: Build Weave with modular plugin architecture
+
+**Core Plugin Implementation:**
+- [ ] **PluginManager system** - Load, enable, disable plugins seamlessly
+- [ ] **EventBus architecture** - Plugin communication without tight coupling
+- [ ] **ScreenCapturePlugin** - Port proven desktopCapturer logic
+- [ ] **AudioMixerPlugin** - Port 80%/100% mixing ratios
+- [ ] **FileManagerPlugin** - Port auto-save directory structure
+- [ ] **PlatformServicePlugin** - Abstract macOS/Windows differences
+
+**Feature Plugin Migration:**
+- [ ] **WebcamPlugin** - Port floating window system with permissions
+- [ ] **AreaSelectionPlugin** - Port visual overlay and coordinate detection
+- [ ] **VideoProcessingPlugin** - Port FFmpeg background processing
+- [ ] **SpeakerNotesPlugin** - Port content-protected floating notes
+
+**Success Criteria**:
+- ✅ All current ScreenRec Pro features work in modular form
+- ✅ Any plugin can be disabled without affecting others
+- ✅ Performance matches or exceeds current build (≤30% CPU)
+- ✅ Cross-platform compatibility (macOS + Windows)
+
+### 🎨 **Phase 2: Brand Integration & Polish** (3-4 Days)
+**Objective**: Implement Weave visual identity and UX refinements
+
+**Brand Implementation:**
+- [ ] **Logo integration** - Threaded bars as functional UI elements
+- [ ] **Color system** - #5146E6 purple throughout interface
+- [ ] **Custom typography** - Rounded fonts from brand design
+- [ ] **Plugin settings UI** - Intuitive enable/disable interface
+
+**User Experience Polish:**
+- [ ] **Onboarding flow** - First-time user plugin introduction
+- [ ] **Error handling UX** - Graceful plugin failure communication
+- [ ] **Performance indicators** - Real-time system resource display
+- [ ] **Demo settings** - Complete UI visibility controls for recording
+
+### 🌐 **Phase 3: Cross-Platform Deployment** (2-3 Days)
+**Objective**: Production-ready builds for macOS and Windows
+
+**Platform Implementation:**
+- [ ] **Windows compatibility testing** - Full feature parity
+- [ ] **Code signing setup** - Both platform certificate systems
+- [ ] **Auto-updater system** - Seamless version updates
+- [ ] **Distribution channels** - Mac App Store, Windows installer
+
 ### 💎 **Phase 4: Multi-Format Studio Foundation** (Future)
 **Objective**: Build architecture for professional content creation
 
@@ -146,37 +239,47 @@ recordFullScreen() → autoSave() → backgroundCrop() → separateFile()
 
 ---
 
-## Updated Monetization Strategy
+## Weave Monetization Strategy
 
-### **Freemium Quick Export**
+### **Plugin-Based Pricing**
 ```
-Free Tier:
-- 1080p recording
-- Basic area selection
-- 5-minute recording limit
-- Watermark on output
+Weave Core (Free):
+- ScreenCapturePlugin
+- AudioMixerPlugin  
+- FileManagerPlugin
+- Basic recording up to 1080p
+- 10-minute recording limit
 
-Premium ($29 one-time):
-- 4K recording
+Weave Pro ($39 one-time):
+- All Core plugins
+- WebcamPlugin (floating camera overlay)
+- AreaSelectionPlugin (custom recording regions)
+- SpeakerNotesPlugin (floating notes)
 - Unlimited recording time
+- 4K recording quality
 - No watermark
+
+Weave Studio ($19/month):
+- All Pro plugins
+- VideoProcessingPlugin (advanced exports)
+- Future timeline editor
+- Multi-format exports
 - Priority support
+- Early access to new plugins
 ```
 
-### **Studio Mode Subscription**
+### **Plugin Marketplace (Future)**
 ```
-Studio Monthly ($19/month):
-- All Quick Export Premium features
-- Multi-format exports (up to 5 formats)
-- Basic timeline editor
-- Subtitle generation
+Community Plugins:
+- Free community-developed plugins
+- Template sharing system
+- Custom recording configurations
 
-Studio Pro ($39/month):
-- Unlimited format exports
-- Advanced editor features
-- AI-powered scene detection
+Premium Plugins ($9-29):
+- AI subtitle generation
+- Advanced video effects
 - Brand kit integration
-- Priority processing
+- Enterprise features
 ```
 
 ### **Revenue Projections v2**

@@ -1,8 +1,227 @@
-# ScreenRec Pro - Fresh Rebuild Architecture Plan
+# Weave - Fresh Rebuild Architecture Plan
 
-**Version**: 1.0  
-**Date**: January 31, 2025  
+**Version**: 1.1  
+**Date**: August 1, 2025  
+**Brand**: Weave (useweave.app)  
 **Objective**: Design a modular, plugin-first architecture for clean rebuild
+
+> 🧵 **Weave Philosophy**: Every feature is a thread in the fabric. Core threads provide structure, feature threads add richness. When woven together seamlessly, they create a professional recording experience that adapts to any workflow.
+
+---
+
+## 📁 **References Folder Strategy**
+
+### **Code Access Plan for Fresh Rebuild**
+When creating the new Weave project, we need access to proven implementations from the current ScreenRec Pro codebase. Here's the strategy:
+
+#### **Setup Process:**
+1. **Create References Folder**: Copy entire current codebase to `references/` folder in new project
+2. **Add to .gitignore**: Keep references out of version control (`references/` → .gitignore)
+3. **Development Access**: Use `references/src/...` paths for all file references in this document
+4. **Cleanup Strategy**: Remove `references/` folder once rebuild is stable and tested
+5. **Safety Net**: Keep original project as backup for any missed implementation details
+
+#### **Reference Structure:**
+```
+weave/
+├── references/           # Complete ScreenRec Pro codebase (gitignored)
+│   ├── src/
+│   │   ├── main/
+│   │   ├── renderer/
+│   │   └── overlay/
+│   ├── docs/
+│   ├── package.json
+│   └── ...
+├── src/                  # New Weave modular implementation
+├── docs/
+└── package.json
+```
+
+#### **Benefits:**
+- ✅ Complete access to all working implementations
+- ✅ Clean separation between old and new code  
+- ✅ Safety net with original project preserved
+- ✅ Easy cleanup once rebuild is complete
+- ✅ No risk of missing critical implementation details
+
+**Important**: All file references in this document use `references/src/...` paths assuming this setup.
+
+---
+
+## 🌐 **Cross-Platform Strategy**
+
+### **Single Project, Multi-Platform Approach**
+Weave will be built as **one cross-platform project** rather than separate OS-specific codebases, leveraging Electron's cross-platform capabilities and our plugin architecture.
+
+#### **Platform Compatibility Plan**
+**Target Platforms:**
+- ✅ **macOS** (Primary development & testing platform)
+- ✅ **Windows** (Secondary testing platform available)  
+- 🔮 **Linux** (Future consideration)
+
+#### **Development Workflow**
+```bash
+# Single codebase development
+weave/
+├── src/                  # Shared core functionality (90%)
+├── plugins/             # Platform-specific plugins (10%)
+└── build/               # Platform-specific build configs
+```
+
+**Build & Test Process:**
+1. **Code on one machine** (macOS or Windows)
+2. **Build for both platforms** from same codebase
+3. **Test each build on target OS**
+
+```bash
+# Cross-platform building
+npm run make                    # Current platform
+npm run make -- --platform=win32  # Windows build
+npm run make -- --platform=darwin # macOS build
+```
+
+### **macOS-Specific Code Requiring Windows Alternatives**
+
+#### **1. Permission System**
+```typescript
+// Current macOS implementation
+systemPreferences.getMediaAccessStatus('camera')
+systemPreferences.askForMediaAccess('camera')
+shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Camera')
+
+// Windows: No explicit permission system, direct getUserMedia() approach
+```
+
+#### **2. Window Management** 
+```typescript
+// macOS-specific window behavior
+if (process.platform === 'darwin') {
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  window.setWindowLevel(8); // kCGFloatingWindowLevel
+}
+
+// Windows equivalent: window.setAlwaysOnTop(true)
+```
+
+#### **3. Content Protection**
+```typescript
+// macOS only - prevents screen recording of specific windows
+if (window.setContentProtection) {
+  window.setContentProtection(true); // Speaker Notes privacy
+}
+
+// Windows: No direct equivalent, may need alternative approach
+```
+
+#### **4. Code Signing & Entitlements**
+- **macOS**: `entitlements.mac.plist` + `scripts/sign-app.sh`
+- **Windows**: Certificate-based code signing (different process)
+
+### **Platform Abstraction Strategy**
+
+#### **PlatformService Plugin**
+```typescript
+// Platform-specific operations abstracted into service
+class PlatformService implements RecordingPlugin {
+  id = 'platform-service';
+  optional = false; // Core functionality
+  
+  async requestCameraPermission(): Promise<boolean> {
+    if (process.platform === 'darwin') {
+      return systemPreferences.askForMediaAccess('camera');
+    } else if (process.platform === 'win32') {
+      // Windows: No explicit permission needed, try direct access
+      return true; 
+    }
+    return false;
+  }
+  
+  configureFloatingWindow(window: BrowserWindow): void {
+    if (process.platform === 'darwin') {
+      window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      window.setWindowLevel(8);
+    } else if (process.platform === 'win32') {
+      window.setAlwaysOnTop(true, 'screen-saver');
+      // Windows-specific window configuration
+    }
+  }
+  
+  getVideoSavePath(): string {
+    if (process.platform === 'darwin') {
+      return path.join(os.homedir(), 'Documents', 'weave-videos');
+    } else if (process.platform === 'win32') {
+      return path.join(os.homedir(), 'Documents', 'Weave Videos');
+    }
+    return path.join(os.homedir(), 'weave-videos');
+  }
+}
+```
+
+### **Windows-Specific Considerations**
+
+#### **1. Permission Model**
+- **No explicit permission dialogs** like macOS
+- **Direct getUserMedia()** approach for camera/microphone
+- **Screen capture** works similarly but different UX patterns
+
+#### **2. Window Behavior**
+- **Always-on-top**: Different levels and behavior
+- **Window positioning**: Different screen coordinate systems
+- **Multi-monitor**: Windows handles differently than macOS
+
+#### **3. File System**
+- **Paths**: `%USERPROFILE%/Documents` vs `~/Documents`
+- **File associations**: Different registry-based approach
+- **Auto-save locations**: Windows-style folder naming
+
+#### **4. Build & Distribution**
+```typescript
+// forge.config.ts - Multi-platform build
+makers: [
+  new MakerSquirrel({}, ['win32']), // Windows installer
+  new MakerZIP({}, ['darwin']),     // macOS app bundle
+  new MakerDeb({}, ['linux'])       // Linux package (future)
+]
+```
+
+### **Implementation Phases**
+
+#### **Phase 1: Platform Abstraction (Day 1-2)**
+- Create `PlatformService` plugin for OS-specific operations
+- Abstract permission handling into platform-aware methods
+- Extract window management behavior into configurable service
+
+#### **Phase 2: Windows Compatibility (Day 3-4)**  
+- Test core recording functionality on Windows
+- Adapt floating window behavior for Windows UI patterns
+- Handle Windows-specific file paths and permissions
+
+#### **Phase 3: Cross-Platform Polish (Day 7-8)**
+- Refine platform-specific UX differences
+- Set up Windows code signing process
+- Create platform-specific build and test workflows
+
+### **Testing Strategy**
+
+#### **Core Features (Test on Both Platforms)**
+- ✅ Screen recording functionality and performance
+- ✅ Audio capture and mixing quality
+- ✅ File saving and organization
+- ✅ Plugin system enable/disable
+- ✅ UI responsiveness and interactions
+
+#### **Platform-Specific (Test on Target OS)**
+- ✅ Permission dialogs and grant/deny flows
+- ✅ Window behavior (positioning, always-on-top, multi-monitor)
+- ✅ File system paths and auto-save locations
+- ✅ Performance characteristics and resource usage
+
+### **Benefits of Single-Project Approach**
+- ✅ **Shared Core Logic**: 90% of code identical across platforms
+- ✅ **Plugin Architecture**: Perfect for OS-specific feature toggles
+- ✅ **Easier Maintenance**: One codebase, synchronized features
+- ✅ **Electron's Strength**: Built for cross-platform development
+- ✅ **Faster Development**: Code once, test everywhere
 
 ---
 
@@ -77,7 +296,7 @@ class ScreenCapturePlugin implements RecordingPlugin {
   id = 'screen-capture';
   optional = false; // Core functionality
   
-  // Reference: src/renderer/services/CaptureService.ts (getScreenStream)
+  // Reference: references/src/renderer/services/CaptureService.ts (getScreenStream)
   // Working solution: desktopCapturer.getSources() 
 }
 ```
@@ -88,7 +307,7 @@ class AudioMixerPlugin implements RecordingPlugin {
   id = 'audio-mixer';
   optional = false;
   
-  // Reference: src/renderer/services/ComposedRecordingService.ts (setupAudioProcessing)
+  // Reference: references/src/renderer/services/ComposedRecordingService.ts (setupAudioProcessing)
   // Working solution: AudioContext with system + mic mixing at 80%/100%
 }
 ```
@@ -99,7 +318,7 @@ class FileManagerPlugin implements RecordingPlugin {
   id = 'file-manager';
   optional = false;
   
-  // Reference: src/main/main.ts (getVideoSavePaths)
+  // Reference: references/src/main/main.ts (getVideoSavePaths)
   // Working solution: Auto-save to ~/Documents/screen-rec videos/ structure
 }
 ```
@@ -113,7 +332,7 @@ class WebcamPlugin implements RecordingPlugin {
   optional = true;
   dependencies = ['screen-capture'];
   
-  // Reference: src/renderer/components/WebcamControls.tsx
+  // Reference: references/src/renderer/components/WebcamControls.tsx
   // Working solution: Draggable floating window with permissions
   
   async initialize() {
@@ -134,7 +353,7 @@ class AreaSelectionPlugin implements RecordingPlugin {
   optional = true;
   dependencies = ['screen-capture'];
   
-  // Reference: src/renderer/components/SourceSelector.tsx (custom area)
+  // Reference: references/src/renderer/components/SourceSelector.tsx (custom area)
   // Working solution: Visual overlay with coordinate detection
 }
 ```
@@ -146,7 +365,7 @@ class VideoProcessingPlugin implements RecordingPlugin {
   optional = true;
   dependencies = ['area-selection'];
   
-  // Reference: src/renderer/services/VideoProcessor.ts + FFmpegProcessor.ts
+  // Reference: references/src/renderer/services/VideoProcessor.ts + FFmpegProcessor.ts
   // Working solution: Background FFmpeg cropping with progress tracking
 }
 ```
@@ -158,7 +377,7 @@ class SpeakerNotesPlugin implements RecordingPlugin {
   optional = true;
   dependencies = [];
   
-  // Reference: src/overlay/speaker-notes.html + WindowManager speaker notes methods
+  // Reference: references/src/overlay/speaker-notes.html + WindowManager speaker notes methods
   // Working solution: Content-protected floating window with rich text editing
   
   async initialize(context: PluginContext) {
@@ -254,7 +473,7 @@ class RecordingEventBus extends EventEmitter {
 #### **Screen Capture Implementation**
 ```typescript
 // Reference: Current working implementation
-// src/renderer/services/CaptureService.ts - getScreenStream()
+// references/src/renderer/services/CaptureService.ts - getScreenStream()
 
 class ScreenCapturePlugin {
   async start(session: RecordingSession) {
@@ -281,7 +500,7 @@ class ScreenCapturePlugin {
 
 #### **Audio Mixer Implementation**
 ```typescript
-// Reference: ComposedRecordingService.ts - setupAudioProcessing()
+// Reference: references/src/renderer/services/ComposedRecordingService.ts - setupAudioProcessing()
 class AudioMixerPlugin {
   private audioContext: AudioContext;
   private mixedStream: MediaStream;
@@ -300,7 +519,7 @@ class AudioMixerPlugin {
 
 #### **Webcam Plugin Implementation**
 ```typescript
-// Reference: WebcamControls.tsx + WindowManager.ts
+// Reference: references/src/renderer/components/WebcamControls.tsx + references/src/main/services/WindowManager.ts
 class WebcamPlugin {
   private previewWindow: BrowserWindow;
   
@@ -321,7 +540,7 @@ class WebcamPlugin {
   }
   
   private async createFloatingWindow() {
-    // Reference: WindowManager.ts - createWebcamPreview()
+    // Reference: references/src/main/services/WindowManager.ts - createWebcamPreview()
     const margin = 24;
     const topRightX = workArea.x + workArea.width - windowSize - margin;
     const topRightY = workArea.y + margin;
@@ -432,10 +651,10 @@ src/
 ```typescript
 // Don't reinvent these:
 
-- FFmpeg binary detection & validation       → Copy from FFmpegProcessor.ts
-- macOS code signing & permissions          → Copy from main.ts
-- Audio level monitoring & visualization     → Copy from ComposedRecordingService.ts
-- Retina display scaling calculations        → Copy from VideoProcessor.ts
+- FFmpeg binary detection & validation       → Copy from references/src/renderer/services/FFmpegProcessor.ts
+- macOS code signing & permissions          → Copy from references/src/main/main.ts
+- Audio level monitoring & visualization     → Copy from references/src/renderer/services/ComposedRecordingService.ts
+- Retina display scaling calculations        → Copy from references/src/renderer/services/VideoProcessor.ts
 ```
 
 #### **3. Performance Optimizations**

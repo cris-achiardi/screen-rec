@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weave Animation Showcase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Lexend Deca', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Strand animation */
+        .twisting-strand {
+            position: absolute;
+            background-color: #5146E6;
+        }
+        
+        /* Strand 1: Starts at position 1 */
+        .strand-1 {
+            animation: strandTwist1 2s ease-in-out infinite;
+        }
+        
+        /* Strand 2: 20% offset */
+        .strand-2 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -0.4s; /* 20% offset */
+        }
+        
+        /* Strand 3: 40% offset */
+        .strand-3 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -0.8s; /* 40% offset */
+        }
+        
+        /* Strand 4: 60% offset */
+        .strand-4 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -1.2s; /* 60% offset */
+        }
+        
+        /* Strand 5: 80% offset */
+        .strand-5 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -1.6s; /* 80% offset */
+        }
+        
+        /* Strand 1: position 1 > position 2 > position 3 > shrink > grow */
+        @keyframes strandTwist1 {
+            0% { 
+                /* Position 1: Fully visible at start */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            20% { 
+                /* Position 2: 15x40px aligned to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+            40% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            60% { 
+                /* Position 3: Shrinking - 20% shrink */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            80% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            100% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+        }
+
+        /* Weave logo container styling */
+        .weave-logo-container {
+            display: flex;
+            align-items: center;
+            gap: 19.2px; /* 16px * 1.2 */
+            transform: scale(1.2);
+        }
+
+    </style>
+</head>
+<body>
+    <div class="weave-logo-container">
+        <!-- Animated Icon -->
+        <div class="relative" style="width: 56px; height: 60px;">
+            <div class="twisting-strand strand-1"></div>
+            <div class="twisting-strand strand-2"></div>
+            <div class="twisting-strand strand-3"></div>
+            <div class="twisting-strand strand-4"></div>
+            <div class="twisting-strand strand-5"></div>
+        </div>
+
+        <!-- Weave Text -->
+        <div style="width: 205.2px; height: 39.6px;">
+            <object data="assets/weave-logo-text.svg" type="image/svg+xml" class="w-full h-full">
+                <!-- Fallback text -->
+                <span class="text-white font-semibold text-4xl">weave</span>
+            </object>
+        </div>
+    </div>
+</body>
+</html>

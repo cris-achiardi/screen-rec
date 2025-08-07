@@ -12,8 +12,10 @@
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
+            gap: 40px;
         }
         
         /* Hover states using exact Figma design tokens */
@@ -82,9 +84,316 @@
         .primary-button:active {
             transform: translateY(1px);
         }
+
+        /* Strand animation */
+        .twisting-strand {
+            position: absolute;
+            background-color: #5146E6;
+        }
+        
+        /* Strand 1: Starts at position 1 */
+        .strand-1 {
+            animation: strandTwist1 2s ease-in-out infinite;
+        }
+        
+        /* Strand 2: 20% offset */
+        .strand-2 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -0.4s; /* 20% offset */
+        }
+        
+        /* Strand 3: 40% offset */
+        .strand-3 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -0.8s; /* 40% offset */
+        }
+        
+        /* Strand 4: 60% offset */
+        .strand-4 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -1.2s; /* 60% offset */
+        }
+        
+        /* Strand 5: 80% offset */
+        .strand-5 {
+            animation: strandTwist1 2s ease-in-out infinite;
+            animation-delay: -1.6s; /* 80% offset */
+        }
+        
+        
+        /* Strand 1: position 1 > position 2 > position 3 > shrink > grow */
+        @keyframes strandTwist1 {
+            0% { 
+                /* Position 1: Fully visible at start */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            20% { 
+                /* Position 2: 15x40px aligned to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+            40% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            60% { 
+                /* Position 3: Shrinking - 20% shrink */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            80% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            100% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+        }
+
+        /* Strand 2: should start at position 2 with 20% delay */
+        @keyframes strandTwist2 {
+            0% { 
+                /* Position 1: Should be at position 1 when strand 1 is at position 2 */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            20% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            40% { 
+                /* Position 3: Shrinking - 20% shrink */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            60% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            80% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            100% { 
+                /* Position 2: Back to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+        }
+
+        /* Strand 3: should start at position 3 with 40% delay */
+        @keyframes strandTwist3 {
+            0% { 
+                /* Position 3: Fully visible at start (starting position) */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            20% { 
+                /* Position 3: Shrinking - 20% shrink */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            40% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            60% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            80% { 
+                /* Position 2: 15x40px aligned to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+            100% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+        }
+
+        /* Strand 4: position 1 > position 2 > position 3 > shrink > grow (offset by 20%) */
+        @keyframes strandTwist4 {
+            0% { 
+                /* Position 1: Fully visible at start (when strand 1 is at position 2) */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            20% { 
+                /* Position 2: 15x40px aligned to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+            40% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            60% { 
+                /* Position 3: Shrinking - 20% shrink */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            80% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            100% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+        }
+
+        /* Strand 5: standard pattern starting at position 3 shrunk (80% offset) */
+        @keyframes strandTwist5 {
+            0% { 
+                /* Position 3: Already shrunk (starting position) */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+            20% { 
+                /* Position 1: Growing - 20% grow */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0);
+                transform-origin: top right;
+            }
+            40% { 
+                /* Position 1: Fully visible */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1);
+                transform-origin: top right;
+            }
+            60% { 
+                /* Position 2: 15x40px aligned to bottom center of 56x60px container */
+                width: 15px;
+                height: 40px;
+                border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1);
+                transform-origin: bottom center;
+            }
+            80% { 
+                /* Position 3: Fully visible - 20% transition */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1);
+                transform-origin: bottom left;
+            }
+            100% { 
+                /* Position 3: Shrinking - back to start */
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0);
+                transform-origin: bottom left;
+            }
+        }
+
+
     </style>
 </head>
 <body>
+    <!-- Five Strand Animation -->
+    <div class="relative" style="width: 56px; height: 60px;">
+        <div class="twisting-strand strand-1"></div>
+        <div class="twisting-strand strand-2"></div>
+        <div class="twisting-strand strand-3"></div>
+        <div class="twisting-strand strand-4"></div>
+        <div class="twisting-strand strand-5"></div>
+    </div>
+
     <div class="bg-[#1e1e1ee5] box-border flex flex-col items-start justify-start p-0 relative rounded-[20px] w-[280px] border border-[#363636]">
         <!-- Top Bar -->
         <div class="box-border flex flex-row gap-2 items-center justify-center p-4 relative w-full">

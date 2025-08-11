@@ -227,10 +227,11 @@ export const radius = { s: 8, m: 12 };
    export type WeaveRadius = keyof typeof radius;
    ```
 
-3. **Component Styling Approach**
-   - CSS-in-JS (styled-components/emotion) OR
-   - CSS Modules with token references OR
-   - CSS custom properties with class-based components
+3. **Component Styling Approach** (No CSS Frameworks)
+   - **Pure CSS-in-JS** (styled-components/emotion) with design tokens OR
+   - **CSS Modules** with token references OR
+   - **CSS custom properties** with vanilla CSS classes
+   - **No Tailwind, Bootstrap, or other CSS frameworks** - complete control
 
 ## Development Tools & Workflow
 

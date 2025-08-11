@@ -521,6 +521,40 @@ export const radius = { s: 8, m: 12 };
 
 **Plugin Integration**: All plugins will import and use these tokens directly for consistent styling.
 
+#### **Styling Approach: Pure CSS Design System**
+The Weave design system uses **no CSS frameworks** (no Tailwind, Bootstrap, etc.) to ensure complete control and precision:
+
+```typescript
+// Component styling approach:
+import { colors, typography, spacing, radius } from '../design-system/tokens';
+
+// CSS-in-JS or CSS Modules with design tokens:
+const buttonStyles = {
+  primary: {
+    backgroundColor: colors.brand.primary,
+    color: colors.text.primary,
+    fontFamily: typography.ui.button.fontFamily,
+    fontSize: typography.ui.button.fontSize,
+    padding: `${spacing[3]}px ${spacing[4]}px`,
+    borderRadius: radius.m
+  }
+};
+
+// Or CSS custom properties:
+:root {
+  --weave-color-brand-primary: #5146e6;
+  --weave-spacing-4: 12px;
+  --weave-radius-m: 12px;
+}
+```
+
+**Benefits:**
+- ✅ **Pixel-Perfect**: Exact match to Figma designs without framework constraints
+- ✅ **Performance**: No unused CSS, optimal bundle size
+- ✅ **Flexibility**: Complete control over styling approach per component
+- ✅ **Consistency**: All styling comes from centralized design tokens
+- ✅ **Future-Proof**: No framework dependencies to maintain or migrate
+
 #### **Success Criteria Before Architecture Implementation**
 - [ ] Complete design system with all required components
 - [ ] Storybook documentation showing all component variants  

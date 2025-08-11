@@ -24,12 +24,13 @@ Phase 5: Integration & Polish            (1 week)
 
 #### **Task 1.1: Foundation Setup** (2 days)
 - [ ] **1.1.1** Audit current design system folder structure
-- [ ] **1.1.2** Fix Tailwind integration with design tokens
-  - [ ] Update `tailwind.config.js` with all Figma tokens from `tokens.ts`
-  - [ ] Test token classes work correctly (`bg-surface-primary`, etc.)
+- [ ] **1.1.2** Setup pure design system styling approach
+  - [ ] Remove Tailwind dependencies - using own design system only
+  - [ ] Create CSS custom properties from `tokens.ts`
+  - [ ] Test design token classes work correctly
 - [ ] **1.1.3** Setup Storybook in current project
   - [ ] `npx storybook@latest init`
-  - [ ] Configure with TypeScript and Tailwind
+  - [ ] Configure with TypeScript and pure CSS
   - [ ] Create design system stories structure
 - [ ] **1.1.4** Setup testing framework
   - [ ] Add accessibility testing (@testing-library/jest-dom)
@@ -45,7 +46,7 @@ Phase 5: Integration & Polish            (1 week)
   - [ ] Write unit tests
 
 - [ ] **1.2.2** Button Component  
-  - [ ] Create Button component with class-variance-authority
+  - [ ] Create Button component with pure CSS and design tokens
   - [ ] Implement all variants: primary, secondary, ghost, destructive
   - [ ] Implement all sizes: default, sm, lg, icon
   - [ ] Add proper hover/focus/disabled states using design tokens

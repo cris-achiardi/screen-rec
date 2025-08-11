@@ -41,17 +41,13 @@ Build a complete, Figma-accurate design system **within current project** that c
    - 🔄 Improve: Component implementations 
    - ❌ Remove: Conflicting/unused files
 
-2. **Fix Tailwind Integration**
-   ```javascript
-   // tailwind.config.js - ensure all tokens work
-   module.exports = {
-     theme: {
-       extend: {
-         colors: {
-           // All our Figma tokens here
-         }
-       }
-     }
+2. **Setup Pure CSS Design System**
+   ```css
+   /* Generate CSS custom properties from tokens.ts */
+   :root {
+     --weave-color-brand-primary: #5146e6;
+     --weave-color-text-primary: #ffffff;
+     /* All our Figma tokens as custom properties */
    }
    ```
 
@@ -67,7 +63,8 @@ Build a complete, Figma-accurate design system **within current project** that c
    - Unit tests for interactive components
 
 #### Success Criteria:
-- [ ] All Figma tokens properly integrated with Tailwind
+- [ ] All Figma tokens converted to CSS custom properties
+- [ ] Pure CSS design system working without framework dependencies
 - [ ] Storybook running in current project
 - [ ] Testing framework setup
 - [ ] Clean component folder structure
@@ -115,7 +112,7 @@ Build a complete, Figma-accurate design system **within current project** that c
 
 3. **Component Build** (2-3 hours)
    - Build with TypeScript + proper props
-   - Use Tailwind classes with design tokens
+   - Use pure CSS with design token custom properties
    - Implement all variants and states
 
 4. **Storybook Story** (30 min)
@@ -239,7 +236,7 @@ src/design-system/
 ```bash
 # Add to existing project
 npm install @storybook/react @storybook/addon-essentials
-npm install class-variance-authority clsx tailwind-merge
+npm install class-variance-authority clsx
 npm install @testing-library/jest-dom @testing-library/user-event
 ```
 
@@ -255,8 +252,8 @@ npm install @testing-library/jest-dom @testing-library/user-event
 
 ### Potential Issues & Solutions:
 
-**Issue**: Tailwind conflicts with design tokens
-**Solution**: Create CSS custom properties as backup, use Tailwind for utilities only
+**Issue**: CSS framework conflicts with design tokens
+**Solution**: Use pure CSS with custom properties, no framework dependencies
 
 **Issue**: Components don't match Figma precisely
 **Solution**: Pixel-perfect validation process, use browser dev tools to measure
@@ -305,6 +302,18 @@ npm install @testing-library/jest-dom @testing-library/user-event
 - **Trigger**: Need components not in current scope
 - **Process**: Follow same component development process
 - **Priority**: Only build what's actually needed
+
+---
+
+## ⚡ **Critical Decision: No CSS Frameworks**
+
+**Weave Design System Philosophy**: Use **NO CSS frameworks** (Tailwind, Bootstrap, etc.) to ensure:
+- ✅ **Pixel-perfect** Figma accuracy without framework constraints
+- ✅ **Performance** optimization with zero unused CSS
+- ✅ **Complete control** over styling and behavior
+- ✅ **Future-proof** approach without framework dependencies
+
+**Implementation**: Pure CSS with design tokens via CSS custom properties or CSS-in-JS.
 
 ---
 

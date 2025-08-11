@@ -417,9 +417,134 @@ class SpeakerNotesPlugin implements RecordingPlugin {
 
 ---
 
+## 🎨 **Design System Foundation** ⭐ *REQUIRED BEFORE IMPLEMENTATION*
+
+### **Design System Prerequisites**
+Before implementing the plugin architecture, a complete design system must be built to ensure UI consistency and development efficiency.
+
+#### **Reference Documents**: 
+- `weave-design-system-pragmatic-gameplan.md` (Implementation plan)
+- `src/design-system/tokens.ts` (Figma design tokens foundation)
+
+#### **Design System Timeline** (5 weeks, completed before architecture implementation)
+```
+Week 1: Foundation + Core Components (Icon, Button, Typography, Switch, Containers)
+Week 2: Complex Components (Dropdown, Tabs, Modal, Inputs)  
+Week 3-4: Full Weave UI Implementation using design system
+Week 5: Polish, accessibility, and optimization
+```
+
+#### **Why Design System First**
+- ✅ **UI Consistency**: All plugins use same design language
+- ✅ **Development Speed**: Pre-built components accelerate plugin UI development
+- ✅ **Maintainability**: Centralized design decisions and token system
+- ✅ **Quality**: Figma-accurate components with accessibility compliance
+- ✅ **Efficiency**: No UI decisions during architecture implementation
+
+#### **Design System Integration Points**
+```typescript
+// All plugin UIs will use design system components and tokens:
+
+import { colors, typography, spacing, radius } from '../design-system/tokens';
+import { Button, Icon, Switch, ControlPanel } from '../design-system';
+
+class WebcamPlugin {
+  createFloatingWindow() {
+    // Uses: Design system components (Button, Icon, Switch)
+    // Uses: Design tokens (colors.brand.primary, spacing[4], radius.m)
+    // Uses: Typography tokens (typography.ui.button, typography.ui.label)
+    // Uses: Consistent interaction patterns
+  }
+}
+
+class SpeakerNotesPlugin {
+  createNotesInterface() {
+    // Uses: ControlPanel, Button, Icon components
+    // Uses: Color tokens (colors.surface.primary, colors.text.primary)
+    // Uses: Typography hierarchy (typography.display.heading, typography.ui.description)
+    // Uses: Spacing tokens (spacing[5], spacing[3]) for consistent layouts
+    // Uses: Accessibility patterns built into components
+  }
+}
+```
+
+#### **Component Requirements for Plugin Architecture**
+Based on the plugins outlined in this document, the design system must include:
+
+**Core UI Components:**
+- Button (all variants: primary, secondary, ghost, destructive)
+- Icon (Material Symbols integration)
+- Switch (for plugin enable/disable)
+- Typography (consistent text hierarchy)
+
+**Form Components:**
+- Dropdown (for settings and selections)
+- Input fields (for configuration)
+- Tabs (for settings organization)
+
+**Layout Components:**
+- ControlPanel (main container pattern)
+- ControlGroup (form organization)
+- Modal (for advanced settings)
+
+**Plugin-Specific Components:**
+- FloatingWindow base class (for webcam, speaker notes)
+- StatusIndicator (for plugin state)
+- DragHandle (for resizable elements)
+
+#### **Design Token Foundation** (`tokens.ts`)
+The existing `src/design-system/tokens.ts` provides the complete Figma-extracted foundation:
+
+```typescript
+// Proven token structure from Figma variables:
+export const colors = {
+  brand: { primary: '#5146e6', hover: '#401aca' },
+  text: { primary: '#ffffff', inverted: '#111111', disabled: '#ffffff66' },
+  interactive: { hover: '#111111', selectedBg: '#5146e666' },
+  surface: { primary: '#1e1e1ee5', subtle: '#ffffff33', ghost: '#1111111a' },
+  control: { waveform: '#26e589', off: '#ef1313' },
+  border: { primary: '#363636' }
+};
+
+export const typography = {
+  ui: {
+    button: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 500 },
+    label: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 300 },
+    labelEmphasis: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 500 },
+    description: { fontFamily: 'Lexend Deca', fontSize: 14, fontWeight: 300 }
+  }
+};
+
+export const spacing = { 0: 0, 1: 2, 2: 4, 3: 8, 4: 12, 5: 16, 6: 24, 7: 32 };
+export const radius = { s: 8, m: 12 };
+```
+
+**Plugin Integration**: All plugins will import and use these tokens directly for consistent styling.
+
+#### **Success Criteria Before Architecture Implementation**
+- [ ] Complete design system with all required components
+- [ ] Storybook documentation showing all component variants  
+- [ ] Design tokens (`tokens.ts`) properly integrated with styling approach
+- [ ] Components tested for accessibility compliance
+- [ ] UI patterns established for plugin enable/disable
+- [ ] Performance benchmarks established (component render times)
+- [ ] Token usage examples documented for plugin developers
+
+### **Implementation Dependency Chain**
+```
+1. Design System (5 weeks) → 
+2. Plugin Architecture (2 weeks) → 
+3. Plugin Implementation (4 weeks) → 
+4. Integration & Polish (2 weeks)
+
+Total: ~13 weeks for complete Weave rebuild
+```
+
+---
+
 ## 🔧 **Technical Implementation Plan**
 
-### **Phase 1: Core Foundation (Days 1-2)**
+### **Phase 1: Core Foundation (Days 1-2)** *After Design System Completion*
 
 #### **Plugin Manager System**
 ```typescript
@@ -707,7 +832,19 @@ PluginErrorManager {
 
 ## 🎯 **Development Checkpoints**
 
-### **Day 2 Checkpoint: Foundation**
+### **Week 5 Checkpoint: Design System Complete** ⭐ *PREREQUISITE*
+**Test**: All UI components ready for plugin implementation
+```typescript
+// Design system validation:
+import { Button, Icon, Switch, ControlPanel, Dropdown } from './design-system';
+
+// All components render correctly
+// Storybook shows all variants
+// Accessibility tests pass
+// Performance benchmarks met
+```
+
+### **Day 2 Checkpoint: Foundation** *(After Design System)*
 **Test**: Can load and unload plugins without errors
 ```typescript
 pluginManager.loadPlugin(new ScreenCapturePlugin());
@@ -715,7 +852,7 @@ pluginManager.loadPlugin(new WebcamPlugin());
 pluginManager.disablePlugin('webcam'); // Should work cleanly
 ```
 
-### **Day 4 Checkpoint: Core Recording**
+### **Day 4 Checkpoint: Core Recording** 
 **Test**: Can record fullscreen with just core plugins
 ```typescript
 // Webcam disabled, should still record perfectly
@@ -735,8 +872,8 @@ config.plugins.enabled = ['screen-capture', 'audio-mixer', 'webcam', 'area-selec
 **Test**: Plugin failures handled gracefully
 ```typescript
 // Simulate webcam permission denied
-// Should continue with screen-only recording
-// User gets clear feedback about disabled features
+// Should continue with screen-only recording  
+// User gets clear feedback about disabled features using design system components
 ```
 
 ---

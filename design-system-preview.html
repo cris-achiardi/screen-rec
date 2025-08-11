@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weave Design System Preview</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@100..900&display=swap" rel="stylesheet">
+    <!-- Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+    
+    <script>
+        // Configure Tailwind with design system tokens
+        tailwind.config = {
+            theme: {
+                fontFamily: {
+                    sans: ['Lexend Deca', 'system-ui', 'sans-serif'],
+                },
+                extend: {
+                    colors: {
+                        brand: {
+                            primary: '#5146e6',
+                            hover: '#401aca',
+                        },
+                        text: {
+                            primary: '#ffffff',
+                            inverted: '#111111',
+                            disabled: '#ffffff66',
+                        },
+                        interactive: {
+                            hover: '#111111',
+                            'selected-bg': '#5146e666',
+                        },
+                        surface: {
+                            primary: '#1e1e1ee5',
+                            subtle: '#ffffff33',
+                            ghost: '#1111111a',
+                            overlay: '#11111166',
+                        },
+                        control: {
+                            waveform: '#26e589',
+                            off: '#ef1313',
+                        },
+                        border: {
+                            primary: '#363636',
+                        },
+                    },
+                    spacing: {
+                        '0': '0px',
+                        '1': '2px',
+                        '2': '4px',
+                        '3': '8px',
+                        '4': '12px',
+                        '5': '16px',
+                        '6': '24px',
+                        '7': '32px',
+                    },
+                    borderRadius: {
+                        's': '8px',
+                        'm': '12px',
+                    },
+                    fontSize: {
+                        'display-heading': ['20px', { lineHeight: '1' }],
+                        'ui-button': ['16px', { lineHeight: '1.25' }],
+                        'ui-label': ['16px', { lineHeight: '1' }],
+                        'ui-description': ['14px', { lineHeight: '1' }],
+                        'xsmall-indicator': ['12px', { lineHeight: '1' }],
+                    },
+                    fontWeight: {
+                        'light': '300',
+                        'medium': '500',
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Lexend Deca', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 40px;
+            padding: 20px;
+        }
+        
+        /* Twisted thread animation */
+        .twisting-strand {
+            position: absolute;
+            background-color: #5146E6;
+            animation: strandTwist1 2s ease-in-out infinite;
+        }
+        .strand-1 { animation-delay: 0s; }
+        .strand-2 { animation-delay: -0.4s; }
+        .strand-3 { animation-delay: -0.8s; }
+        .strand-4 { animation-delay: -1.2s; }
+        .strand-5 { animation-delay: -1.6s; }
+        
+        @keyframes strandTwist1 {
+            0% { 
+                width: 15px; height: 40px; border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1); transform-origin: top right;
+            }
+            20% { 
+                width: 15px; height: 40px; border-radius: 7.5px 7.5px 7.5px 7.5px;
+                transform: translate(20.5px, 20px) scale(1); transform-origin: bottom center;
+            }
+            40% { 
+                width: 15px; height: 15px; border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(1); transform-origin: bottom left;
+            }
+            60% { 
+                width: 15px; height: 15px; border-radius: 7.5px 3px 7.5px 7.5px;
+                transform: translate(0px, 45px) scale(0); transform-origin: bottom left;
+            }
+            80% { 
+                width: 15px; height: 40px; border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(0); transform-origin: top right;
+            }
+            100% { 
+                width: 15px; height: 40px; border-radius: 7.5px 7.5px 7.5px 3px;
+                transform: translate(41px, 0px) scale(1); transform-origin: top right;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Utility function
+        function cn(...classes) {
+            return classes.filter(Boolean).join(' ');
+        }
+
+        // Icon Component
+        const Icon = ({ name, className, ...props }) => {
+            return React.createElement('span', {
+                className: cn('material-symbols-outlined select-none text-base', className),
+                ...props
+            }, name);
+        };
+
+        // Button Component
+        const Button = ({ variant = 'primary', size = 'default', className, children, ...props }) => {
+            const baseClasses = 'inline-flex items-center justify-center rounded-m font-medium text-ui-button transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
+            
+            const variants = {
+                primary: 'bg-brand-primary text-white hover:bg-brand-hover',
+                secondary: 'bg-surface-subtle text-text-primary hover:bg-interactive-hover',
+                ghost: 'hover:bg-surface-ghost text-text-primary',
+            };
+
+            const sizes = {
+                default: 'h-10 px-4 py-2',
+                full: 'w-full px-4 py-4',
+                icon: 'h-8 w-8 p-1',
+            };
+
+            return React.createElement('button', {
+                className: cn(baseClasses, variants[variant], sizes[size], className),
+                ...props
+            }, children);
+        };
+
+        // Switch Component
+        const Switch = ({ checked = false, onCheckedChange, className }) => {
+            return React.createElement('button', {
+                type: 'button',
+                role: 'switch',
+                'aria-checked': checked,
+                onClick: () => onCheckedChange?.(!checked),
+                className: cn(
+                    'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2',
+                    checked ? 'bg-brand-primary' : 'bg-surface-subtle',
+                    className
+                ),
+            }, React.createElement('span', {
+                className: cn(
+                    'pointer-events-none block h-5 w-5 rounded-full bg-white shadow-lg ring-0 transition-transform',
+                    checked ? 'translate-x-5' : 'translate-x-0'
+                ),
+            }));
+        };
+
+        // Dropdown Component
+        const Dropdown = ({ options = [], value, onChange, placeholder = 'Select...', className }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const selectedOption = options.find(option => option.value === value);
+
+            return React.createElement('div', { className: 'relative' },
+                React.createElement('button', {
+                    type: 'button',
+                    onClick: () => setIsOpen(!isOpen),
+                    className: cn(
+                        'flex h-10 w-full items-center justify-between rounded-m border border-border-primary bg-surface-primary px-3 py-2',
+                        'text-ui-label text-text-primary placeholder:text-text-disabled',
+                        'focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2',
+                        className
+                    ),
+                },
+                    React.createElement('span', { className: 'truncate' },
+                        selectedOption?.label || placeholder
+                    ),
+                    React.createElement(Icon, {
+                        name: 'expand_more',
+                        className: cn('h-4 w-4 transition-transform', isOpen && 'rotate-180')
+                    })
+                ),
+                isOpen && React.createElement('div', {
+                    className: 'absolute top-full z-50 mt-1 w-full rounded-m border border-border-primary bg-surface-primary shadow-lg'
+                },
+                    React.createElement('div', { className: 'max-h-60 overflow-auto p-1' },
+                        options.map((option) =>
+                            React.createElement('button', {
+                                key: option.value,
+                                type: 'button',
+                                onClick: () => {
+                                    onChange?.(option.value);
+                                    setIsOpen(false);
+                                },
+                                className: cn(
+                                    'relative flex w-full cursor-default select-none items-center rounded-s px-2 py-1.5 text-ui-label text-text-primary outline-none',
+                                    'hover:bg-interactive-selected-bg focus:bg-interactive-selected-bg',
+                                    value === option.value && 'bg-interactive-selected-bg'
+                                ),
+                            }, option.label)
+                        )
+                    )
+                )
+            );
+        };
+
+        // Control Panel Component
+        const ControlPanel = ({ title, children, className }) => {
+            return React.createElement('div', {
+                className: cn(
+                    'rounded-m border border-border-primary bg-surface-primary p-4',
+                    className
+                ),
+            },
+                title && React.createElement('h3', {
+                    className: 'mb-3 text-ui-label font-medium text-text-primary'
+                }, title),
+                children
+            );
+        };
+
+        // Main App Component
+        const WeaveApp = () => {
+            const [micEnabled, setMicEnabled] = useState(true);
+            const [cameraEnabled, setCameraEnabled] = useState(false);
+            const [quality, setQuality] = useState('1080p');
+            const [isRecording, setIsRecording] = useState(false);
+            const [activePanel, setActivePanel] = useState(null);
+            const [selectedCamera, setSelectedCamera] = useState('off');
+            const [selectedMic, setSelectedMic] = useState('default');
+            const [cropPreset, setCropPreset] = useState('4:3-landscape');
+
+            const qualityOptions = [
+                { value: '720p', label: '720p HD' },
+                { value: '1080p', label: '1080p HD' },
+                { value: '4k', label: '4K Ultra HD' },
+            ];
+
+            const handlePanelToggle = (panelId) => {
+                setActivePanel(activePanel === panelId ? null : panelId);
+            };
+
+            return React.createElement('div', { className: 'flex flex-col lg:flex-row gap-8 items-start justify-center w-full max-w-7xl relative' },
+                // Twisted Thread Logo Animation
+                React.createElement('div', { className: 'relative', style: { width: '56px', height: '60px' } },
+                    React.createElement('div', { className: 'twisting-strand strand-1' }),
+                    React.createElement('div', { className: 'twisting-strand strand-2' }),
+                    React.createElement('div', { className: 'twisting-strand strand-3' }),
+                    React.createElement('div', { className: 'twisting-strand strand-4' }),
+                    React.createElement('div', { className: 'twisting-strand strand-5' })
+                ),
+
+                // Original Weave UI (using raw HTML for comparison)
+                React.createElement('div', { className: 'bg-surface-primary border border-border-primary rounded-[20px] w-[280px] flex flex-col' },
+                    // Header
+                    React.createElement('div', { className: 'flex items-center justify-between p-4' },
+                        React.createElement(Button, {
+                            variant: 'ghost',
+                            size: 'icon',
+                            className: 'rounded-xl'
+                        }, React.createElement(Icon, { name: 'close' })),
+                        React.createElement('div', { className: 'flex-1 text-center text-text-primary font-medium' }, 'weave'),
+                        React.createElement(Button, {
+                            variant: 'ghost',
+                            size: 'icon',
+                            className: 'rounded-xl'
+                        }, React.createElement(Icon, { name: 'more_horiz' }))
+                    ),
+                    
+                    // Divider
+                    React.createElement('div', { className: 'border-t border-border-primary' }),
+                    
+                    // Content
+                    React.createElement('div', { className: 'flex flex-col gap-3 p-4' },
+                        // Full Screen Button
+                        React.createElement(Button, {
+                            variant: 'secondary',
+                            size: 'full',
+                            className: 'justify-start gap-2 bg-interactive-hover hover:bg-interactive-hover/80'
+                        },
+                            React.createElement(Icon, { name: 'desktop_mac' }),
+                            'Full Screen'
+                        ),
+                        
+                        // Camera Button
+                        React.createElement(Button, {
+                            variant: 'secondary',
+                            size: 'full',
+                            className: 'justify-start gap-2 bg-interactive-hover hover:bg-interactive-hover/80'
+                        },
+                            React.createElement(Icon, {
+                                name: cameraEnabled ? 'videocam' : 'videocam_off',
+                                className: cameraEnabled ? 'text-control-waveform' : 'text-control-off'
+                            }),
+                            cameraEnabled ? 'Camera On' : 'Camera Off'
+                        ),
+                        
+                        // Microphone Button
+                        React.createElement(Button, {
+                            variant: 'secondary',
+                            size: 'full',
+                            className: 'justify-start gap-2 bg-interactive-hover hover:bg-interactive-hover/80'
+                        },
+                            React.createElement(Icon, {
+                                name: micEnabled ? 'mic' : 'mic_off',
+                                className: micEnabled ? 'text-control-waveform' : 'text-control-off'
+                            }),
+                            React.createElement('span', { className: 'flex-1 text-left truncate' },
+                                'Default - Micrófono del Macbook Pro'
+                            )
+                        ),
+                        
+                        // Notes Button
+                        React.createElement(Button, {
+                            variant: 'secondary',
+                            size: 'full',
+                            className: 'justify-start gap-2 bg-interactive-hover hover:bg-interactive-hover/80'
+                        },
+                            React.createElement(Icon, { name: 'article' }),
+                            'Notes'
+                        ),
+                        
+                        // Start Recording Button
+                        React.createElement(Button, {
+                            variant: 'primary',
+                            size: 'full',
+                            onClick: () => setIsRecording(!isRecording),
+                            className: isRecording ? 'bg-control-off hover:bg-control-off/90' : ''
+                        },
+                            React.createElement(Icon, { name: isRecording ? 'stop' : 'play_arrow' }),
+                            isRecording ? 'Stop Recording' : 'Start Recording'
+                        ),
+                        
+                        // Recording limit text
+                        React.createElement('p', {
+                            className: 'text-ui-description text-text-disabled text-center font-light'
+                        }, '10 min recording limit')
+                    )
+                ),
+
+                // Design System Showcase
+                React.createElement('div', { className: 'flex flex-col gap-6 w-full max-w-md' },
+                    React.createElement(ControlPanel, { title: 'Recording Settings' },
+                        React.createElement('div', { className: 'space-y-4' },
+                            React.createElement('div', { className: 'flex items-center justify-between' },
+                                React.createElement('span', { className: 'text-ui-label text-text-primary' }, 'Camera'),
+                                React.createElement(Switch, {
+                                    checked: cameraEnabled,
+                                    onCheckedChange: setCameraEnabled
+                                })
+                            ),
+                            React.createElement('div', { className: 'flex items-center justify-between' },
+                                React.createElement('span', { className: 'text-ui-label text-text-primary' }, 'Microphone'),
+                                React.createElement(Switch, {
+                                    checked: micEnabled,
+                                    onCheckedChange: setMicEnabled
+                                })
+                            ),
+                            React.createElement('div', { className: 'space-y-2' },
+                                React.createElement('label', { className: 'text-ui-label text-text-primary' }, 'Quality'),
+                                React.createElement(Dropdown, {
+                                    options: qualityOptions,
+                                    value: quality,
+                                    onChange: setQuality
+                                })
+                            )
+                        )
+                    ),
+
+                    React.createElement(ControlPanel, { title: 'Design System Components' },
+                        React.createElement('div', { className: 'space-y-4' },
+                            React.createElement('div', { className: 'flex gap-2 flex-wrap' },
+                                React.createElement(Button, { variant: 'primary' }, 'Primary'),
+                                React.createElement(Button, { variant: 'secondary' }, 'Secondary'),
+                                React.createElement(Button, { variant: 'ghost' }, 'Ghost')
+                            ),
+                            React.createElement('div', { className: 'grid grid-cols-6 gap-2' },
+                                ['play_arrow', 'pause', 'stop', 'settings', 'mic', 'videocam'].map(iconName =>
+                                    React.createElement('div', {
+                                        key: iconName,
+                                        className: 'flex items-center justify-center p-2 bg-surface-subtle rounded-s'
+                                    },
+                                        React.createElement(Icon, { name: iconName })
+                                    )
+                                )
+                            ),
+                            React.createElement('div', { className: 'text-xsmall-indicator text-text-disabled' },
+                                'All components use Figma design tokens'
+                            )
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(React.createElement(WeaveApp), document.getElementById('root'));
+    </script>
+</body>
+</html>

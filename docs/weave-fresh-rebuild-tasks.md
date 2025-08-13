@@ -1,15 +1,15 @@
 # Weave Fresh Rebuild - Task Breakdown
 
 **Based on**: `fresh-rebuild-architecture.md`  
-**Total Timeline**: ~13 weeks  
-**Objective**: Complete modular rebuild with design system foundation
+**Total Timeline**: ~9 weeks (4 weeks faster with Tamagui)  
+**Objective**: Complete modular rebuild with Tamagui design system foundation
 
 ---
 
 ## 📋 **Phase Overview**
 
 ```
-Phase 1: Design System Foundation        (5 weeks)
+Phase 1: Tamagui Design System Setup     (1 week)
 Phase 2: Project Setup & Architecture    (2 weeks) 
 Phase 3: Core Plugin Development         (3 weeks)
 Phase 4: Optional Plugin Development     (2 weeks)
@@ -18,223 +18,91 @@ Phase 5: Integration & Polish            (1 week)
 
 ---
 
-## 🎨 **Phase 1: Design System Foundation** (5 weeks)
+## 🎨 **Phase 1: Tamagui Design System Setup** (1 week)
 
-### **Week 1: Foundation & Core Components**
+### **Week 1: Tamagui Integration & Component Customization**
 
-#### **Task 1.1: Foundation Setup** (2 days)
-- [ ] **1.1.1** Audit current design system folder structure
-- [ ] **1.1.2** Setup pure design system styling approach
-  - [ ] Remove Tailwind dependencies - using own design system only
-  - [ ] Create CSS custom properties from `tokens.ts`
-  - [ ] Test design token classes work correctly
-- [ ] **1.1.3** Setup Storybook in current project
+#### **Task 1.1: Tamagui Core Foundation** (1 day)
+- [ ] **1.1.1** Install and configure Tamagui Core
+  - [ ] `npm install @tamagui/core @tamagui/config`
+  - [ ] Create `tamagui.config.ts` with base configuration
+  - [ ] Setup TamaguiProvider in main app
+  - [ ] Test basic styling system works
+
+- [ ] **1.1.2** Map existing design tokens to Tamagui theme
+  - [ ] Map `colors.brand.primary` → `theme.brand`
+  - [ ] Map `colors.text.primary` → `theme.color` 
+  - [ ] Map `spacing[4]` → `theme.space.$4`
+  - [ ] Map `typography.ui.button` → font configuration
+  - [ ] Create `weave_dark` theme with all existing tokens
+  - [ ] Test theme system applies values correctly
+
+#### **Task 1.2: Tamagui UI Primitives** (2 days)
+- [ ] **1.2.1** Install Tamagui UI components
+  - [ ] `npm install tamagui` (includes all UI primitives)
+  - [ ] Import and test core primitives: `Button`, `Switch`, `ListItem`, `Select`, `Slider`, `Dialog`, `Sheet`
+  - [ ] Setup Storybook for component testing and validation
   - [ ] `npx storybook@latest init`
-  - [ ] Configure with TypeScript and pure CSS
-  - [ ] Create design system stories structure
-- [ ] **1.1.4** Setup testing framework
-  - [ ] Add accessibility testing (@testing-library/jest-dom)
-  - [ ] Add visual regression testing setup
-  - [ ] Add component unit testing
+  - [ ] Configure Storybook with TamaguiProvider
 
-#### **Task 1.2: Core Components Development** (3 days)
-- [ ] **1.2.1** Icon Component (Material Symbols)
-  - [ ] Create Icon component with size variants (sm, md, lg, xl)
-  - [ ] Add Material Symbols integration
-  - [ ] Create Storybook story with all icon examples
-  - [ ] Add accessibility support (aria-labels)
-  - [ ] Write unit tests
+- [ ] **1.2.2** Validate primitives with Weave theme
+  - [ ] Create Storybook stories for each primitive component
+  - [ ] Test `Button` with Weave theme colors and variants
+  - [ ] Test `Switch` with Weave theme styling
+  - [ ] Test `ListItem` rendering with Weave theme
+  - [ ] Test `Select`, `Slider`, `Dialog`, `Sheet` with theme
+  - [ ] Verify all primitives work in Electron environment
 
-- [ ] **1.2.2** Button Component  
-  - [ ] Create Button component with pure CSS and design tokens
-  - [ ] Implement all variants: primary, secondary, ghost, destructive
-  - [ ] Implement all sizes: default, sm, lg, icon
-  - [ ] Add proper hover/focus/disabled states using design tokens
-  - [ ] Add loading state with spinner
-  - [ ] Create comprehensive Storybook story
-  - [ ] Write interaction tests
+#### **Task 1.3: Custom Variants & Complex Components** (3 days) ⭐ *CRITICAL*
+- [ ] **1.3.1** WeaveListItem - Custom variants (80% of Weave UI)
+  - [ ] **Navigation variant**: Settings, Updates, Help menu items
+  - [ ] **Device variant**: Camera/Mic selection with active states  
+  - [ ] **Toggle variant**: Speaker Notes with Switch integration
+  - [ ] **Selection variant**: Full screen, Custom size options
+  - [ ] Create comprehensive Storybook story showing all variants
 
-- [ ] **1.2.3** Typography Components
-  - [ ] Create typography components for all token styles
-  - [ ] Implement Display heading, UI button, UI label, UI description
-  - [ ] Ensure proper line heights and font weights from tokens
-  - [ ] Add responsive sizing support
-  - [ ] Create typography showcase in Storybook
-  - [ ] Test with different text lengths
+- [ ] **1.3.2** WeaveButton - Custom variants for recording controls
+  - [ ] **Record button**: Circular red button variant
+  - [ ] **Stop button**: Square stop button variant
+  - [ ] **Floating controls**: Backdrop blur button variant
+  - [ ] **Icon buttons**: Compact icon-only variant  
+  - [ ] Create Storybook story showing all recording button variants
 
-- [ ] **1.2.4** Switch Component
-  - [ ] Create Switch component with on/off states
-  - [ ] Add smooth animations using design tokens
-  - [ ] Implement disabled state
-  - [ ] Add keyboard navigation support
-  - [ ] Create Storybook story with all states
-  - [ ] Write accessibility tests
-
-- [ ] **1.2.5** Container Components
-  - [ ] Create ControlPanel component with proper spacing
-  - [ ] Create ControlGroup component for form organization
-  - [ ] Use design tokens for spacing, borders, and colors
-  - [ ] Add responsive behavior
-  - [ ] Create layout examples in Storybook
-  - [ ] Test with various content types
-
-### **Week 2: Complex Components**
-
-#### **Task 2.1: Form Components** (3 days)
-- [ ] **2.1.1** Dropdown/Select Component
-  - [ ] Create custom styled dropdown using design tokens
-  - [ ] Add search functionality if needed
-  - [ ] Implement keyboard navigation (arrow keys, enter, escape)
-  - [ ] Add loading states for async options
-  - [ ] Handle option groups and disabled options
-  - [ ] Create comprehensive Storybook story
-  - [ ] Write interaction and accessibility tests
-
-- [ ] **2.1.2** Input Fields (if needed)
-  - [ ] Create styled text inputs with design tokens
-  - [ ] Implement error states and validation display
-  - [ ] Add label integration and floating labels
-  - [ ] Support different input types (text, password, number)
-  - [ ] Create Storybook examples
-  - [ ] Test form integration
-
-#### **Task 2.2: Navigation Components** (2 days)
-- [ ] **2.2.1** Tabs Component
-  - [ ] Create Tab list and Tab content components
-  - [ ] Implement active state indicators using design tokens
-  - [ ] Add keyboard navigation (arrow keys, home, end)
-  - [ ] Support controlled and uncontrolled modes
-  - [ ] Add disabled tabs support
-  - [ ] Create Storybook story with multiple examples
-  - [ ] Write navigation tests
-
-- [ ] **2.2.2** Modal/Dialog (if needed)
-  - [ ] Create Modal component with backdrop
-  - [ ] Implement focus management and focus trap
-  - [ ] Add close on escape and backdrop click
-  - [ ] Ensure accessibility compliance (aria-modal, role="dialog")
-  - [ ] Add animation support using design tokens
-  - [ ] Create Storybook examples
-  - [ ] Test with screen readers
-
-### **Week 3-4: Weave UI Implementation**
-
-#### **Task 3.1: Main UI Panel** (3 days)
-- [ ] **3.1.1** Replace existing buttons with design system Button
-  - [ ] Update all main UI buttons to use Button component
-  - [ ] Apply proper variants (primary for recording, secondary for options)
-  - [ ] Ensure icon integration works correctly
-  - [ ] Test all button interactions
-
-- [ ] **3.1.2** Implement proper Icon components
-  - [ ] Replace all inline SVGs with Icon component
-  - [ ] Use Material Symbols for all icons
-  - [ ] Ensure proper sizing and colors using tokens
-  - [ ] Test icon rendering performance
-
-- [ ] **3.1.3** Apply consistent spacing with design tokens
-  - [ ] Replace hardcoded spacing with token classes
-  - [ ] Ensure proper gaps between elements
-  - [ ] Test responsive behavior
-  - [ ] Validate against Figma designs
-
-#### **Task 3.2: Options Panels** (3 days)
-- [ ] **3.2.1** Build options panels with ControlPanel components
-  - [ ] Settings panel using ControlPanel and ControlGroup
-  - [ ] Camera options panel with proper organization
-  - [ ] Microphone options panel with device selection
-  - [ ] Full screen options with crop presets
-  - [ ] Speaker notes panel
-
-- [ ] **3.2.2** Implement Dropdown components for device selection
-  - [ ] Camera device dropdown with proper options
-  - [ ] Microphone device dropdown
-  - [ ] Quality selection dropdown
-  - [ ] Crop preset selection
-  - [ ] Test all dropdown interactions
-
-- [ ] **3.2.3** Add Switch components for toggles
-  - [ ] Camera on/off switch with proper state management
-  - [ ] Microphone on/off switch
-  - [ ] Feature enable/disable switches
-  - [ ] Ensure proper state synchronization
-
-#### **Task 3.3: Interactive Panel System** (2 days)
-- [ ] **3.3.1** Implement panel toggle system
-  - [ ] Create state management for active panel
-  - [ ] Ensure only one panel open at a time
-  - [ ] Add proper visual indicators for active buttons
-  - [ ] Handle panel positioning and alignment
-
-- [ ] **3.3.2** Add panel animations and transitions
-  - [ ] Smooth panel open/close animations
-  - [ ] Button highlight animations using design tokens
-  - [ ] Ensure animations don't impact performance
-  - [ ] Test on different screen sizes
-
-### **Week 5: Polish & Accessibility**
-
-#### **Task 5.1: Accessibility Implementation** (2 days)
-- [ ] **5.1.1** Keyboard navigation throughout UI
-  - [ ] Tab order optimization
-  - [ ] Enter and space key handling
-  - [ ] Escape key for closing panels
-  - [ ] Arrow key navigation where appropriate
-
-- [ ] **5.1.2** Screen reader support
-  - [ ] Proper aria-labels for all interactive elements
-  - [ ] aria-expanded for panels and dropdowns
-  - [ ] Live regions for dynamic content
-  - [ ] Test with VoiceOver (macOS) and NVDA (Windows)
-
-#### **Task 5.2: Performance & Optimization** (2 days)
-- [ ] **5.2.1** Component performance optimization
-  - [ ] Measure component render times
-  - [ ] Optimize re-renders with React.memo where needed
-  - [ ] Lazy load heavy components
-  - [ ] Bundle size analysis
-
-- [ ] **5.2.2** Visual polish and bug fixes
-  - [ ] Fix any visual inconsistencies with Figma
-  - [ ] Ensure proper color contrast ratios
-  - [ ] Test all hover and focus states
-  - [ ] Cross-browser testing (Chrome, Firefox, Safari)
-
-#### **Task 5.3: Documentation & Style Guide** (1 day)
-- [ ] **5.3.1** Complete Storybook documentation
-  - [ ] Add usage examples for all components
-  - [ ] Document component props and variants
-  - [ ] Create design system style guide page
-  - [ ] Add token documentation
+- [ ] **1.3.3** Complex UI patterns using primitives
+  - [ ] Main UI → Side Options Panel using `Sheet` + `WeaveListItem`
+  - [ ] Settings window using `Dialog` + `WeaveListItem` + `Switch`
+  - [ ] Speaker Notes opacity control using `Slider` + `WeaveListItem`
+  - [ ] Create Storybook stories for each complex pattern
+  - [ ] Test all interactions and state changes work correctly
 
 ---
 
 ## 🏗️ **Phase 2: Project Setup & Architecture** (2 weeks)
 
-### **Week 6: Project Foundation**
+### **Week 2: Project Foundation**
 
-#### **Task 6.1: New Project Setup** (2 days)
-- [ ] **6.1.1** Create new Weave project structure
+#### **Task 2.1: New Project Setup** (2 days)
+- [ ] **2.1.1** Create new Weave project structure
   ```bash
   # Create new project
   npx create-react-app weave --template typescript
   # or
   npm create vite@latest weave -- --template react-ts
   ```
-- [ ] **6.1.2** Setup references folder
+- [ ] **2.1.2** Setup references folder
   - [ ] Copy entire current ScreenRec Pro codebase to `references/`
   - [ ] Add `references/` to `.gitignore`
   - [ ] Verify access to all reference implementations
   - [ ] Document reference file paths in README
 
-- [ ] **6.1.3** Copy design system to new project
-  - [ ] Copy complete `src/design-system/` folder
-  - [ ] Copy `tokens.ts` and ensure imports work
-  - [ ] Copy Storybook configuration
-  - [ ] Test all components render in new project
+- [ ] **2.1.3** Migrate Tamagui setup to new project
+  - [ ] Copy Tamagui configuration and theme
+  - [ ] Copy WeaveListItem and custom Button variants
+  - [ ] Test all Tamagui components render in new project
+  - [ ] Verify theme system works correctly
 
-#### **Task 6.2: Core Architecture Setup** (3 days)
-- [ ] **6.2.1** Plugin System Foundation
+#### **Task 2.2: Core Architecture Setup** (3 days)
+- [ ] **2.2.1** Plugin System Foundation
   - [ ] Create `src/core/` folder structure
   - [ ] Implement `PluginManager.ts` class
   - [ ] Create `Plugin.ts` interface definitions
@@ -242,24 +110,24 @@ Phase 5: Integration & Polish            (1 week)
   - [ ] Add plugin loading and dependency checking
   - [ ] Write unit tests for plugin system
 
-- [ ] **6.2.2** Recording Orchestrator
+- [ ] **2.2.2** Recording Orchestrator
   - [ ] Create `RecordingOrchestrator.ts` class
   - [ ] Implement recording session management
   - [ ] Add plugin lifecycle coordination
   - [ ] Create error handling system for plugin failures
   - [ ] Add graceful degradation for optional plugins
 
-- [ ] **6.2.3** Configuration System
+- [ ] **2.2.3** Configuration System
   - [ ] Create `AppConfig.ts` with plugin configuration
   - [ ] Implement `defaults.ts` with default plugin setup
   - [ ] Add configuration validation
-  - [ ] Create configuration UI components using design system
+  - [ ] Create configuration UI using WeaveListItem toggles
   - [ ] Test plugin enable/disable functionality
 
-### **Week 7: Platform Abstraction**
+### **Week 3: Platform Abstraction**
 
-#### **Task 7.1: Cross-Platform Foundation** (3 days)
-- [ ] **7.1.1** Platform Service Plugin
+#### **Task 3.1: Cross-Platform Foundation** (3 days)
+- [ ] **3.1.1** Platform Service Plugin
   - [ ] Create `PlatformService.ts` plugin
   - [ ] Abstract macOS-specific permission handling
   - [ ] Abstract Windows permission handling (direct getUserMedia)
@@ -267,21 +135,21 @@ Phase 5: Integration & Polish            (1 week)
   - [ ] Abstract file system path handling
   - [ ] Test on both macOS and Windows
 
-- [ ] **7.1.2** Build System Configuration
+- [ ] **3.1.2** Build System Configuration
   - [ ] Update `forge.config.ts` for multi-platform builds
   - [ ] Configure Windows installer (MakerSquirrel)
   - [ ] Configure macOS app bundle (MakerZIP)
   - [ ] Setup platform-specific build scripts
   - [ ] Test cross-platform building
 
-#### **Task 7.2: Plugin Template & Documentation** (2 days)
-- [ ] **7.2.1** Plugin Development Template
+#### **Task 3.2: Plugin Template & Documentation** (2 days)
+- [ ] **3.2.1** Plugin Development Template
   - [ ] Create plugin template with boilerplate code
   - [ ] Document plugin interface and lifecycle
   - [ ] Create examples for common plugin patterns
   - [ ] Add TypeScript types for plugin development
 
-- [ ] **7.2.2** Development Tools Setup
+- [ ] **3.2.2** Development Tools Setup
   - [ ] Setup hot reloading for plugin development
   - [ ] Add plugin debugging tools
   - [ ] Create plugin testing utilities
@@ -510,31 +378,31 @@ Phase 5: Integration & Polish            (1 week)
 
 ## 🎯 **Success Checkpoints**
 
-### **Week 5: Design System Complete**
-- [ ] All UI components built and tested
-- [ ] Storybook documentation complete
-- [ ] Accessibility compliance verified
-- [ ] Performance benchmarks met
+### **Week 1: Tamagui Design System Complete** ⭐
+- [ ] WeaveListItem variants working (80% of UI foundation)
+- [ ] Custom Button variants for recording controls
+- [ ] Tamagui theme configured with existing tokens
+- [ ] UI state transitions implemented
 
-### **Week 7: Architecture Foundation Ready**
+### **Week 3: Architecture Foundation Ready**
 - [ ] Plugin system functional
 - [ ] Core architecture tested
 - [ ] Cross-platform abstraction working
-- [ ] Configuration system operational
+- [ ] Configuration system operational with WeaveListItem UI
 
-### **Week 10: Core Recording Functional**
+### **Week 6: Core Recording Functional**
 - [ ] Screen capture + audio + file management working
 - [ ] Performance targets met (≤30% CPU)
 - [ ] Basic recording functionality matches current build
 - [ ] Plugin enable/disable working correctly
 
-### **Week 12: Feature Parity Achieved**
+### **Week 8: Feature Parity Achieved**
 - [ ] All current features working in modular form
 - [ ] Optional plugins fully functional
-- [ ] UI consistency maintained with design system
+- [ ] UI consistency maintained with Tamagui components
 - [ ] Cross-platform compatibility verified
 
-### **Week 13: Production Ready**
+### **Week 9: Production Ready**
 - [ ] Complete system tested and optimized
 - [ ] Documentation complete
 - [ ] Deployment ready
@@ -544,11 +412,11 @@ Phase 5: Integration & Polish            (1 week)
 
 ## 📊 **Resource Allocation**
 
-### **Development Time Distribution**
-- **Design System**: 38% (5/13 weeks)
-- **Core Architecture**: 23% (3/13 weeks)  
-- **Plugin Development**: 31% (4/13 weeks)
-- **Integration & Polish**: 8% (1/13 weeks)
+### **Development Time Distribution** (9 weeks total, 4 weeks faster with Tamagui)
+- **Tamagui Design System**: 11% (1/9 weeks) - *was 38% with custom approach*
+- **Core Architecture**: 33% (3/9 weeks)  
+- **Plugin Development**: 44% (4/9 weeks)
+- **Integration & Polish**: 11% (1/9 weeks)
 
 ### **Risk Mitigation**
 - **Buffer Time**: Built into each phase for unexpected issues
@@ -557,10 +425,17 @@ Phase 5: Integration & Polish            (1 week)
 - **Incremental Testing**: Test components and plugins continuously
 
 ### **Dependencies**
-- **Critical Path**: Design System → Architecture → Core Plugins → Integration
-- **Parallel Work**: Platform abstraction can be developed alongside design system
-- **External Dependencies**: FFmpeg binary, Material Symbols fonts, platform APIs
+- **Critical Path**: Tamagui Setup → Architecture → Core Plugins → Integration
+- **Parallel Work**: Platform abstraction can be developed alongside Tamagui setup
+- **External Dependencies**: FFmpeg binary, Tamagui packages, platform APIs
+
+### **Key Benefits of Tamagui Approach**
+- ✅ **4 weeks faster**: 1 week vs 5 weeks for UI foundation
+- ✅ **ListItem-focused**: 80% of Weave UI is ListItem variants - perfect match
+- ✅ **Production ready**: Battle-tested components with accessibility built-in
+- ✅ **Performance**: Compile-time optimizations for 0-runtime CSS
+- ✅ **Theme preservation**: All existing design tokens preserved in Tamagui format
 
 ---
 
-*This task breakdown provides a comprehensive roadmap for the complete Weave fresh rebuild, ensuring systematic progress from design system foundation through final deployment.*
+*This task breakdown provides a comprehensive roadmap for the complete Weave fresh rebuild using Tamagui, ensuring systematic progress from design system setup through final deployment with significant time savings.*

@@ -417,161 +417,211 @@ class SpeakerNotesPlugin implements RecordingPlugin {
 
 ---
 
-## 🎨 **Design System Foundation** ⭐ *REQUIRED BEFORE IMPLEMENTATION*
+## 🎨 **Tamagui Design System Foundation** ⭐ *INTEGRATED APPROACH*
 
-### **Design System Prerequisites**
-Before implementing the plugin architecture, a complete design system must be built to ensure UI consistency and development efficiency.
+### **Tamagui Core + UI Components**
+Weave will use **Tamagui Core** for styling primitives and **Tamagui UI** for pre-built components, providing a comprehensive design system foundation without the need for custom component development.
 
-#### **Reference Documents**: 
-- `weave-design-system-pragmatic-gameplan.md` (Implementation plan)
-- `src/design-system/tokens.ts` (Figma design tokens foundation)
+#### **Tamagui Integration Benefits**
+- ✅ **Production Ready**: Battle-tested component library with accessibility built-in
+- ✅ **Performance Optimized**: Compile-time optimization for 0-runtime CSS
+- ✅ **Cross-Platform Ready**: Designed for React Native and web compatibility
+- ✅ **Theming System**: Built-in theme management and customization
+- ✅ **Developer Experience**: TypeScript support, responsive design, animation system
 
-#### **Design System Timeline** (5 weeks, completed before architecture implementation)
+#### **Installation & Setup**
+```bash
+npm install tamagui @tamagui/core @tamagui/config
 ```
-Week 1: Foundation + Core Components (Icon, Button, Typography, Switch, Containers)
-Week 2: Complex Components (Dropdown, Tabs, Modal, Inputs)  
-Week 3-4: Full Weave UI Implementation using design system
-Week 5: Polish, accessibility, and optimization
-```
 
-#### **Why Design System First**
-- ✅ **UI Consistency**: All plugins use same design language
-- ✅ **Development Speed**: Pre-built components accelerate plugin UI development
-- ✅ **Maintainability**: Centralized design decisions and token system
-- ✅ **Quality**: Figma-accurate components with accessibility compliance
-- ✅ **Efficiency**: No UI decisions during architecture implementation
-
-#### **Design System Integration Points**
+#### **Configuration Integration**
 ```typescript
-// All plugin UIs will use design system components and tokens:
+// tamagui.config.ts
+import { createTamagui } from '@tamagui/core'
+import { config } from '@tamagui/config/v3'
 
-import { colors, typography, spacing, radius } from '../design-system/tokens';
-import { Button, Icon, Switch, ControlPanel } from '../design-system';
+// Extend with Weave brand tokens
+const weaveConfig = createTamagui({
+  ...config,
+  themes: {
+    ...config.themes,
+    weave_dark: {
+      brand: '#5146e6',
+      brandHover: '#401aca',
+      background: '#1e1e1e',
+      color: '#ffffff',
+      // Map existing tokens to Tamagui theme structure
+    }
+  },
+  fonts: {
+    ...config.fonts,
+    weave: {
+      family: 'Lexend Deca',
+      size: {
+        1: 12, 2: 14, 3: 16, 4: 18, // Map to existing typography scale
+      },
+      weight: {
+        300: '300', // label
+        500: '500', // button, labelEmphasis
+      }
+    }
+  }
+})
+
+export default weaveConfig
+```
+
+#### **Plugin Architecture Integration**
+```typescript
+// Plugin UIs are primarily ListItem-based with embedded controls:
+
+import { ListItem, Switch, XStack, YStack, Dialog, Select, Button } from 'tamagui'
+
+// Custom ListItem variants for Weave patterns
+const WeaveListItem = styled(ListItem, {
+  variants: {
+    type: {
+      navigation: { padding: '$3', hoverStyle: { backgroundColor: '$gray3' } },
+      device: { padding: '$2 $3', borderRadius: '$3' },
+      toggle: { padding: '$3', justifyContent: 'space-between' },
+      selection: { padding: '$2 $3', pressStyle: { backgroundColor: '$brand2' } }
+    },
+    state: {
+      active: { backgroundColor: '$brand5', color: '$brand12' },
+      disabled: { opacity: 0.5 }
+    }
+  }
+})
 
 class WebcamPlugin {
-  createFloatingWindow() {
-    // Uses: Design system components (Button, Icon, Switch)
-    // Uses: Design tokens (colors.brand.primary, spacing[4], radius.m)
-    // Uses: Typography tokens (typography.ui.button, typography.ui.label)
-    // Uses: Consistent interaction patterns
+  createSettingsUI() {
+    return (
+      <YStack theme="weave_dark" gap="$2">
+        <WeaveListItem type="toggle" title="Camera Off" 
+          iconAfter={<Switch onCheckedChange={this.handleToggle} />} />
+        <WeaveListItem type="device" state="active" 
+          title="Camera de la MacBook Pro" />
+        <WeaveListItem type="device" 
+          title="iPhone as Camera" />
+      </YStack>
+    )
   }
 }
 
 class SpeakerNotesPlugin {
-  createNotesInterface() {
-    // Uses: ControlPanel, Button, Icon components
-    // Uses: Color tokens (colors.surface.primary, colors.text.primary)
-    // Uses: Typography hierarchy (typography.display.heading, typography.ui.description)
-    // Uses: Spacing tokens (spacing[5], spacing[3]) for consistent layouts
-    // Uses: Accessibility patterns built into components
+  createSettingsUI() {
+    return (
+      <YStack gap="$2">
+        <WeaveListItem type="toggle" title="Speaker Notes"
+          iconAfter={<Switch onCheckedChange={this.handleToggle} />} />
+        <WeaveListItem type="toggle" title="Teleprompter"
+          iconAfter={<Switch />} />
+        {/* Slider for opacity control when expanded */}
+      </YStack>
+    )
   }
 }
 ```
 
-#### **Component Requirements for Plugin Architecture**
-Based on the plugins outlined in this document, the design system must include:
+#### **Available Components for Plugin Architecture**
+Based on Figma UI analysis, **ListItem is the foundation of 80% of Weave UI**:
 
-**Core UI Components:**
-- Button (all variants: primary, secondary, ghost, destructive)
-- Icon (Material Symbols integration)
-- Switch (for plugin enable/disable)
-- Typography (consistent text hierarchy)
+**🏆 Critical Components (80% of UI):**
+- `ListItem` - Core component for navigation, device selection, settings, toggles
+  - Navigation items (Settings, Updates, Help, etc.)
+  - Device selection (Camera/Mic options with states)
+  - Toggle settings (Speaker Notes with Switch)
+  - Selection lists (Full screen, Custom size, aspect ratios)
 
-**Form Components:**
-- Dropdown (for settings and selections)
-- Input fields (for configuration)
-- Tabs (for settings organization)
+**🥈 Supporting Components (15% of UI):**
+- `Switch` (used within ListItem for toggle settings)
+- `Select` (dropdown for quality/output settings)
+- `Dialog` / `Sheet` (containers for ListItem groups)
+- `Button` (basic buttons, needs custom variants for recording controls)
+
+**🥉 Specialized Components (5% of UI):**
+- Custom recording buttons (circular record, square stop, floating controls)
+- `Slider` (speaker notes opacity control)
+- `Tabs` (settings organization)
 
 **Layout Components:**
-- ControlPanel (main container pattern)
-- ControlGroup (form organization)
-- Modal (for advanced settings)
+- `XStack`, `YStack` (flexbox layouts for ListItem content)
+- `ScrollView` (scrollable ListItem groups)
 
-**Plugin-Specific Components:**
-- FloatingWindow base class (for webcam, speaker notes)
-- StatusIndicator (for plugin state)
-- DragHandle (for resizable elements)
+**Key Insight**: Most Weave UI patterns are **ListItem + embedded controls** rather than standalone components.
 
-#### **Design Token Foundation** (`tokens.ts`)
-The existing `src/design-system/tokens.ts` provides the complete Figma-extracted foundation:
+#### **Token Migration Strategy**
+Transform existing Figma tokens into Tamagui theme structure:
 
 ```typescript
-// Proven token structure from Figma variables:
-export const colors = {
-  brand: { primary: '#5146e6', hover: '#401aca' },
-  text: { primary: '#ffffff', inverted: '#111111', disabled: '#ffffff66' },
-  interactive: { hover: '#111111', selectedBg: '#5146e666' },
-  surface: { primary: '#1e1e1ee5', subtle: '#ffffff33', ghost: '#1111111a' },
-  control: { waveform: '#26e589', off: '#ef1313' },
-  border: { primary: '#363636' }
-};
+// Current tokens.ts → Tamagui theme mapping:
 
-export const typography = {
-  ui: {
-    button: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 500 },
-    label: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 300 },
-    labelEmphasis: { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 500 },
-    description: { fontFamily: 'Lexend Deca', fontSize: 14, fontWeight: 300 }
-  }
-};
+// colors.brand.primary → theme.brand
+// colors.text.primary → theme.color
+// spacing[4] → theme.space.$4 
+// radius.m → theme.radius.$3
+// typography.ui.button → theme.fontSize.$3 + theme.fontWeight.500
 
-export const spacing = { 0: 0, 1: 2, 2: 4, 3: 8, 4: 12, 5: 16, 6: 24, 7: 32 };
-export const radius = { s: 8, m: 12 };
+// All existing design decisions preserved in Tamagui format
 ```
 
-**Plugin Integration**: All plugins will import and use these tokens directly for consistent styling.
-
-#### **Styling Approach: Pure CSS Design System**
-The Weave design system uses **no CSS frameworks** (no Tailwind, Bootstrap, etc.) to ensure complete control and precision:
+#### **UI State Transitions & Interactions**
+Key UI behaviors that need implementation:
 
 ```typescript
-// Component styling approach:
-import { colors, typography, spacing, radius } from '../design-system/tokens';
+// Main UI → Side Options Panel (Sheet/Slide-out)
+<Sheet open={optionsOpen} onOpenChange={setOptionsOpen} modal={false}>
+  <Sheet.Frame>
+    <YStack gap="$2">
+      <WeaveListItem type="selection" title="Full screen" />
+      <WeaveListItem type="selection" title="Custom size" />
+      <WeaveListItem type="selection" title="4:3 landscape" />
+    </YStack>
+  </Sheet.Frame>
+</Sheet>
 
-// CSS-in-JS or CSS Modules with design tokens:
-const buttonStyles = {
-  primary: {
-    backgroundColor: colors.brand.primary,
-    color: colors.text.primary,
-    fontFamily: typography.ui.button.fontFamily,
-    fontSize: typography.ui.button.fontSize,
-    padding: `${spacing[3]}px ${spacing[4]}px`,
-    borderRadius: radius.m
-  }
-};
+// Main UI ↔ Settings Window Transformation
+const [viewMode, setViewMode] = useState<'recording' | 'settings'>('recording')
+{viewMode === 'recording' ? <RecordingUI /> : <SettingsUI />}
 
-// Or CSS custom properties:
-:root {
-  --weave-color-brand-primary: #5146e6;
-  --weave-spacing-4: 12px;
-  --weave-radius-m: 12px;
-}
+// Speaker Notes Opacity Control
+<YStack gap="$2">
+  <WeaveListItem type="toggle" title="Speaker Notes" 
+    iconAfter={<Switch onCheckedChange={setNotesEnabled} />} />
+  {notesEnabled && (
+    <Slider value={[opacity]} onValueChange={([value]) => setOpacity(value)}
+      max={1} min={0.1} step={0.1} />
+  )}
+</YStack>
 ```
 
-**Benefits:**
-- ✅ **Pixel-Perfect**: Exact match to Figma designs without framework constraints
-- ✅ **Performance**: No unused CSS, optimal bundle size
-- ✅ **Flexibility**: Complete control over styling approach per component
-- ✅ **Consistency**: All styling comes from centralized design tokens
-- ✅ **Future-Proof**: No framework dependencies to maintain or migrate
+#### **Implementation Timeline** (Dramatically reduced from 5 weeks to 1 week)
+```
+Day 1: Install Tamagui, configure themes with existing token values
+Day 2: Create WeaveListItem variants and basic component patterns  
+Day 3: Build plugin UI templates using ListItem-focused approach
+Day 4: Implement UI state transitions (main ↔ settings, side panels)
+Day 5: Custom recording buttons and floating controls polish
+
+Total: ~1 week instead of 5 weeks for design system foundation
+```
 
 #### **Success Criteria Before Architecture Implementation**
-- [ ] Complete design system with all required components
-- [ ] Storybook documentation showing all component variants  
-- [ ] Design tokens (`tokens.ts`) properly integrated with styling approach
-- [ ] Components tested for accessibility compliance
-- [ ] UI patterns established for plugin enable/disable
-- [ ] Performance benchmarks established (component render times)
-- [ ] Token usage examples documented for plugin developers
+- [ ] Tamagui configured with Weave brand theme
+- [ ] Component usage patterns established for plugins
+- [ ] Existing token values mapped to Tamagui theme system
+- [ ] Provider setup working in Electron environment
+- [ ] Performance verified (compile-time optimizations active)
+- [ ] Accessibility compliance verified (built into components)
 
-### **Implementation Dependency Chain**
+### **Revised Implementation Dependency Chain**
 ```
-1. Design System (5 weeks) → 
+1. Tamagui Setup (1 week) → 
 2. Plugin Architecture (2 weeks) → 
 3. Plugin Implementation (4 weeks) → 
 4. Integration & Polish (2 weeks)
 
-Total: ~13 weeks for complete Weave rebuild
+Total: ~9 weeks for complete Weave rebuild (4 weeks faster)
 ```
 
 ---
@@ -866,19 +916,20 @@ PluginErrorManager {
 
 ## 🎯 **Development Checkpoints**
 
-### **Week 5 Checkpoint: Design System Complete** ⭐ *PREREQUISITE*
-**Test**: All UI components ready for plugin implementation
+### **Week 1 Checkpoint: Tamagui Setup Complete** ⭐ *PREREQUISITE*
+**Test**: Tamagui components ready for plugin implementation
 ```typescript
-// Design system validation:
-import { Button, Icon, Switch, ControlPanel, Dropdown } from './design-system';
+// Tamagui validation:
+import { Button, Switch, XStack, YStack, Dialog, Select } from 'tamagui';
+import { TamaguiProvider } from '@tamagui/core';
 
-// All components render correctly
-// Storybook shows all variants
-// Accessibility tests pass
-// Performance benchmarks met
+// Provider setup working in Electron
+// Theme system configured with Weave tokens
+// Components render with correct styling
+// Performance optimizations active
 ```
 
-### **Day 2 Checkpoint: Foundation** *(After Design System)*
+### **Day 2 Checkpoint: Foundation** *(After Tamagui Setup)*
 **Test**: Can load and unload plugins without errors
 ```typescript
 pluginManager.loadPlugin(new ScreenCapturePlugin());
@@ -907,7 +958,7 @@ config.plugins.enabled = ['screen-capture', 'audio-mixer', 'webcam', 'area-selec
 ```typescript
 // Simulate webcam permission denied
 // Should continue with screen-only recording  
-// User gets clear feedback about disabled features using design system components
+// User gets clear feedback about disabled features using Tamagui components
 ```
 
 ---

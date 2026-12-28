@@ -102,10 +102,13 @@ const config: ForgeConfig = {
       // Permissive CSP for development
       devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-eval' 'unsafe-inline';",
       // Disable hot reload in development to avoid require() conflicts
-      devServer: isDevelopment ? {
+      devServer: {
         hot: false,
         liveReload: false,
-      } : undefined,
+        // The client requires the Node "events" module, which sandboxed preloads
+        // no longer get from Electron 45 on
+        client: false,
+      },
     }),
     // Fuses for production builds only
     ...(shouldSign ? [

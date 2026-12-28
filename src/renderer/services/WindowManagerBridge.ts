@@ -32,19 +32,19 @@ export class WindowManagerBridge extends EventEmitter {
           this.emit('recording-pause');
         });
 
-        window.electronAPI.onRecordingControlsAudioToggle((event: any, audioType: 'mic' | 'system') => {
+        window.electronAPI.onRecordingControlsAudioToggle((audioType: 'mic' | 'system') => {
           this.emit('audio-toggle', audioType);
         });
 
-        window.electronAPI.onRecordingControlsWebcamPositionChange((event: any, position: WebcamPosition) => {
+        window.electronAPI.onRecordingControlsWebcamPositionChange((position: WebcamPosition) => {
           this.emit('webcam-position-change', position);
         });
 
-        window.electronAPI.onRecordingControlsWebcamSizeChange((event: any, size: 'small' | 'medium' | 'large') => {
+        window.electronAPI.onRecordingControlsWebcamSizeChange((size: 'small' | 'medium' | 'large') => {
           this.emit('webcam-size-change', size);
         });
 
-        window.electronAPI.onRecordingControlsWebcamShapeChange((event: any, shape: 'rounded-square' | 'circle') => {
+        window.electronAPI.onRecordingControlsWebcamShapeChange((shape: 'rounded-square' | 'circle') => {
           this.emit('webcam-shape-change', shape);
         });
         

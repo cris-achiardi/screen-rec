@@ -4,6 +4,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import { promises as fs } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import { assertCropArea, assertSafeJobId } from '../security';
 
 export interface ProcessingArea {
   x: number;
@@ -100,6 +101,8 @@ export class FFmpegProcessor extends EventEmitter {
    */
   async processVideo(request: FFmpegProcessingRequest): Promise<FFmpegProcessingResult> {
     const { jobId, videoData, area, options } = request;
+    assertSafeJobId(jobId);
+    assertCropArea(area);
     
     // Create temporary file paths
     const tempDir = tmpdir();

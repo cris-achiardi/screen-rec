@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- After editing the script below, run: npm run csp:update -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DDTqiF7EQKLk2Pvmbkh54PlvLLwx6x6hR7Gc+HnAC4M='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Area Selector</title>
     <style>
@@ -308,8 +310,6 @@
     </div>
 
     <script>
-        const { ipcRenderer } = require('electron');
-        
         // Constants
         const ASPECT_RATIOS = {
             square: 1,
@@ -425,8 +425,7 @@
             }, 5 * 60 * 1000);
             
             // Listen for work area data from main process
-            const { ipcRenderer } = require('electron');
-            ipcRenderer.on('area-selector:work-area', (event, data) => {
+            overlayAPI.on('area-selector:work-area', (data) => {
                 console.log('📐 Received work area data:', data);
                 workArea = data.workArea;
                 
@@ -1133,12 +1132,12 @@
             console.log(`  - Actual sent coords: (${areaData.x}, ${areaData.y})`);
             console.log(`  - Offset applied correctly: ${areaData.x === selectionArea.x + screenX && areaData.y === selectionArea.y + screenY}`);
             
-            ipcRenderer.send('area-selector:selection-complete', areaData);
+            overlayAPI.send('area-selector:selection-complete', areaData);
         }
 
         function handleCancel() {
             console.log('❌ Area selection cancelled');
-            ipcRenderer.send('area-selector:cancelled');
+            overlayAPI.send('area-selector:cancelled');
         }
 
         // Initialize when DOM is ready

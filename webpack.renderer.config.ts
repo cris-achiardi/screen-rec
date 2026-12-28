@@ -14,7 +14,6 @@ rules.push({
 });
 
 export const rendererConfig: Configuration = {
-  target: 'electron-renderer',
   mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
   module: {
     rules,

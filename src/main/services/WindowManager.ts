@@ -1,6 +1,9 @@
 import { BrowserWindow, screen, ipcMain } from 'electron';
 import { EventEmitter } from 'events';
+import { SECURE_WEB_PREFERENCES } from '../security';
 import { WindowConfig, RecordingArea, RecordingStatus, AudioLevels, WebcamPosition, PreviewPosition } from '../../types/RecordingUI';
+
+declare const OVERLAY_PRELOAD_WEBPACK_ENTRY: string;
 
 export class WindowManager extends EventEmitter {
   private windows: Map<string, BrowserWindow> = new Map();
@@ -42,8 +45,8 @@ export class WindowManager extends EventEmitter {
         visualEffectState: 'inactive', // Disable visual effects
         show: false, // Don't show until positioned correctly
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false
+          ...SECURE_WEB_PREFERENCES,
+          preload: OVERLAY_PRELOAD_WEBPACK_ENTRY
         }
       });
 
@@ -207,8 +210,8 @@ export class WindowManager extends EventEmitter {
         titleBarStyle: 'hidden',
         roundedCorners: false,
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false,
+          ...SECURE_WEB_PREFERENCES,
+          preload: OVERLAY_PRELOAD_WEBPACK_ENTRY,
           backgroundThrottling: false
         }
       });
@@ -299,8 +302,8 @@ export class WindowManager extends EventEmitter {
         roundedCorners: false,
         focusable: false, // Prevent window from taking focus
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false,
+          ...SECURE_WEB_PREFERENCES,
+          preload: OVERLAY_PRELOAD_WEBPACK_ENTRY,
           backgroundThrottling: false
         }
       });
@@ -389,8 +392,8 @@ export class WindowManager extends EventEmitter {
         maximizable: false,
         hasShadow: true, // Enable shadow for better visibility
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false,
+          ...SECURE_WEB_PREFERENCES,
+          preload: OVERLAY_PRELOAD_WEBPACK_ENTRY,
           backgroundThrottling: false
         }
       });
@@ -462,8 +465,8 @@ export class WindowManager extends EventEmitter {
         maximizable: false,
         hasShadow: true,
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false,
+          ...SECURE_WEB_PREFERENCES,
+          preload: OVERLAY_PRELOAD_WEBPACK_ENTRY,
           backgroundThrottling: false
         }
       });

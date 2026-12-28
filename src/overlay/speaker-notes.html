@@ -2,6 +2,8 @@
 <html>
 <head>
   <meta charset="UTF-8">
+  <!-- After editing the script below, run: npm run csp:update -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sFE3IdNsw2saLIzYL4NtUYVrPu1O2MoJavMzhUBlNj4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>Speaker Notes</title>
   <style>
     :root {
@@ -392,8 +394,6 @@
   </div>
 
   <script>
-    const { ipcRenderer } = require('electron');
-
     let notesState = {
       transparency: 95,
       content: '',
@@ -423,7 +423,7 @@
       const closeButton = document.getElementById('closeButton');
       closeButton.addEventListener('click', () => {
         saveContent();
-        ipcRenderer.send('speaker-notes:close-requested');
+        overlayAPI.send('speaker-notes:close-requested');
       });
 
       // Editor content changes
@@ -432,6 +432,13 @@
         notesState.content = editor.innerHTML;
         updateWordCount();
         scheduleAutoSave();
+      });
+
+      // Pasted or dropped content is inserted as plain text, never as HTML
+      editor.addEventListener('beforeinput', (e) => {
+        if (e.inputType !== 'insertFromPaste' && e.inputType !== 'insertFromDrop') return;
+        e.preventDefault();
+        document.execCommand('insertText', false, e.dataTransfer?.getData('text/plain') || '');
       });
 
       // Resize functionality
@@ -511,7 +518,7 @@
       const bgOpacity = Math.max(0.3, opacity); // Minimum 30% for visibility
       container.style.setProperty('--bg-color', `rgba(20, 20, 25, ${bgOpacity})`);
       
-      ipcRenderer.send('speaker-notes:transparency-changed', notesState.transparency);
+      overlayAPI.send('speaker-notes:transparency-changed', notesState.transparency);
     }
 
 
@@ -563,7 +570,7 @@
       const content = document.getElementById('editor').innerHTML;
       notesState.content = content;
       
-      ipcRenderer.send('speaker-notes:content-changed', {
+      overlayAPI.send('speaker-notes:content-changed', {
         content: content,
         transparency: notesState.transparency,
         fontSize: notesState.fontSize
@@ -579,7 +586,7 @@
     }
 
     function loadSavedContent() {
-      ipcRenderer.send('speaker-notes:request-saved-content');
+      overlayAPI.send('speaker-notes:request-saved-content');
     }
 
     function setupResizeHandles() {
@@ -599,7 +606,7 @@
           
           e.preventDefault();
           
-          ipcRenderer.send('speaker-notes:resize-start', {
+          overlayAPI.send('speaker-notes:resize-start', {
             handle: handle.className,
             startWidth,
             startHeight
@@ -613,19 +620,19 @@
         const deltaX = e.clientX - startX;
         const deltaY = e.clientY - startY;
         
-        ipcRenderer.send('speaker-notes:resize-delta', { deltaX, deltaY });
+        overlayAPI.send('speaker-notes:resize-delta', { deltaX, deltaY });
       });
       
       document.addEventListener('mouseup', () => {
         if (isResizing) {
           isResizing = false;
-          ipcRenderer.send('speaker-notes:resize-end');
+          overlayAPI.send('speaker-notes:resize-end');
         }
       });
     }
 
     // IPC Listeners
-    ipcRenderer.on('speaker-notes:saved-content', (event, data) => {
+    overlayAPI.on('speaker-notes:saved-content', (data) => {
       if (data) {
         document.getElementById('editor').innerHTML = data.content || '';
         notesState.transparency = data.transparency || 95;

@@ -75,10 +75,9 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
 
   // Listen for area selection results
   useEffect(() => {
-    const { ipcRenderer } = window.require('electron');
     console.log('🔧 Setting up IPC listeners for area selection results');
 
-    const handleAreaSelectionComplete = (event: any, areaData: any) => {
+    const handleAreaSelectionComplete = (areaData: any) => {
       console.log('📐 Area selection completed:', areaData);
       console.log('🔍 Coordinates should now include proper work area offset from area selector');
       
@@ -105,12 +104,12 @@ export const SourceSelector: React.FC<SourceSelectorProps> = ({
       // Just return to source selector, don't need to do anything special
     };
 
-    ipcRenderer.on('area-selector:selection-complete', handleAreaSelectionComplete);
-    ipcRenderer.on('area-selector:cancelled', handleAreaSelectionCancelled);
+    const unsubscribeComplete = window.electronAPI.onAreaSelectionComplete(handleAreaSelectionComplete);
+    const unsubscribeCancelled = window.electronAPI.onAreaSelectionCancelled(handleAreaSelectionCancelled);
 
     return () => {
-      ipcRenderer.removeListener('area-selector:selection-complete', handleAreaSelectionComplete);
-      ipcRenderer.removeListener('area-selector:cancelled', handleAreaSelectionCancelled);
+      unsubscribeComplete();
+      unsubscribeCancelled();
     };
   }, [onSourceSelected]);
 

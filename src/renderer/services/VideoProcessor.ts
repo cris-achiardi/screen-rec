@@ -300,7 +300,13 @@ export class VideoProcessor extends EventEmitter {
       const result = await window.electronAPI.processVideoWithFFmpeg({
         jobId: job.id,
         videoData: arrayBuffer,
-        area: job.area,
+        // Fractional display scaling gives fractional pixels; the main process only takes integers
+        area: {
+          x: Math.round(job.area.x),
+          y: Math.round(job.area.y),
+          width: Math.round(job.area.width),
+          height: Math.round(job.area.height)
+        },
         options: options
       });
 

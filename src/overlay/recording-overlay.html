@@ -2,6 +2,8 @@
 <html>
 <head>
   <meta charset="UTF-8">
+  <!-- After editing the script below, run: npm run csp:update -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VJ7XKsyE215I1UCHMeMwypqA+pwajKdqJVNatclczVo='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>Recording Controls</title>
   <style>
     * {
@@ -288,8 +290,6 @@
   </div>
 
   <script>
-    const { ipcRenderer } = require('electron');
-
     // State management
     let recordingState = {
       isRecording: false,
@@ -335,14 +335,14 @@
 
     function setupIPCListeners() {
       // Listen for initial webcam settings from WindowManager
-      ipcRenderer.on('initial-webcam-settings', (event, settings) => {
+      overlayAPI.on('initial-webcam-settings', (settings) => {
         console.log('🎛️ Initial webcam settings received:', settings);
         recordingState.webcamSize = settings.size;
         recordingState.webcamShape = settings.shape;
         updateUI();
       });
 
-      ipcRenderer.on('recording-status-update', (event, status) => {
+      overlayAPI.on('recording-status-update', (status) => {
         console.log('📊 Recording status update received:', status);
         recordingState = { ...recordingState, ...status };
         
@@ -356,13 +356,13 @@
       });
 
       // Listen for recording started confirmation
-      ipcRenderer.on('recording-started', () => {
+      overlayAPI.on('recording-started', () => {
         console.log('✅ Recording started confirmation received');
         recordingState.recordingStarted = true;
         updateUI();
       });
 
-      ipcRenderer.on('audio-levels-update', (event, levels) => {
+      overlayAPI.on('audio-levels-update', (levels) => {
         console.log('🎛️ Audio levels update received:', levels);
         updateAudioWaves(levels);
         recordingState.micMuted = levels.micMuted;
@@ -375,19 +375,19 @@
     function updateWebcamSize(size) {
       console.log(`📹 Webcam size changed to: ${size}`);
       recordingState.webcamSize = size;
-      ipcRenderer.send('webcam:change-size', size);
+      overlayAPI.send('webcam:change-size', size);
       updateUI();
     }
 
 
     function toggleAudio(audioType) {
       console.log(`🔊 Toggling ${audioType} audio`);
-      ipcRenderer.send('recording:toggle-audio', audioType);
+      overlayAPI.send('recording:toggle-audio', audioType);
     }
 
     function togglePause() {
       console.log('⏸️ Toggling pause');
-      ipcRenderer.send('recording:pause');
+      overlayAPI.send('recording:pause');
     }
 
     function stopRecording() {
@@ -398,7 +398,7 @@
       }
       
       console.log('🛑 Stopping recording');
-      ipcRenderer.send('recording:stop');
+      overlayAPI.send('recording:stop');
     }
 
     function updateUI() {

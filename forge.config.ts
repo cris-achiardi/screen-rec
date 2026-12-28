@@ -91,10 +91,16 @@ const config: ForgeConfig = {
               js: './src/preload/preload.ts',
             },
           },
+          {
+            name: 'overlay',
+            preload: {
+              js: './src/preload/overlay-preload.ts',
+            },
+          },
         ],
       },
       // Permissive CSP for development
-      devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-eval' 'unsafe-inline';",
+      devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; frame-src 'none'; object-src 'none';",
       // Disable hot reload in development to avoid require() conflicts
       devServer: isDevelopment ? {
         hot: false,

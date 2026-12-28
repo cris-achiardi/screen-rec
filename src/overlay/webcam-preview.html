@@ -2,6 +2,8 @@
 <html>
 <head>
   <meta charset="UTF-8">
+  <!-- After editing the script below, run: npm run csp:update -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vWRBo0MnBgtVyd8rN1B518cGG1juyOZBTHjemhvtHCc='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>Webcam Preview</title>
   <style>
     :root {
@@ -146,8 +148,6 @@
   </div>
 
   <script>
-    const { ipcRenderer } = require('electron');
-
     let previewState = {
       shape: 'circle'
     };
@@ -160,13 +160,13 @@
 
     function setupIPCListeners() {
       // Size updates from controls
-      ipcRenderer.on('webcam-size-update', (event, size) => {
+      overlayAPI.on('webcam-size-update', (size) => {
         console.log('📏 Webcam size update:', size);
         updateSizeIndicator(size);
       });
 
       // Shape updates
-      ipcRenderer.on('webcam-shape-update', (event, shape) => {
+      overlayAPI.on('webcam-shape-update', (shape) => {
         console.log('🎨 Webcam shape update:', shape);
         previewState.shape = shape;
         updateShapeStyle();

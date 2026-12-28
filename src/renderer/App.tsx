@@ -51,8 +51,6 @@ const App: React.FC = () => {
 
   // Setup IPC listeners for recording controls from overlay
   useEffect(() => {
-    const { ipcRenderer } = window.require('electron');
-
     const handleOverlayStop = () => {
       console.log('🛑 Stop recording requested from recording overlay');
       stopRecording();
@@ -67,31 +65,28 @@ const App: React.FC = () => {
       }
     };
 
-    const handleOverlayAudioToggle = (event: any, audioType: 'mic' | 'system') => {
+    const handleOverlayAudioToggle = (audioType: 'mic' | 'system') => {
       console.log(`🔊 Audio toggle requested from overlay: ${audioType} - ignoring (handled by overlay)`);
       // Don't call toggleAudioMute here - it's already handled by the overlay
       // This prevents double-toggling
     };
 
 
-    const handleWebcamSizeChange = (event: any, size: string) => {
+    const handleWebcamSizeChange = (size: string) => {
       console.log(`📹 Webcam size change from overlay: ${size}`);
       // This is already handled by the store and WebcamControls  
     };
 
     // Register IPC listeners
-    ipcRenderer.on('recording-controls:stop', handleOverlayStop);
-    ipcRenderer.on('recording-controls:pause', handleOverlayPause);
-    ipcRenderer.on('recording-controls:audio-toggle', handleOverlayAudioToggle);
-    ipcRenderer.on('recording-controls:webcam-size-change', handleWebcamSizeChange);
+    const unsubscribers = [
+      window.electronAPI.onRecordingControlsStop(handleOverlayStop),
+      window.electronAPI.onRecordingControlsPause(handleOverlayPause),
+      window.electronAPI.onRecordingControlsAudioToggle(handleOverlayAudioToggle),
+      window.electronAPI.onRecordingControlsWebcamSizeChange(handleWebcamSizeChange)
+    ];
 
     // Cleanup IPC listeners on unmount
-    return () => {
-      ipcRenderer.removeListener('recording-controls:stop', handleOverlayStop);
-      ipcRenderer.removeListener('recording-controls:pause', handleOverlayPause);
-      ipcRenderer.removeListener('recording-controls:audio-toggle', handleOverlayAudioToggle);
-      ipcRenderer.removeListener('recording-controls:webcam-size-change', handleWebcamSizeChange);
-    };
+    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
   }, [stopRecording, pauseRecording, resumeRecording, isPaused, toggleAudioMute]);
 
   const handleStartStop = () => {
@@ -167,17 +162,11 @@ const App: React.FC = () => {
 
   // Listen for Speaker Notes window being closed
   useEffect(() => {
-    const { ipcRenderer } = window.require('electron');
-
     const handleSpeakerNotesClosed = () => {
       setSpeakerNotesOpen(false);
     };
 
-    ipcRenderer.on('speaker-notes:closed', handleSpeakerNotesClosed);
-
-    return () => {
-      ipcRenderer.removeListener('speaker-notes:closed', handleSpeakerNotesClosed);
-    };
+    return window.electronAPI.onSpeakerNotesClosed(handleSpeakerNotesClosed);
   }, []);
 
   return (

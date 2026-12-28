@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- After editing the script below, run: npm run csp:update -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6R8UL+i6u8IpckQKkXuKqK4NfETNfbSkZK5ay60KuIU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recording Area Overlay</title>
     <style>
@@ -194,8 +196,6 @@
     </div>
 
     <script>
-        const { ipcRenderer } = require('electron');
-        
         // DOM elements
         const overlay = document.getElementById('recordingAreaOverlay');
         const boundary = document.getElementById('recordingBoundary');
@@ -205,24 +205,24 @@
         console.log('📺 Recording Area Overlay initialized');
         
         // Listen for recording area updates
-        ipcRenderer.on('recording-area-overlay:update', (event, data) => {
+        overlayAPI.on('recording-area-overlay:update', (data) => {
             console.log('📺 Recording area overlay update:', data);
             updateOverlay(data);
         });
         
         // Listen for recording status updates
-        ipcRenderer.on('recording-status-update', (event, status) => {
+        overlayAPI.on('recording-status-update', (status) => {
             console.log('📺 Recording status update:', status);
             updateRecordingStatus(status);
         });
         
         // Listen for overlay show/hide commands
-        ipcRenderer.on('recording-area-overlay:show', () => {
+        overlayAPI.on('recording-area-overlay:show', () => {
             console.log('📺 Showing recording area overlay');
             showOverlay();
         });
         
-        ipcRenderer.on('recording-area-overlay:hide', () => {
+        overlayAPI.on('recording-area-overlay:hide', () => {
             console.log('📺 Hiding recording area overlay');
             hideOverlay();
         });

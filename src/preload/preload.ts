@@ -2,6 +2,15 @@
 // It has the same sandbox as a Chrome extension.
 import { contextBridge, ipcRenderer } from 'electron';
 
+// Subscribe without handing the IPC event object to the page. Returns an unsubscribe function.
+const subscribe = <T extends unknown[]>(channel: string, callback: (...args: T) => void): (() => void) => {
+  const listener = (_event: unknown, ...args: unknown[]) => callback(...(args as T));
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+};
+
 // API object to expose
 const electronAPI = {
   // Screen capture APIs
@@ -54,27 +63,22 @@ const electronAPI = {
   processVideoWithFFmpeg: (request: any) => ipcRenderer.invoke('ffmpeg:process-video', request),
   
   // IPC event listeners
-  onRecordingControlsStop: (callback: () => void) => ipcRenderer.on('recording-controls:stop', callback),
-  onRecordingControlsPause: (callback: () => void) => ipcRenderer.on('recording-controls:pause', callback),
-  onRecordingControlsAudioToggle: (callback: (event: any, audioType: 'mic' | 'system') => void) => 
-    ipcRenderer.on('recording-controls:audio-toggle', callback),
-  onRecordingControlsWebcamPositionChange: (callback: (event: any, position: any) => void) => 
-    ipcRenderer.on('recording-controls:webcam-position-change', callback),
-  onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => 
-    ipcRenderer.on('recording-controls:webcam-size-change', callback),
-  onRecordingControlsWebcamShapeChange: (callback: (event: any, shape: 'rounded-square' | 'circle') => void) => 
-    ipcRenderer.on('recording-controls:webcam-shape-change', callback),
+  onRecordingControlsStop: (callback: () => void) => subscribe('recording-controls:stop', callback),
+  onRecordingControlsPause: (callback: () => void) => subscribe('recording-controls:pause', callback),
+  onRecordingControlsAudioToggle: (callback: (audioType: 'mic' | 'system') => void) => 
+    subscribe('recording-controls:audio-toggle', callback),
+  onRecordingControlsWebcamPositionChange: (callback: (position: any) => void) => 
+    subscribe('recording-controls:webcam-position-change', callback),
+  onRecordingControlsWebcamSizeChange: (callback: (size: 'small' | 'medium' | 'large') => void) => 
+    subscribe('recording-controls:webcam-size-change', callback),
+  onRecordingControlsWebcamShapeChange: (callback: (shape: 'rounded-square' | 'circle') => void) => 
+    subscribe('recording-controls:webcam-shape-change', callback),
+  onSpeakerNotesClosed: (callback: () => void) => subscribe('speaker-notes:closed', callback),
+  onAreaSelectionComplete: (callback: (areaData: any) => void) => subscribe('area-selector:selection-complete', callback),
+  onAreaSelectionCancelled: (callback: () => void) => subscribe('area-selector:cancelled', callback),
 };
 
-// Expose APIs to renderer process - handle both context isolation modes
-try {
-  // Production mode: use contextBridge (context isolation enabled)
-  contextBridge.exposeInMainWorld('electronAPI', electronAPI);
-} catch (error) {
-  // Development mode: context isolation disabled, direct assignment
-  console.log('Context isolation disabled - using direct window assignment for development');
-  (window as any).electronAPI = electronAPI;
-}
+contextBridge.exposeInMainWorld('electronAPI', electronAPI);
 
 // Type definitions for TypeScript
 declare global {
@@ -125,18 +129,23 @@ declare global {
       // 🔒 CORRUPTION FIX: Recording state management
       sendRecordingStarted: () => void;
       
+      // FFmpeg processing APIs
+      processVideoWithFFmpeg: (request: any) => Promise<{ success: boolean; processedData?: ArrayBuffer; error?: string }>;
+      
       // IPC event listeners
-      onRecordingControlsStop: (callback: () => void) => void;
-      onRecordingControlsPause: (callback: () => void) => void;
-      onRecordingControlsAudioToggle: (callback: (event: any, audioType: 'mic' | 'system') => void) => void;
-      onRecordingControlsWebcamPositionChange: (callback: (event: any, position: any) => void) => void;
-      onRecordingControlsWebcamSizeChange: (callback: (event: any, size: 'small' | 'medium' | 'large') => void) => void;
-      onRecordingControlsWebcamShapeChange: (callback: (event: any, shape: 'rounded-square' | 'circle') => void) => void;
+      onRecordingControlsStop: (callback: () => void) => () => void;
+      onRecordingControlsPause: (callback: () => void) => () => void;
+      onRecordingControlsAudioToggle: (callback: (audioType: 'mic' | 'system') => void) => () => void;
+      onRecordingControlsWebcamPositionChange: (callback: (position: any) => void) => () => void;
+      onRecordingControlsWebcamSizeChange: (callback: (size: 'small' | 'medium' | 'large') => void) => () => void;
+      onRecordingControlsWebcamShapeChange: (callback: (shape: 'rounded-square' | 'circle') => void) => () => void;
+      onSpeakerNotesClosed: (callback: () => void) => () => void;
+      onAreaSelectionComplete: (callback: (areaData: any) => void) => () => void;
+      onAreaSelectionCancelled: (callback: () => void) => () => void;
     };
   }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   console.log('Preload script loaded');
-  console.log('Electron APIs exposed:', !!window.electronAPI);
 });

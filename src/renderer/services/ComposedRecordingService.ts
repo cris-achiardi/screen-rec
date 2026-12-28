@@ -184,7 +184,7 @@ export class ComposedRecordingService {
           const buffer = await outputBlob.arrayBuffer();
           
           // Generate filename for cropped version (same base name as backup)
-          const backupFileName = this.savedFilePath ? this.savedFilePath.split('/').pop() || 'cropped_video.mp4' : 'cropped_video.mp4';
+          const backupFileName = this.savedFilePath ? this.savedFilePath.split(/[\\/]/).pop() || 'cropped_video.mp4' : 'cropped_video.mp4';
           
           // Save to 'cropped' directory
           const croppedFilePath = await window.electronAPI.saveFile(buffer, backupFileName, 'cropped');

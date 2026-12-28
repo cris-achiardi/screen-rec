@@ -34,7 +34,7 @@ npm run package && ./scripts/sign-app.sh
 
 ### Manual Signing (if script fails)
 ```bash
-codesign --force --deep --sign - --entitlements entitlements.mac.plist out/screenrec-pro-darwin-arm64/screenrec-pro.app
+codesign --force --deep --sign - --options runtime --entitlements entitlements.mac.plist out/screenrec-pro-darwin-arm64/screenrec-pro.app
 ```
 
 ## Core Services

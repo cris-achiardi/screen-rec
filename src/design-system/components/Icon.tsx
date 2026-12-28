@@ -26,7 +26,21 @@ export type IconName =
   | 'upload'
   | 'share'
   | 'visibility'
-  | 'visibility_off';
+  | 'visibility_off'
+  | 'fullscreen'
+  | 'speaker_notes'
+  | 'notifications'
+  | 'bolt'
+  | 'info'
+  | 'help'
+  | 'crop_landscape'
+  | 'crop_16_9'
+  | 'crop_square'
+  | 'crop_portrait'
+  | 'crop_rotate'
+  | 'smartphone'
+  | 'usb'
+  | 'teleprompter';
 
 export interface IconProps extends React.HTMLAttributes<HTMLSpanElement> {
   name: IconName;

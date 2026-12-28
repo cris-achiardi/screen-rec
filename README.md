@@ -20,8 +20,8 @@ A powerful, privacy-first desktop application for high-quality screen recording 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 16+ and npm
-- macOS 10.15+ (current focus platform)
+- Node.js 22.13+ and npm
+- macOS 13+ (current focus platform)
 
 ### Installation
 

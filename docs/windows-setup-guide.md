@@ -4,7 +4,7 @@
 
 ### Required Software
 
-1. **Node.js 16+**
+1. **Node.js 22.13+**
    - Download from: https://nodejs.org/
    - Choose LTS version (recommended)
    - Verify installation: `node --version` and `npm --version`
@@ -118,7 +118,7 @@ This creates Windows executables in the `out/make` directory.
    - Run `npm install` again
 
 3. **Build Failures**
-   - Ensure Node.js version is 16+
+   - Ensure Node.js version is 22.13+
    - Check Windows SDK is installed for native modules
 
 ### Performance Tips

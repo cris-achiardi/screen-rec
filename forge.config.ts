@@ -45,11 +45,17 @@ console.log('');
 // Base packager configuration
 const basePackagerConfig = {
   asar: true,
+  // Ship the webpack output plus the HTML windows, which WindowManager loads from src/ with loadFile
+  ignore: (file: string) =>
+    /\.c?js\.map$/.test(file) ||
+    (file !== '' && !/^[/\\](\.webpack|src$|src[/\\](overlay|area-selector))($|[/\\])/.test(file)),
   appBundleId: CONSISTENT_BUNDLE_ID,
   appCategoryType: 'public.app-category.productivity',
   extendInfo: {
     NSCameraUsageDescription: 'ScreenRec Pro needs camera access to include webcam overlay in your screen recordings.',
     NSMicrophoneUsageDescription: 'ScreenRec Pro needs microphone access to record audio for your screen recordings.',
+    // Without this, Electron 39+ records silent system audio on macOS 14.2+
+    NSAudioCaptureUsageDescription: 'ScreenRec Pro needs system audio access to include computer sound in your screen recordings.',
     NSScreenCaptureDescription: 'ScreenRec Pro needs screen recording access to capture your desktop for recordings.',
   }
 };
@@ -96,10 +102,13 @@ const config: ForgeConfig = {
       // Permissive CSP for development
       devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-eval' 'unsafe-inline';",
       // Disable hot reload in development to avoid require() conflicts
-      devServer: isDevelopment ? {
+      devServer: {
         hot: false,
         liveReload: false,
-      } : undefined,
+        // The client requires the Node "events" module, which sandboxed preloads
+        // no longer get from Electron 45 on
+        client: false,
+      },
     }),
     // Fuses for production builds only
     ...(shouldSign ? [
